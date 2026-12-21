@@ -1,6 +1,6 @@
-# flutter_application_1
+# New-Maruti-Techno-App
 
-A new Flutter project.
+Warehouse Management Flutter application (BLoC + Clean Architecture).
 
 ## Getting Started
 
