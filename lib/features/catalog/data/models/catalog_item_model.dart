@@ -2,66 +2,55 @@ import 'package:flutter_application_1/features/catalog/domain/entities/catalog_i
 
 class CatalogItemModel {
   const CatalogItemModel({
-    required this.sku,
+    required this.id,
     required this.name,
-    required this.category,
-    required this.quantity,
-    required this.reorderAt,
-    required this.maxCapacity,
-    required this.binLocation,
-    required this.unitValue,
+    required this.weight,
+    required this.description,
+    required this.createdAt,
+    required this.updatedAt,
   });
 
-  final String sku;
+  final int id;
   final String name;
-  final String category;
-  final int quantity;
-  final int reorderAt;
-  final int maxCapacity;
-  final String binLocation;
-  final double unitValue;
+  final double weight;
+  final String description;
+  final String createdAt;
+  final String updatedAt;
 
   factory CatalogItemModel.fromJson(Map<String, dynamic> json) {
+    final rawId = json['id'];
+    final rawWeight = json['weight'];
     return CatalogItemModel(
-      sku: json['sku'] as String,
-      name: json['name'] as String,
-      category: json['category'] as String,
-      quantity: json['quantity'] as int,
-      reorderAt: json['reorderAt'] as int,
-      maxCapacity: json['maxCapacity'] as int,
-      binLocation: json['binLocation'] as String,
-      unitValue: (json['unitValue'] as num).toDouble(),
+      id: rawId is int ? rawId : int.tryParse(rawId?.toString() ?? '') ?? 0,
+      name: (json['name'] ?? '').toString(),
+      weight: rawWeight is num
+          ? rawWeight.toDouble()
+          : double.tryParse(rawWeight?.toString() ?? '') ?? 0.0,
+      description: (json['description'] ?? '').toString(),
+      createdAt: (json['createdAt'] ?? '').toString(),
+      updatedAt: (json['updatedAt'] ?? '').toString(),
     );
   }
 
   Map<String, dynamic> toJson() {
     return {
-      'sku': sku,
+      'id': id,
       'name': name,
-      'category': category,
-      'quantity': quantity,
-      'reorderAt': reorderAt,
-      'maxCapacity': maxCapacity,
-      'binLocation': binLocation,
-      'unitValue': unitValue,
+      'weight': weight,
+      'description': description,
+      'createdAt': createdAt,
+      'updatedAt': updatedAt,
     };
   }
 
   CatalogItem toEntity() {
     return CatalogItem(
-      sku: sku,
+      id: id,
       name: name,
-      category: switch (category) {
-        'drivers' => ItemCategory.drivers,
-        'tracks' => ItemCategory.tracks,
-        'downlights' => ItemCategory.downlights,
-        _ => ItemCategory.controls,
-      },
-      quantity: quantity,
-      reorderAt: reorderAt,
-      maxCapacity: maxCapacity,
-      binLocation: binLocation,
-      unitValue: unitValue,
+      weight: weight,
+      description: description,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
     );
   }
 }

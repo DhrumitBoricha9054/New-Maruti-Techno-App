@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_application_1/core/theme/app_colors.dart';
 import 'package:flutter_application_1/core/theme/app_spacing.dart';
 import 'package:flutter_application_1/core/theme/app_typography.dart';
+import 'package:flutter_application_1/core/utils/app_motion.dart';
+import 'package:flutter_application_1/core/widgets/lucide_icon.dart';
 import 'package:flutter_application_1/core/widgets/use_animation_icon.dart';
 
-/// Full-width burnt-orange primary action button with 48px touch target and tap animation.
+/// Primary action button using the 135° orange gradient (#E8590F -> #C2410C)
+/// with 48px default height (44px inside cards) and 0.98 press scale.
 class PrimaryActionButton extends StatefulWidget {
   const PrimaryActionButton({
     super.key,
@@ -14,14 +17,24 @@ class PrimaryActionButton extends StatefulWidget {
     this.animIcon,
     this.isLoading = false,
     this.expanded = true,
+    this.height = AppSpacing.minTouchTarget,
+    this.borderRadius = AppSpacing.innerRadius,
+    this.trailingIcon,
+    this.textStyle,
+    this.shadowColor,
   });
 
   final String label;
   final VoidCallback? onPressed;
-  final IconData? icon;
+  final LucideGlyph? icon;
   final UseAnimType? animIcon;
   final bool isLoading;
   final bool expanded;
+  final double height;
+  final double borderRadius;
+  final LucideGlyph? trailingIcon;
+  final TextStyle? textStyle;
+  final Color? shadowColor;
 
   @override
   State<PrimaryActionButton> createState() => _PrimaryActionButtonState();
@@ -33,6 +46,7 @@ class _PrimaryActionButtonState extends State<PrimaryActionButton> {
   @override
   Widget build(BuildContext context) {
     final enabled = widget.onPressed != null && !widget.isLoading;
+    final motion = AppMotion.enabled(context);
 
     final button = GestureDetector(
       onTapDown: enabled ? (_) => setState(() => _pressed = true) : null,
@@ -40,57 +54,68 @@ class _PrimaryActionButtonState extends State<PrimaryActionButton> {
       onTapCancel: enabled ? () => setState(() => _pressed = false) : null,
       onTap: enabled ? widget.onPressed : null,
       child: AnimatedScale(
-        scale: _pressed ? 0.97 : 1.0,
-        duration: const Duration(milliseconds: 110),
+        scale: (_pressed && motion) ? 0.98 : 1.0,
+        duration: motion ? const Duration(milliseconds: 150) : Duration.zero,
         curve: Curves.easeOut,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          height: AppSpacing.minTouchTarget,
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          decoration: BoxDecoration(
-            color: enabled
-                ? (_pressed ? AppColors.primaryPressed : AppColors.primary)
-                : AppColors.primary.withValues(alpha: 0.45),
-            borderRadius: BorderRadius.circular(14),
-            boxShadow: enabled
-                ? [
-                    BoxShadow(
-                      color: AppColors.primary.withValues(alpha: 0.22),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
-                    ),
-                  ]
-                : null,
-          ),
-          child: Row(
-            mainAxisSize: widget.expanded ? MainAxisSize.max : MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (widget.isLoading)
-                const UseAnimationIcon(
-                  type: UseAnimType.loading2,
-                  size: 20,
-                  color: Colors.white,
-                  repeat: true,
-                )
-              else ...[
-                if (widget.animIcon != null) ...[
-                  UseAnimationIcon(
-                    type: widget.animIcon!,
-                    size: 18,
+        child: AnimatedOpacity(
+          opacity: enabled ? 1.0 : 0.55,
+          duration: motion ? const Duration(milliseconds: 180) : Duration.zero,
+          child: Container(
+            height: widget.height,
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            decoration: BoxDecoration(
+              gradient: AppColors.orangeButtonGradient,
+              borderRadius: BorderRadius.circular(widget.borderRadius),
+              boxShadow: enabled
+                  ? [
+                      BoxShadow(
+                        color: widget.shadowColor ??
+                            AppColors.primary.withValues(alpha: 0.25),
+                        blurRadius: 16,
+                        offset: const Offset(0, 6),
+                      ),
+                    ]
+                  : null,
+            ),
+            child: Row(
+              mainAxisSize: widget.expanded ? MainAxisSize.max : MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (widget.isLoading)
+                  const UseAnimationIcon(
+                    type: UseAnimType.loading2,
+                    size: 20,
                     color: Colors.white,
+                    repeat: true,
+                  )
+                else ...[
+                  if (widget.animIcon != null) ...[
+                    UseAnimationIcon(
+                      type: widget.animIcon!,
+                      size: 18,
+                      color: Colors.white,
+                    ),
+                    const SizedBox(width: 8),
+                  ] else if (widget.icon != null) ...[
+                    AppLucideIcon(widget.icon!, size: 18, color: Colors.white),
+                    const SizedBox(width: 8),
+                  ],
+                  Text(
+                    widget.label,
+                    style: (widget.textStyle ?? AppTypography.button)
+                        .copyWith(color: Colors.white),
                   ),
-                  const SizedBox(width: 8),
-                ] else if (widget.icon != null) ...[
-                  Icon(widget.icon, size: 18, color: Colors.white),
-                  const SizedBox(width: 8),
+                  if (widget.trailingIcon != null) ...[
+                    const SizedBox(width: 8),
+                    AppLucideIcon(
+                      widget.trailingIcon!,
+                      size: 18,
+                      color: Colors.white,
+                    ),
+                  ],
                 ],
-                Text(
-                  widget.label,
-                  style: AppTypography.button.copyWith(color: Colors.white),
-                ),
               ],
-            ],
+            ),
           ),
         ),
       ),
@@ -100,7 +125,7 @@ class _PrimaryActionButtonState extends State<PrimaryActionButton> {
   }
 }
 
-/// Soft peach secondary action button matching `Cancel`, `Clear search`, `Retry`.
+/// Soft peach secondary action button (#FFEDE3 bg, #C2410C text/icons).
 class SecondaryActionButton extends StatefulWidget {
   const SecondaryActionButton({
     super.key,
@@ -109,13 +134,17 @@ class SecondaryActionButton extends StatefulWidget {
     this.icon,
     this.animIcon,
     this.expanded = true,
+    this.height = AppSpacing.minTouchTarget,
+    this.borderRadius = AppSpacing.innerRadius,
   });
 
   final String label;
   final VoidCallback? onPressed;
-  final IconData? icon;
+  final LucideGlyph? icon;
   final UseAnimType? animIcon;
   final bool expanded;
+  final double height;
+  final double borderRadius;
 
   @override
   State<SecondaryActionButton> createState() => _SecondaryActionButtonState();
@@ -127,6 +156,7 @@ class _SecondaryActionButtonState extends State<SecondaryActionButton> {
   @override
   Widget build(BuildContext context) {
     final enabled = widget.onPressed != null;
+    final motion = AppMotion.enabled(context);
 
     final button = GestureDetector(
       onTapDown: enabled ? (_) => setState(() => _pressed = true) : null,
@@ -134,15 +164,15 @@ class _SecondaryActionButtonState extends State<SecondaryActionButton> {
       onTapCancel: enabled ? () => setState(() => _pressed = false) : null,
       onTap: enabled ? widget.onPressed : null,
       child: AnimatedScale(
-        scale: _pressed ? 0.97 : 1.0,
-        duration: const Duration(milliseconds: 110),
+        scale: (_pressed && motion) ? 0.98 : 1.0,
+        duration: motion ? const Duration(milliseconds: 150) : Duration.zero,
         curve: Curves.easeOut,
         child: Container(
-          height: AppSpacing.minTouchTarget,
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          height: widget.height,
+          padding: const EdgeInsets.symmetric(horizontal: 18),
           decoration: BoxDecoration(
             color: AppColors.primaryTint,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(widget.borderRadius),
           ),
           child: Row(
             mainAxisSize: widget.expanded ? MainAxisSize.max : MainAxisSize.min,
@@ -156,7 +186,7 @@ class _SecondaryActionButtonState extends State<SecondaryActionButton> {
                 ),
                 const SizedBox(width: 8),
               ] else if (widget.icon != null) ...[
-                Icon(widget.icon, size: 18, color: AppColors.primary),
+                AppLucideIcon(widget.icon!, size: 18, color: AppColors.primary),
                 const SizedBox(width: 8),
               ],
               Text(

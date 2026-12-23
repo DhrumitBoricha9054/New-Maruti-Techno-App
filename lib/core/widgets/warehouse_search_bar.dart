@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/core/theme/app_colors.dart';
 import 'package:flutter_application_1/core/theme/app_spacing.dart';
+import 'package:flutter_application_1/core/theme/app_typography.dart';
+import 'package:flutter_application_1/core/widgets/lucide_icon.dart';
 import 'package:flutter_application_1/core/widgets/use_animation_icon.dart';
 
-/// Search bar featuring the animated `searchToX` Lottie micro-interaction.
+/// 48px high pill search bar (radius 24, white) with Lucide search icon & optional scanner trigger.
 class WarehouseSearchBar extends StatelessWidget {
   const WarehouseSearchBar({
     super.key,
@@ -11,12 +13,14 @@ class WarehouseSearchBar extends StatelessWidget {
     required this.hintText,
     required this.onChanged,
     required this.onClear,
+    this.onScanTap,
   });
 
   final TextEditingController controller;
   final String hintText;
   final ValueChanged<String> onChanged;
   final VoidCallback onClear;
+  final VoidCallback? onScanTap;
 
   @override
   Widget build(BuildContext context) {
@@ -26,14 +30,13 @@ class WarehouseSearchBar extends StatelessWidget {
         final hasText = value.text.isNotEmpty;
         return Container(
           height: AppSpacing.minTouchTarget,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          padding: const EdgeInsets.only(left: 18, right: 10),
           decoration: BoxDecoration(
             color: AppColors.surface,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.border.withValues(alpha: 0.6)),
+            borderRadius: BorderRadius.circular(24),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.025),
+                color: AppColors.textPrimary.withValues(alpha: 0.04),
                 blurRadius: 8,
                 offset: const Offset(0, 2),
               ),
@@ -41,19 +44,22 @@ class WarehouseSearchBar extends StatelessWidget {
           ),
           child: Row(
             children: [
-              const Icon(Icons.search_rounded, color: AppColors.textSecondary, size: 20),
+              const AppLucideIcon(
+                LucideGlyph.search,
+                color: AppColors.textSecondary,
+                size: 18,
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: TextField(
                   controller: controller,
                   onChanged: onChanged,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.textPrimary,
-                  ),
+                  style: AppTypography.searchInput,
                   decoration: InputDecoration(
                     hintText: hintText,
+                    hintStyle: AppTypography.searchInput.copyWith(
+                      color: AppColors.textTertiary,
+                    ),
                     filled: false,
                     isDense: true,
                     contentPadding: EdgeInsets.zero,
@@ -73,10 +79,21 @@ class WarehouseSearchBar extends StatelessWidget {
                     padding: EdgeInsets.all(6),
                     child: UseAnimationIcon(
                       type: UseAnimType.searchToX,
-                      size: 20,
+                      size: 18,
                       color: AppColors.textSecondary,
                       progress: 1.0,
                     ),
+                  ),
+                )
+              else if (onScanTap != null)
+                IconButton(
+                  onPressed: onScanTap,
+                  tooltip: 'Scan barcode',
+                  visualDensity: VisualDensity.compact,
+                  icon: const AppLucideIcon(
+                    LucideGlyph.scanLine,
+                    size: 18,
+                    color: AppColors.textSecondary,
                   ),
                 ),
             ],

@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/core/theme/app_colors.dart';
+import 'package:flutter_application_1/core/theme/app_typography.dart';
+import 'package:flutter_application_1/core/utils/app_motion.dart';
+import 'package:flutter_application_1/core/widgets/lucide_icon.dart';
 import 'package:flutter_application_1/core/widgets/use_animation_icon.dart';
 
-enum StatusTone { success, warning, critical, info }
+enum StatusTone { success, warning, critical, info, neutral }
 
-/// Animated status badge pill matching the design system pills (`Received`, `Pending QC`, etc.).
+/// Pill status badge (padding 4 x 9, 10.5/600) matching the redesign status palette.
 class StatusPill extends StatelessWidget {
   const StatusPill({
     super.key,
@@ -16,20 +19,22 @@ class StatusPill extends StatelessWidget {
 
   final String label;
   final StatusTone tone;
-  final IconData? icon;
+  final LucideGlyph? icon;
   final UseAnimType? animType;
 
   @override
   Widget build(BuildContext context) {
+    final motion = AppMotion.enabled(context);
     final (bgColor, fgColor) = switch (tone) {
       StatusTone.success => (AppColors.successTint, AppColors.success),
       StatusTone.warning => (AppColors.warningTint, AppColors.warning),
       StatusTone.critical => (AppColors.criticalTint, AppColors.critical),
       StatusTone.info => (AppColors.infoTint, AppColors.info),
+      StatusTone.neutral => (AppColors.neutralTint, AppColors.neutral),
     };
 
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 300),
+      duration: motion ? const Duration(milliseconds: 260) : Duration.zero,
       switchInCurve: Curves.easeOutBack,
       switchOutCurve: Curves.easeIn,
       transitionBuilder: (child, animation) => FadeTransition(
@@ -38,7 +43,7 @@ class StatusPill extends StatelessWidget {
       ),
       child: Container(
         key: ValueKey('$label-${tone.name}'),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
         decoration: BoxDecoration(
           color: bgColor,
           borderRadius: BorderRadius.circular(999),
@@ -52,20 +57,16 @@ class StatusPill extends StatelessWidget {
                 size: 14,
                 color: fgColor,
                 triggerKey: label,
+                animate: motion,
               ),
-              const SizedBox(width: 5),
+              const SizedBox(width: 4),
             ] else if (icon != null) ...[
-              Icon(icon, size: 13, color: fgColor),
-              const SizedBox(width: 5),
+              AppLucideIcon(icon!, size: 14, color: fgColor),
+              const SizedBox(width: 4),
             ],
             Text(
               label,
-              style: TextStyle(
-                color: fgColor,
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                height: 1.1,
-              ),
+              style: AppTypography.badge.copyWith(color: fgColor),
             ),
           ],
         ),

@@ -1,12 +1,11 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_application_1/core/sound/sound_effect_service.dart';
-import 'package:flutter_application_1/core/usecase/usecase.dart';
 import 'package:flutter_application_1/features/inward/domain/entities/inward_receipt.dart';
 import 'package:flutter_application_1/features/inward/domain/usecases/get_inward_receipts.dart';
 import 'package:flutter_application_1/features/inward/domain/usecases/manage_inward_receipts.dart';
 
-enum InwardFilter { all, pendingQc, received }
+enum InwardFilter { all, pending, partial, completed }
 
 sealed class InwardEvent extends Equatable {
   const InwardEvent();
@@ -35,29 +34,52 @@ final class InwardFilterChanged extends InwardEvent {
   List<Object?> get props => [filter];
 }
 
-final class InwardQcVerifyRequested extends InwardEvent {
-  const InwardQcVerifyRequested(this.receiptId);
-  final String receiptId;
-
-  @override
-  List<Object?> get props => [receiptId];
-}
-
 final class InwardReceiptCreated extends InwardEvent {
   const InwardReceiptCreated({
-    required this.supplierName,
-    required this.itemName,
-    required this.quantity,
-    required this.dock,
+    this.inwardNo,
+    required this.entryDate,
+    required this.customerId,
+    this.note = '',
+    required this.items,
   });
 
-  final String supplierName;
-  final String itemName;
-  final int quantity;
-  final String dock;
+  final String? inwardNo;
+  final String entryDate;
+  final int customerId;
+  final String note;
+  final List<InwardLineInput> items;
 
   @override
-  List<Object?> get props => [supplierName, itemName, quantity, dock];
+  List<Object?> get props => [inwardNo, entryDate, customerId, note, items];
+}
+
+final class InwardReceiptUpdated extends InwardEvent {
+  const InwardReceiptUpdated({
+    required this.id,
+    this.inwardNo,
+    required this.entryDate,
+    required this.customerId,
+    this.note = '',
+    required this.items,
+  });
+
+  final int id;
+  final String? inwardNo;
+  final String entryDate;
+  final int customerId;
+  final String note;
+  final List<InwardLineInput> items;
+
+  @override
+  List<Object?> get props => [id, inwardNo, entryDate, customerId, note, items];
+}
+
+final class InwardReceiptDeleted extends InwardEvent {
+  const InwardReceiptDeleted(this.id);
+  final int id;
+
+  @override
+  List<Object?> get props => [id];
 }
 
 enum InwardLoadStatus { initial, loading, loaded, failure }
@@ -79,7 +101,7 @@ class InwardState extends Equatable {
   final List<InwardReceipt> receipts;
   final InwardFilter filter;
   final String searchQuery;
-  final String? activeActionId;
+  final int? activeActionId;
   final String? bannerTitle;
   final int bannerTick;
   final String? errorMessage;
@@ -90,29 +112,34 @@ class InwardState extends Equatable {
     return receipts.where((r) {
       final matchesFilter = switch (filter) {
         InwardFilter.all => true,
-        InwardFilter.pendingQc => r.status == InwardStatus.pendingQc,
-        InwardFilter.received => r.status == InwardStatus.received,
+        InwardFilter.pending => r.status == InwardStatus.pending,
+        InwardFilter.partial => r.status == InwardStatus.partial,
+        InwardFilter.completed => r.status == InwardStatus.completed,
       };
       if (!matchesFilter) return false;
       if (q.isEmpty) return true;
-      return r.id.toLowerCase().contains(q) ||
-          r.supplierName.toLowerCase().contains(q) ||
-          r.itemName.toLowerCase().contains(q);
+      return r.inwardNo.toLowerCase().contains(q) ||
+          r.customerName.toLowerCase().contains(q) ||
+          r.note.toLowerCase().contains(q) ||
+          r.items.any((l) => l.itemName.toLowerCase().contains(q));
     }).toList();
   }
 
   int get pendingCount =>
-      receipts.where((r) => r.status == InwardStatus.pendingQc).length;
+      receipts.where((r) => r.status == InwardStatus.pending).length;
 
-  int get receivedCount =>
-      receipts.where((r) => r.status == InwardStatus.received).length;
+  int get partialCount =>
+      receipts.where((r) => r.status == InwardStatus.partial).length;
+
+  int get completedCount =>
+      receipts.where((r) => r.status == InwardStatus.completed).length;
 
   InwardState copyWith({
     InwardLoadStatus? status,
     List<InwardReceipt>? receipts,
     InwardFilter? filter,
     String? searchQuery,
-    String? activeActionId,
+    int? activeActionId,
     bool clearActiveAction = false,
     String? bannerTitle,
     int? bannerTick,
@@ -125,7 +152,8 @@ class InwardState extends Equatable {
       receipts: receipts ?? this.receipts,
       filter: filter ?? this.filter,
       searchQuery: searchQuery ?? this.searchQuery,
-      activeActionId: clearActiveAction ? null : (activeActionId ?? this.activeActionId),
+      activeActionId:
+          clearActiveAction ? null : (activeActionId ?? this.activeActionId),
       bannerTitle: bannerTitle ?? this.bannerTitle,
       bannerTick: bannerTick ?? this.bannerTick,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
@@ -150,20 +178,23 @@ class InwardState extends Equatable {
 class InwardBloc extends Bloc<InwardEvent, InwardState> {
   InwardBloc({
     required this._getReceipts,
-    required this._verifyQc,
     required this._createReceipt,
+    required this._updateReceipt,
+    required this._deleteReceipt,
     required this._soundService,
   }) : super(const InwardState()) {
     on<InwardReceiptsLoaded>(_onLoaded);
     on<InwardSearchChanged>(_onSearchChanged);
     on<InwardFilterChanged>(_onFilterChanged);
-    on<InwardQcVerifyRequested>(_onVerifyQc);
     on<InwardReceiptCreated>(_onCreateReceipt);
+    on<InwardReceiptUpdated>(_onUpdateReceipt);
+    on<InwardReceiptDeleted>(_onDeleteReceipt);
   }
 
   final GetInwardReceipts _getReceipts;
-  final VerifyInwardQc _verifyQc;
   final CreateInwardReceipt _createReceipt;
+  final UpdateInwardReceipt _updateReceipt;
+  final DeleteInwardReceipt _deleteReceipt;
   final SoundEffectService _soundService;
 
   Future<void> _onLoaded(
@@ -173,7 +204,7 @@ class InwardBloc extends Bloc<InwardEvent, InwardState> {
     if (state.receipts.isEmpty) {
       emit(state.copyWith(status: InwardLoadStatus.loading, clearError: true));
     }
-    final result = await _getReceipts(const NoParams());
+    final result = await _getReceipts();
     result.fold(
       onFailure: (failure) => emit(
         state.copyWith(
@@ -199,50 +230,17 @@ class InwardBloc extends Bloc<InwardEvent, InwardState> {
     emit(state.copyWith(filter: event.filter));
   }
 
-  Future<void> _onVerifyQc(
-    InwardQcVerifyRequested event,
-    Emitter<InwardState> emit,
-  ) async {
-    emit(state.copyWith(activeActionId: event.receiptId));
-    final result = await _verifyQc(event.receiptId);
-    await result.fold(
-      onFailure: (failure) async {
-        await _soundService.play(WarehouseSound.error);
-        emit(
-          state.copyWith(
-            clearActiveAction: true,
-            errorMessage: failure.message,
-            errorTick: state.errorTick + 1,
-          ),
-        );
-      },
-      onSuccess: (updated) async {
-        await _soundService.play(WarehouseSound.qcVerified);
-        final nextList = state.receipts
-            .map((r) => r.id == updated.id ? updated : r)
-            .toList();
-        emit(
-          state.copyWith(
-            clearActiveAction: true,
-            receipts: nextList,
-            bannerTitle: '${updated.id} QC verified',
-            bannerTick: state.bannerTick + 1,
-          ),
-        );
-      },
-    );
-  }
-
   Future<void> _onCreateReceipt(
     InwardReceiptCreated event,
     Emitter<InwardState> emit,
   ) async {
     final result = await _createReceipt(
-      CreateInwardReceiptParams(
-        supplierName: event.supplierName,
-        itemName: event.itemName,
-        quantity: event.quantity,
-        dock: event.dock,
+      InwardEntryParams(
+        inwardNo: event.inwardNo,
+        entryDate: event.entryDate,
+        customerId: event.customerId,
+        note: event.note,
+        items: event.items,
       ),
     );
     await result.fold(
@@ -260,7 +258,82 @@ class InwardBloc extends Bloc<InwardEvent, InwardState> {
         emit(
           state.copyWith(
             receipts: [created, ...state.receipts],
-            bannerTitle: '${created.id} logged at ${created.dock}',
+            bannerTitle: '${created.inwardNo} created',
+            bannerTick: state.bannerTick + 1,
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _onUpdateReceipt(
+    InwardReceiptUpdated event,
+    Emitter<InwardState> emit,
+  ) async {
+    emit(state.copyWith(activeActionId: event.id));
+    final result = await _updateReceipt(
+      InwardEntryParams(
+        id: event.id,
+        inwardNo: event.inwardNo,
+        entryDate: event.entryDate,
+        customerId: event.customerId,
+        note: event.note,
+        items: event.items,
+      ),
+    );
+    await result.fold(
+      onFailure: (failure) async {
+        await _soundService.play(WarehouseSound.error);
+        emit(
+          state.copyWith(
+            clearActiveAction: true,
+            errorMessage: failure.message,
+            errorTick: state.errorTick + 1,
+          ),
+        );
+      },
+      onSuccess: (updated) async {
+        await _soundService.play(WarehouseSound.qcVerified);
+        final next = state.receipts
+            .map((r) => r.id == updated.id ? updated : r)
+            .toList();
+        emit(
+          state.copyWith(
+            clearActiveAction: true,
+            receipts: next,
+            bannerTitle: '${updated.inwardNo} updated',
+            bannerTick: state.bannerTick + 1,
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _onDeleteReceipt(
+    InwardReceiptDeleted event,
+    Emitter<InwardState> emit,
+  ) async {
+    emit(state.copyWith(activeActionId: event.id));
+    final result = await _deleteReceipt(event.id);
+    await result.fold(
+      onFailure: (failure) async {
+        await _soundService.play(WarehouseSound.error);
+        emit(
+          state.copyWith(
+            clearActiveAction: true,
+            errorMessage: failure.message,
+            errorTick: state.errorTick + 1,
+          ),
+        );
+      },
+      onSuccess: (_) async {
+        await _soundService.play(WarehouseSound.statusUpdated);
+        final next = state.receipts.where((r) => r.id != event.id).toList();
+        emit(
+          state.copyWith(
+            clearActiveAction: true,
+            receipts: next,
+            bannerTitle: 'Inward entry deleted',
             bannerTick: state.bannerTick + 1,
           ),
         );

@@ -3,52 +3,89 @@ import 'package:mocktail/mocktail.dart';
 import 'package:flutter_application_1/core/error/exceptions.dart';
 import 'package:flutter_application_1/core/error/failures.dart';
 import 'package:flutter_application_1/core/usecase/usecase.dart';
-import 'package:flutter_application_1/features/outward/data/datasources/outward_local_data_source.dart';
+import 'package:flutter_application_1/core/utils/stock_mode.dart';
+import 'package:flutter_application_1/features/outward/data/datasources/outward_remote_data_source.dart';
 import 'package:flutter_application_1/features/outward/data/models/outward_order_model.dart';
 import 'package:flutter_application_1/features/outward/data/repositories/outward_repository_impl.dart';
 import 'package:flutter_application_1/features/outward/domain/entities/outward_order.dart';
 
-class MockOutwardLocalDataSource extends Mock implements OutwardLocalDataSource {}
+class MockOutwardRemoteDataSource extends Mock
+    implements OutwardRemoteDataSource {}
 
 void main() {
-  late MockOutwardLocalDataSource dataSource;
+  late MockOutwardRemoteDataSource dataSource;
   late OutwardRepositoryImpl repository;
 
   setUp(() {
-    dataSource = MockOutwardLocalDataSource();
+    dataSource = MockOutwardRemoteDataSource();
     repository = OutwardRepositoryImpl(dataSource);
   });
 
-  test('maps OutwardOrderModel JSON and entity correctly', () {
+  test('maps OutwardOrderModel JSON and allocations to entity', () {
     final json = {
-      'id': 'OUT-8834',
-      'clientName': 'Meridian Studio',
-      'carrier': 'FedEx Freight',
-      'destination': 'San Jose, CA',
-      'units': 185,
-      'status': 'packing',
-      'updatedAt': '2026-12-20T14:30:00.000',
+      'id': 1,
+      'outwardNo': 'OUT-2026-001',
+      'entryDate': '2026-12-21',
+      'customerId': 1,
+      'customerName': 'Apex Lighting',
+      'note': 'Dispatch #1',
+      'items': [
+        {
+          'id': 21,
+          'itemId': 1,
+          'itemName': 'LED Housing',
+          'itemWeight': 0.231,
+          'description': 'Body casting',
+          'mode': 'kg',
+          'qty': 12.15,
+          'allocations': [
+            {
+              'inwardNo': 'IN-2026-001',
+              'inwardDate': '2026-12-01',
+              'qty': 10.231,
+            },
+          ],
+        },
+      ],
+      'createdAt': '2026-12-21 21:05:00',
+      'updatedAt': '2026-12-21 21:05:00',
     };
 
     final model = OutwardOrderModel.fromJson(json);
-    expect(model.toJson(), json);
-
     final entity = model.toEntity();
-    expect(entity.id, 'OUT-8834');
-    expect(entity.status, OutwardStatus.packing);
-    expect(entity.units, 185);
+
+    expect(entity.id, 1);
+    expect(entity.outwardNo, 'OUT-2026-001');
+    expect(entity.items.first.mode, StockMode.kg);
+    expect(entity.items.first.qty, 12.15);
+    expect(entity.items.first.allocations.first.inwardNo, 'IN-2026-001');
   });
 
-  test('maps CacheException from data source to CacheFailure', () async {
-    when(() => dataSource.getOrders()).thenThrow(const CacheException('Read failed'));
+  test('maps ConflictException (409) from data source to ConflictFailure',
+      () async {
+    when(
+      () => dataSource.createOrder(
+        outwardNo: any(named: 'outwardNo'),
+        entryDate: any(named: 'entryDate'),
+        customerId: any(named: 'customerId'),
+        note: any(named: 'note'),
+        items: any(named: 'items'),
+      ),
+    ).thenThrow(const ConflictException('Insufficient stock for LED Housing'));
 
-    final result = await repository.getOrders();
+    final result = await repository.createOrder(
+      entryDate: '2026-12-21',
+      customerId: 1,
+      items: const [
+        OutwardLineInput(itemId: 1, mode: StockMode.kg, qty: 50.0),
+      ],
+    );
 
-    expect(result, isA<FailureResult<List<OutwardOrder>>>());
+    expect(result, isA<FailureResult<OutwardOrder>>());
     result.fold(
       onFailure: (failure) {
-        expect(failure, isA<CacheFailure>());
-        expect(failure.message, 'Read failed');
+        expect(failure, isA<ConflictFailure>());
+        expect(failure.message, 'Insufficient stock for LED Housing');
       },
       onSuccess: (_) => fail('Expected failure'),
     );

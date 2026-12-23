@@ -1,19 +1,26 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_application_1/core/di/injection_container.dart';
 import 'package:flutter_application_1/core/theme/app_colors.dart';
 import 'package:flutter_application_1/core/theme/app_spacing.dart';
 import 'package:flutter_application_1/core/theme/app_typography.dart';
+import 'package:flutter_application_1/core/usecase/usecase.dart';
+import 'package:flutter_application_1/core/utils/stock_mode.dart';
 import 'package:flutter_application_1/core/widgets/app_buttons.dart';
-import 'package:flutter_application_1/core/widgets/scanner_modal.dart';
+import 'package:flutter_application_1/core/widgets/lucide_icon.dart';
 import 'package:flutter_application_1/core/widgets/segmented_filter_bar.dart';
 import 'package:flutter_application_1/core/widgets/state_cards.dart';
 import 'package:flutter_application_1/core/widgets/status_pill.dart';
-import 'package:flutter_application_1/core/widgets/use_animation_icon.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_card.dart';
+import 'package:flutter_application_1/core/widgets/warehouse_dark_header.dart';
+import 'package:flutter_application_1/core/widgets/warehouse_date_field.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_search_bar.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_skeleton.dart';
+import 'package:flutter_application_1/features/catalog/domain/entities/catalog_item.dart';
+import 'package:flutter_application_1/features/customers/domain/entities/customer.dart';
+import 'package:flutter_application_1/features/customers/presentation/bloc/customer_bloc.dart';
 import 'package:flutter_application_1/features/outward/domain/entities/outward_order.dart';
+import 'package:flutter_application_1/features/outward/domain/usecases/manage_outward_orders.dart';
 import 'package:flutter_application_1/features/outward/presentation/bloc/outward_bloc.dart';
 
 class OutwardPage extends StatefulWidget {
@@ -39,48 +46,134 @@ class _OutwardPageState extends State<OutwardPage> {
     super.dispose();
   }
 
-  Future<void> _openScanner() async {
-    final scanned = await showQuickScannerSheet(
-      context,
-      title: 'Scan Order Waybill',
-      quickCodes: const [
-        (code: 'OUT-8834', label: 'Meridian Studio'),
-        (code: 'OUT-8833', label: 'Horizon Retail Group'),
-        (code: 'OUT-8831', label: 'Veloce Architecture'),
-      ],
-    );
-    if (scanned != null && mounted) {
-      _searchController.text = scanned;
-      context.read<OutwardBloc>().add(OutwardSearchChanged(scanned));
-    }
-  }
-
-  Future<void> _confirmMarkReady(OutwardOrder order) async {
-    final confirmed = await showWarehouseConfirmDialog(
-      context,
-      title: 'Mark ${order.id} ready?',
-      subtitle: '${order.clientName}, ${order.units} units',
-      confirmLabel: 'Mark Ready',
-    );
-    if (confirmed && mounted) {
-      context.read<OutwardBloc>().add(
-            OutwardOrderStatusUpdated(
-              orderId: order.id,
-              nextStatus: OutwardStatus.inTransit,
-            ),
-          );
-    }
-  }
-
   void _openOrderDetail(OutwardOrder order) {
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
       builder: (sheetContext) {
-        return BlocProvider.value(
-          value: context.read<OutwardBloc>(),
-          child: _OrderDetailSheet(orderId: order.id),
+        return SafeArea(
+          child: Container(
+            margin: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    order.outwardNo,
+                    style: AppTypography.recordId.copyWith(fontSize: 12),
+                  ),
+                  Text(order.customerName, style: AppTypography.sectionTitle),
+                  Text(
+                    'Date: ${order.entryDate}${order.note.isNotEmpty ? ' · ${order.note}' : ''}',
+                    style: AppTypography.meta,
+                  ),
+                  const SizedBox(height: 16),
+                  Text('Dispatched Items & Batch Allocations',
+                      style: AppTypography.fieldLabel),
+                  const SizedBox(height: 8),
+                  ...order.items.map(
+                    (line) => Container(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.background,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  line.itemName,
+                                  style: AppTypography.cardTitle,
+                                ),
+                              ),
+                              Text(
+                                '${line.mode.formatQty(line.qty)} ${line.mode.label}',
+                                style: AppTypography.cardQuantity,
+                              ),
+                            ],
+                          ),
+                          if (line.description.isNotEmpty)
+                            Text(line.description, style: AppTypography.meta),
+                          if (line.allocations.isNotEmpty) ...[
+                            const SizedBox(height: 6),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: line.allocations
+                                  .map(
+                                    (alloc) => Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 3,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.infoTint,
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        '${alloc.inwardNo} (${alloc.inwardDate}): ${line.mode.formatQty(alloc.qty)} ${line.mode.label}',
+                                        style: AppTypography.badge
+                                            .copyWith(color: AppColors.info),
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: SecondaryActionButton(
+                          label: 'Delete',
+                          onPressed: () async {
+                            Navigator.of(sheetContext).pop();
+                            final ok = await showWarehouseConfirmDialog(
+                              context,
+                              title: 'Delete ${order.outwardNo}?',
+                              subtitle:
+                                  'Restores all allocated quantities back to inward stock.',
+                              confirmLabel: 'Delete',
+                            );
+                            if (ok && mounted) {
+                              context
+                                  .read<OutwardBloc>()
+                                  .add(OutwardOrderDeleted(order.id));
+                            }
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: PrimaryActionButton(
+                          label: 'Edit',
+                          onPressed: () {
+                            Navigator.of(sheetContext).pop();
+                            showCreateDispatchSheet(context, existing: order);
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
         );
       },
     );
@@ -97,7 +190,7 @@ class _OutwardPageState extends State<OutwardPage> {
               showWarehouseSuccessBanner(
                 context,
                 title: state.bannerTitle!,
-                subtitle: 'Dispatch sound & status synced',
+                subtitle: 'Outward stock synced',
               );
               widget.onDataMutated();
             }
@@ -109,7 +202,7 @@ class _OutwardPageState extends State<OutwardPage> {
             if (state.errorMessage != null) {
               showWarehouseAlertBanner(
                 context,
-                title: 'Dispatch Alert',
+                title: 'Outward Alert',
                 subtitle: state.errorMessage!,
               );
             }
@@ -118,389 +211,292 @@ class _OutwardPageState extends State<OutwardPage> {
       ],
       child: BlocBuilder<OutwardBloc, OutwardState>(
         builder: (context, state) {
-        final filtered = state.filteredOrders;
+          final filtered = state.filteredOrders;
 
-        return SafeArea(
-          bottom: false,
-          child: ListView(
-            physics: const BouncingScrollPhysics(
-              parent: AlwaysScrollableScrollPhysics(),
-            ),
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg,
-              AppSpacing.md,
-              AppSpacing.lg,
-              118,
-            ),
+          return Column(
             children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+              WarehouseTabHeader(
+                title: 'Outward dispatch',
+                subtitle:
+                    '${state.orders.length} dispatches · ${widget.hubName}',
+                onLogoTap: () =>
+                    context.read<OutwardBloc>().add(const OutwardOrdersLoaded()),
+              ),
+              Expanded(
+                child: RefreshIndicator(
+                  color: AppColors.primary,
+                  onRefresh: () async {
+                    context
+                        .read<OutwardBloc>()
+                        .add(const OutwardOrdersLoaded());
+                  },
+                  child: ListView(
+                    physics: const BouncingScrollPhysics(
+                      parent: AlwaysScrollableScrollPhysics(),
+                    ),
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.lg,
+                      10,
+                      AppSpacing.lg,
+                      20,
+                    ),
                     children: [
-                      Text('Outward dispatch', style: AppTypography.screenTitle),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${state.orders.length} active orders, ${widget.hubName}',
-                        style: AppTypography.meta,
+                      WarehouseSearchBar(
+                        controller: _searchController,
+                        hintText: 'Search outward no, customer or item',
+                        onChanged: (q) => context
+                            .read<OutwardBloc>()
+                            .add(OutwardSearchChanged(q)),
+                        onClear: () => context
+                            .read<OutwardBloc>()
+                            .add(const OutwardSearchChanged('')),
                       ),
+                      const SizedBox(height: AppSpacing.md),
+                      SegmentedFilterBar<OutwardModeFilter>(
+                        selected: state.filter,
+                        onSelected: (f) => context
+                            .read<OutwardBloc>()
+                            .add(OutwardModeFilterChanged(f)),
+                        items: [
+                          FilterSegmentItem(
+                            value: OutwardModeFilter.all,
+                            label: 'All ${state.orders.length}',
+                          ),
+                          const FilterSegmentItem(
+                            value: OutwardModeFilter.pcs,
+                            label: 'PCS',
+                          ),
+                          const FilterSegmentItem(
+                            value: OutwardModeFilter.kg,
+                            label: 'KG',
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      if (state.status == OutwardLoadStatus.loading &&
+                          state.orders.isEmpty)
+                        const WarehouseListSkeleton(showActionButton: false)
+                      else if (state.status == OutwardLoadStatus.failure)
+                        WarehouseErrorCard(
+                          title: 'Could not load outward entries',
+                          subtitle:
+                              state.errorMessage ?? 'Check your connection.',
+                          onRetry: () => context
+                              .read<OutwardBloc>()
+                              .add(const OutwardOrdersLoaded()),
+                        )
+                      else if (filtered.isEmpty)
+                        WarehouseEmptyCard(
+                          title: 'No outward entries found',
+                          subtitle: 'Try another outward no or customer.',
+                          actionLabel: 'Clear search',
+                          onAction: () {
+                            _searchController.clear();
+                            context.read<OutwardBloc>()
+                              ..add(const OutwardSearchChanged(''))
+                              ..add(const OutwardModeFilterChanged(
+                                  OutwardModeFilter.all));
+                          },
+                        )
+                      else
+                        ...filtered.map((order) {
+                          final summaryLine = order.items.isEmpty
+                              ? order.note
+                              : order.items
+                                  .map((l) =>
+                                      '${l.itemName}: ${l.mode.formatQty(l.qty)} ${l.mode.label}')
+                                  .join(' · ');
+                          final allocCount = order.items.fold<int>(
+                            0,
+                            (sum, l) => sum + l.allocations.length,
+                          );
+
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: WarehouseCard(
+                              onTap: () => _openOrderDetail(order),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  Container(
+                                    width: 40,
+                                    height: 40,
+                                    decoration: const BoxDecoration(
+                                      color: AppColors.infoTint,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    alignment: Alignment.center,
+                                    child: const AppLucideIcon(
+                                      LucideGlyph.truck,
+                                      size: 20,
+                                      color: AppColors.info,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          order.customerName,
+                                          style: AppTypography.cardTitle,
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          summaryLine,
+                                          style: AppTypography.meta,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          '${order.outwardNo} · ${order.entryDate}',
+                                          style: AppTypography.recordId,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
+                                      Text(
+                                        '${order.items.length} line${order.items.length == 1 ? '' : 's'}',
+                                        style: AppTypography.cardTitle,
+                                      ),
+                                      const SizedBox(height: 6),
+                                      StatusPill(
+                                        label:
+                                            '$allocCount batch${allocCount == 1 ? '' : 'es'}',
+                                        tone: StatusTone.info,
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        }),
                     ],
                   ),
                 ),
-                GestureDetector(
-                  onTap: _openScanner,
-                  child: Container(
-                    width: 46,
-                    height: 46,
-                    decoration: BoxDecoration(
-                      color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: AppColors.border.withValues(alpha: 0.5),
-                      ),
-                    ),
-                    alignment: Alignment.center,
-                    child: const Icon(
-                      Icons.qr_code_scanner_rounded,
-                      size: 21,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.md),
-            WarehouseSearchBar(
-              controller: _searchController,
-              hintText: 'Search order ID or client',
-              onChanged: (q) =>
-                  context.read<OutwardBloc>().add(OutwardSearchChanged(q)),
-              onClear: () =>
-                  context.read<OutwardBloc>().add(const OutwardSearchChanged('')),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            SegmentedFilterBar<OutwardFilter>(
-              selected: state.filter,
-              onSelected: (f) =>
-                  context.read<OutwardBloc>().add(OutwardFilterChanged(f)),
-              items: [
-                FilterSegmentItem(
-                  value: OutwardFilter.all,
-                  label: 'All ${state.orders.length}',
-                ),
-                FilterSegmentItem(
-                  value: OutwardFilter.packing,
-                  label: 'Packing ${state.packingCount}',
-                ),
-                FilterSegmentItem(
-                  value: OutwardFilter.inTransit,
-                  label: 'In Transit ${state.inTransitCount}',
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.md),
-            if (state.status == OutwardLoadStatus.loading && state.orders.isEmpty)
-              const WarehouseListSkeleton(showActionButton: true)
-            else if (state.status == OutwardLoadStatus.failure)
-              WarehouseErrorCard(
-                onRetry: () =>
-                    context.read<OutwardBloc>().add(const OutwardOrdersLoaded()),
-              )
-            else if (filtered.isEmpty)
-              WarehouseEmptyCard(
-                title: 'No orders found',
-                subtitle: 'Try another order ID or client.',
-                actionLabel: 'Clear search',
-                onAction: () {
-                  _searchController.clear();
-                  context.read<OutwardBloc>()
-                    ..add(const OutwardSearchChanged(''))
-                    ..add(const OutwardFilterChanged(OutwardFilter.all));
-                },
-              )
-            else
-              ...List.generate(filtered.length, (index) {
-                final order = filtered[index];
-                final isBusy = state.activeActionId == order.id;
-
-                final (bg, fg, anim, pillLabel, tone) = switch (order.status) {
-                  OutwardStatus.packing => (
-                      AppColors.warningTint,
-                      AppColors.warning,
-                      UseAnimType.box,
-                      'Packing',
-                      StatusTone.warning,
-                    ),
-                  OutwardStatus.inTransit => (
-                      AppColors.infoTint,
-                      AppColors.info,
-                      UseAnimType.truck,
-                      'In Transit',
-                      StatusTone.info,
-                    ),
-                  OutwardStatus.delivered => (
-                      AppColors.successTint,
-                      AppColors.success,
-                      UseAnimType.checkCircle,
-                      'Delivered',
-                      StatusTone.success,
-                    ),
-                };
-
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: WarehouseCard(
-                    onTap: () => _openOrderDetail(order),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Container(
-                              width: 44,
-                              height: 44,
-                              decoration: BoxDecoration(
-                                color: bg,
-                                borderRadius: BorderRadius.circular(13),
-                              ),
-                              alignment: Alignment.center,
-                              child: UseAnimationIcon(
-                                type: anim,
-                                size: 22,
-                                color: fg,
-                                triggerKey: order.status,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    order.clientName,
-                                    style: AppTypography.cardTitle,
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(order.id, style: AppTypography.meta),
-                                ],
-                              ),
-                            ),
-                            StatusPill(
-                              label: pillLabel,
-                              tone: tone,
-                              animType: anim,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 14),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                '${order.carrier}\n${order.destination}',
-                                style: AppTypography.bodyMuted,
-                              ),
-                            ),
-                            RichText(
-                              text: TextSpan(
-                                children: [
-                                  TextSpan(
-                                    text: '${order.units}',
-                                    style: AppTypography.screenTitle,
-                                  ),
-                                  TextSpan(
-                                    text: ' units',
-                                    style: AppTypography.meta,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        if (order.status == OutwardStatus.packing) ...[
-                          const SizedBox(height: 14),
-                          PrimaryActionButton(
-                            label: 'Mark Ready',
-                            animIcon: UseAnimType.checkCircle,
-                            isLoading: isBusy,
-                            onPressed: () => _confirmMarkReady(order),
-                          ),
-                        ],
-                      ],
-                    ),
-                  )
-                      .animate(key: ValueKey('${order.id}-${order.status}'))
-                      .fadeIn(delay: (index * 45).ms, duration: 280.ms)
-                      .slideY(begin: 0.04, end: 0),
-                );
-              }),
-          ],
-          ),
-        );
-      },
-      ),
-    );
-  }
-}
-
-/// Interactive order view & animated status stepper sheet.
-class _OrderDetailSheet extends StatelessWidget {
-  const _OrderDetailSheet({required this.orderId});
-
-  final String orderId;
-
-  @override
-  Widget build(BuildContext context) {
-    return BlocBuilder<OutwardBloc, OutwardState>(
-      builder: (context, state) {
-        final order = state.orders.firstWhere(
-          (o) => o.id == orderId,
-          orElse: () => state.orders.first,
-        );
-
-        final stepIndex = switch (order.status) {
-          OutwardStatus.packing => 0,
-          OutwardStatus.inTransit => 1,
-          OutwardStatus.delivered => 2,
-        };
-
-        return SafeArea(
-          child: Container(
-            margin: const EdgeInsets.all(12),
-            padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(24),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(order.clientName, style: AppTypography.screenTitle),
-                        Text(
-                          '${order.id} · ${order.carrier} · ${order.destination}',
-                          style: AppTypography.meta,
-                        ),
-                      ],
-                    ),
-                  ),
-                  Text('${order.units} units', style: AppTypography.sectionTitle),
-                ],
-              ),
-              const SizedBox(height: 18),
-              // Animated status progress track
-              TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0, end: (stepIndex + 1) / 3),
-                duration: const Duration(milliseconds: 450),
-                curve: Curves.easeOutCubic,
-                builder: (context, value, _) {
-                  return ClipRRect(
-                    borderRadius: BorderRadius.circular(999),
-                    child: LinearProgressIndicator(
-                      value: value,
-                      minHeight: 8,
-                      backgroundColor: AppColors.surfaceMuted,
-                      valueColor: AlwaysStoppedAnimation<Color>(
-                        stepIndex == 2 ? AppColors.success : AppColors.primary,
-                      ),
-                    ),
-                  );
-                },
-              ),
-              const SizedBox(height: 12),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  _StepLabel(title: 'Packing', active: stepIndex >= 0),
-                  _StepLabel(title: 'In Transit', active: stepIndex >= 1),
-                  _StepLabel(title: 'Delivered', active: stepIndex >= 2),
-                ],
-              ),
-              const SizedBox(height: 20),
-              if (order.status == OutwardStatus.packing)
-                PrimaryActionButton(
-                  label: 'Dispatch Order (In Transit)',
-                  animIcon: UseAnimType.truck,
-                  onPressed: () {
-                    context.read<OutwardBloc>().add(
-                          OutwardOrderStatusUpdated(
-                            orderId: order.id,
-                            nextStatus: OutwardStatus.inTransit,
-                          ),
-                        );
-                    Navigator.of(context).pop();
-                  },
-                )
-              else if (order.status == OutwardStatus.inTransit)
-                PrimaryActionButton(
-                  label: 'Confirm Delivered',
-                  animIcon: UseAnimType.checkCircle,
-                  onPressed: () {
-                    context.read<OutwardBloc>().add(
-                          OutwardOrderStatusUpdated(
-                            orderId: order.id,
-                            nextStatus: OutwardStatus.delivered,
-                          ),
-                        );
-                    Navigator.of(context).pop();
-                  },
-                )
-              else
-                const Center(
-                  child: StatusPill(
-                    label: 'Shipment Completed',
-                    tone: StatusTone.success,
-                    animType: UseAnimType.checkCircle,
-                  ),
-                ),
-              const SizedBox(height: 10),
-              SecondaryActionButton(
-                label: 'Close',
-                onPressed: () => Navigator.of(context).pop(),
               ),
             ],
-          ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _StepLabel extends StatelessWidget {
-  const _StepLabel({required this.title, required this.active});
-
-  final String title;
-  final bool active;
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      title,
-      style: TextStyle(
-        fontSize: 12,
-        fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-        color: active ? AppColors.textPrimary : AppColors.textTertiary,
+          );
+        },
       ),
     );
   }
 }
 
-/// Modal form triggered by the `Dispatch` FAB on the Outward screen.
-Future<void> showCreateDispatchSheet(BuildContext context) async {
-  final clientController = TextEditingController();
-  final destinationController = TextEditingController();
-  final unitsController = TextEditingController(text: '120');
-  String carrier = 'FedEx Freight';
+class _EditableOutwardLine {
+  _EditableOutwardLine({
+    this.itemId,
+    this.mode = StockMode.pcs,
+    String qtyText = '',
+    String description = '',
+  })  : qtyCtrl = TextEditingController(text: qtyText),
+        descCtrl = TextEditingController(text: description);
+
+  int? itemId;
+  StockMode mode;
+  final TextEditingController qtyCtrl;
+  final TextEditingController descCtrl;
+
+  void dispose() {
+    qtyCtrl.dispose();
+    descCtrl.dispose();
+  }
+}
+
+/// Create / Edit Outward modal querying `GET /api/outward/available`.
+Future<void> showCreateDispatchSheet(
+  BuildContext context, {
+  OutwardOrder? existing,
+}) async {
+  final outwardBloc = context.read<OutwardBloc>();
+  final customerBloc = context.read<CustomerBloc>();
+  if (customerBloc.state.customers.isEmpty) {
+    customerBloc.add(const CustomersLoaded());
+  }
+
+  final now = DateTime.now();
+  final today =
+      '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+
+  final outwardNoCtrl = TextEditingController(text: existing?.outwardNo ?? '');
+  final dateCtrl = TextEditingController(text: existing?.entryDate ?? today);
+  final noteCtrl = TextEditingController(text: existing?.note ?? '');
+
+  if (existing == null) {
+    sl<GetNextOutwardNumber>()(const NoParams()).then((res) {
+      res.fold(
+        onFailure: (_) {},
+        onSuccess: (nextNo) {
+          if (outwardNoCtrl.text.isEmpty) {
+            outwardNoCtrl.text = nextNo;
+          }
+        },
+      );
+    });
+  }
+
+  int? selectedCustomerId = existing?.customerId;
+  bool loadingStock = false;
+  List<AvailableCustomerStock> availableStock = const [];
+  String? stockError;
+  String? validationError;
+
+  final lines = <_EditableOutwardLine>[
+    if (existing != null)
+      ...existing.items.map(
+        (l) => _EditableOutwardLine(
+          itemId: l.itemId,
+          mode: l.mode,
+          qtyText: l.mode.formatQty(l.qty),
+          description: l.description,
+        ),
+      )
+    else
+      _EditableOutwardLine(),
+  ];
+
+  Future<void> fetchAvailable(
+    int customerId,
+    void Function(VoidCallback) setModalState,
+  ) async {
+    setModalState(() {
+      loadingStock = true;
+      stockError = null;
+    });
+    final res = await sl<GetAvailableOutwardStock>()(
+      GetAvailableStockParams(
+        customerId: customerId,
+        excludeOutwardId: existing?.id,
+      ),
+    );
+    res.fold(
+      onFailure: (f) => setModalState(() {
+        loadingStock = false;
+        stockError = f.message;
+        availableStock = const [];
+      }),
+      onSuccess: (list) => setModalState(() {
+        loadingStock = false;
+        availableStock = list.where((s) => s.hasStock).toList();
+      }),
+    );
+  }
+
+  bool initializedEditFetch = false;
+
+  const fieldStyle = TextStyle(
+    fontSize: 13,
+    fontWeight: FontWeight.w500,
+    color: AppColors.textPrimary,
+  );
+  const compactPadding = EdgeInsets.symmetric(horizontal: 12, vertical: 12);
 
   await showModalBottomSheet<void>(
     context: context,
@@ -508,119 +504,486 @@ Future<void> showCreateDispatchSheet(BuildContext context) async {
     isScrollControlled: true,
     builder: (sheetContext) {
       return StatefulBuilder(
-        builder: (context, setModalState) {
-          return SafeArea(
-            child: Padding(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.of(sheetContext).viewInsets.bottom,
-              ),
-              child: Container(
-              margin: const EdgeInsets.all(12),
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(24),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('New Outward Dispatch', style: AppTypography.sectionTitle),
-                  const SizedBox(height: 14),
-                  TextField(
-                    controller: clientController,
-                    decoration: const InputDecoration(
-                      filled: true,
-                      fillColor: AppColors.background,
-                      hintText: 'Client (e.g. Meridian Studio)',
-                    ),
+        builder: (modalContext, setModalState) {
+          if (!initializedEditFetch && selectedCustomerId != null) {
+            initializedEditFetch = true;
+            Future.microtask(
+              () => fetchAvailable(selectedCustomerId!, setModalState),
+            );
+          }
+
+          return BlocBuilder<CustomerBloc, CustomerState>(
+            bloc: customerBloc,
+            builder: (modalContext, customerState) {
+              final customers = customerState.customers;
+              final selectedCustomer = customers.cast<Customer?>().firstWhere(
+                    (c) => c?.id == selectedCustomerId,
+                    orElse: () => null,
+                  );
+
+              final customerItemsMap = <int, CatalogItem>{
+                if (selectedCustomer != null)
+                  for (final it in selectedCustomer.items) it.id: it,
+              };
+
+              final stockByItem = <int, AvailableCustomerStock>{
+                for (final s in availableStock) s.itemId: s,
+              };
+
+              final inStockIds = availableStock.map((s) => s.itemId).toList();
+
+              return SafeArea(
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    bottom: MediaQuery.of(sheetContext).viewInsets.bottom,
                   ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: destinationController,
-                    decoration: const InputDecoration(
-                      filled: true,
-                      fillColor: AppColors.background,
-                      hintText: 'Destination (e.g. San Jose, CA)',
+                  child: Container(
+                    margin: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(24),
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: unitsController,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            filled: true,
-                            fillColor: AppColors.background,
-                            hintText: 'Units',
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            existing == null
+                                ? 'New Outward Dispatch'
+                                : 'Edit ${existing.outwardNo}',
+                            style: AppTypography.sectionTitle,
                           ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: DropdownButtonFormField<String>(
-                          initialValue: carrier,
-                          decoration: const InputDecoration(
-                            filled: true,
-                            fillColor: AppColors.background,
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              Expanded(
+                                flex: 4,
+                                child: TextField(
+                                  controller: outwardNoCtrl,
+                                  style: fieldStyle,
+                                  decoration: const InputDecoration(
+                                    filled: true,
+                                    fillColor: AppColors.background,
+                                    isDense: true,
+                                    contentPadding: compactPadding,
+                                    hintText: 'Outward No (auto)',
+                                    hintStyle: TextStyle(
+                                      fontSize: 12.5,
+                                      color: AppColors.textTertiary,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                flex: 5,
+                                child: WarehouseDateField(
+                                  controller: dateCtrl,
+                                ),
+                              ),
+                            ],
                           ),
-                          items: const [
-                            DropdownMenuItem(
-                              value: 'FedEx Freight',
-                              child: Text('FedEx Freight'),
+                          const SizedBox(height: 10),
+                          DropdownButtonFormField<int>(
+                            initialValue: selectedCustomer?.id,
+                            isExpanded: true,
+                            style: fieldStyle,
+                            decoration: const InputDecoration(
+                              filled: true,
+                              fillColor: AppColors.background,
+                              isDense: true,
+                              contentPadding: compactPadding,
+                              hintText: 'Select Customer',
+                              hintStyle: TextStyle(
+                                fontSize: 12.5,
+                                color: AppColors.textTertiary,
+                              ),
                             ),
-                            DropdownMenuItem(
-                              value: 'UPS Ground',
-                              child: Text('UPS Ground'),
+                            items: customers
+                                .map(
+                                  (c) => DropdownMenuItem(
+                                    value: c.id,
+                                    child: Text(
+                                      c.name,
+                                      style: fieldStyle,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                )
+                                .toList(),
+                            onChanged: (cid) {
+                              if (cid == null) return;
+                              setModalState(() {
+                                selectedCustomerId = cid;
+                                validationError = null;
+                                for (final l in lines) {
+                                  l.itemId = null;
+                                }
+                              });
+                              fetchAvailable(cid, setModalState);
+                            },
+                          ),
+                          const SizedBox(height: 10),
+                          TextField(
+                            controller: noteCtrl,
+                            style: fieldStyle,
+                            decoration: const InputDecoration(
+                              filled: true,
+                              fillColor: AppColors.background,
+                              isDense: true,
+                              contentPadding: compactPadding,
+                              hintText: 'Dispatch note (optional)',
+                              hintStyle: TextStyle(
+                                fontSize: 12.5,
+                                color: AppColors.textTertiary,
+                              ),
                             ),
-                            DropdownMenuItem(
-                              value: 'Local Courier',
-                              child: Text('Local Courier'),
+                          ),
+                          const SizedBox(height: 14),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  'Items with Available Stock',
+                                  style: AppTypography.fieldLabel,
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: () {
+                                  setModalState(
+                                    () => lines.add(_EditableOutwardLine()),
+                                  );
+                                },
+                                child: Text(
+                                  '+ Add Line',
+                                  style: AppTypography.button.copyWith(
+                                    color: AppColors.primary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (loadingStock)
+                            const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 8),
+                              child: LinearProgressIndicator(
+                                color: AppColors.accentOrange,
+                              ),
+                            ),
+                          if (stockError != null)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: Text(
+                                stockError!,
+                                style: AppTypography.meta
+                                    .copyWith(color: AppColors.critical),
+                              ),
+                            )
+                          else if (selectedCustomer != null &&
+                              !loadingStock &&
+                              inStockIds.isEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: Text(
+                                'No available inward stock for ${selectedCustomer.name}.',
+                                style: AppTypography.meta
+                                    .copyWith(color: AppColors.warning),
+                              ),
+                            ),
+                          ...List.generate(lines.length, (i) {
+                            final line = lines[i];
+                            final validItemId = inStockIds.contains(line.itemId)
+                                ? line.itemId
+                                : null;
+                            final stock = validItemId != null
+                                ? stockByItem[validItemId]
+                                : null;
+
+                            return Container(
+                              margin: const EdgeInsets.only(bottom: 10),
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: AppColors.background,
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: DropdownButtonFormField<int>(
+                                          initialValue: validItemId,
+                                          isExpanded: true,
+                                          style: fieldStyle,
+                                          decoration: const InputDecoration(
+                                            filled: true,
+                                            fillColor: AppColors.surface,
+                                            isDense: true,
+                                            contentPadding: compactPadding,
+                                            hintText: 'Select available item',
+                                            hintStyle: TextStyle(
+                                              fontSize: 12.5,
+                                              color: AppColors.textTertiary,
+                                            ),
+                                          ),
+                                          items: inStockIds.map((id) {
+                                            final s = stockByItem[id]!;
+                                            final name =
+                                                customerItemsMap[id]?.name ??
+                                                    'Item #$id';
+                                            return DropdownMenuItem(
+                                              value: id,
+                                              child: Text(
+                                                '$name (${s.pcs}p / ${s.kg.toStringAsFixed(3)}kg)',
+                                                style: fieldStyle,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            );
+                                          }).toList(),
+                                          onChanged: (val) {
+                                            setModalState(() {
+                                              line.itemId = val;
+                                              validationError = null;
+                                              if (val != null) {
+                                                final s = stockByItem[val];
+                                                if (s != null) {
+                                                  if (s.pcs > 0 && s.kg <= 0) {
+                                                    line.mode = StockMode.pcs;
+                                                  } else if (s.kg > 0 &&
+                                                      s.pcs <= 0) {
+                                                    line.mode = StockMode.kg;
+                                                  }
+                                                }
+                                              }
+                                            });
+                                          },
+                                        ),
+                                      ),
+                                      if (lines.length > 1)
+                                        IconButton(
+                                          onPressed: () {
+                                            setModalState(() {
+                                              lines.removeAt(i).dispose();
+                                            });
+                                          },
+                                          icon: const AppLucideIcon(
+                                            LucideGlyph.x,
+                                            size: 16,
+                                            color: AppColors.critical,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                  if (stock != null) ...[
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      'In stock: ${stock.pcs} pcs / ${stock.kg.toStringAsFixed(3)} kg',
+                                      style: AppTypography.recordId,
+                                    ),
+                                  ],
+                                  const SizedBox(height: 8),
+                                  Row(
+                                    children: [
+                                      SizedBox(
+                                        width: 102,
+                                        child: DropdownButtonFormField<StockMode>(
+                                          initialValue: line.mode,
+                                          isExpanded: true,
+                                          style: fieldStyle,
+                                          decoration: const InputDecoration(
+                                            filled: true,
+                                            fillColor: AppColors.surface,
+                                            isDense: true,
+                                            contentPadding: EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                              vertical: 12,
+                                            ),
+                                          ),
+                                          items: const [
+                                            DropdownMenuItem(
+                                              value: StockMode.pcs,
+                                              child: Text('PCS', style: fieldStyle),
+                                            ),
+                                            DropdownMenuItem(
+                                              value: StockMode.kg,
+                                              child: Text('KG', style: fieldStyle),
+                                            ),
+                                          ],
+                                          onChanged: (m) {
+                                            if (m != null) {
+                                              setModalState(() {
+                                                line.mode = m;
+                                                validationError = null;
+                                              });
+                                            }
+                                          },
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: TextField(
+                                          controller: line.qtyCtrl,
+                                          style: fieldStyle,
+                                          keyboardType: TextInputType
+                                              .numberWithOptions(
+                                            decimal: line.mode == StockMode.kg,
+                                          ),
+                                          decoration: InputDecoration(
+                                            filled: true,
+                                            fillColor: AppColors.surface,
+                                            isDense: true,
+                                            contentPadding: compactPadding,
+                                            hintText: line.mode == StockMode.pcs
+                                                ? 'Whole qty'
+                                                : 'Weight (kg)',
+                                            hintStyle: const TextStyle(
+                                              fontSize: 12.5,
+                                              color: AppColors.textTertiary,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 8),
+                                  TextField(
+                                    controller: line.descCtrl,
+                                    style: fieldStyle,
+                                    decoration: const InputDecoration(
+                                      filled: true,
+                                      fillColor: AppColors.surface,
+                                      isDense: true,
+                                      contentPadding: compactPadding,
+                                      hintText: 'Line description (optional)',
+                                      hintStyle: TextStyle(
+                                        fontSize: 12.5,
+                                        color: AppColors.textTertiary,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          }),
+                          if (validationError != null) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              validationError!,
+                              style: AppTypography.meta.copyWith(
+                                color: AppColors.critical,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ],
-                          onChanged: (v) {
-                            if (v != null) setModalState(() => carrier = v);
-                          },
-                        ),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: SecondaryActionButton(
+                                  label: 'Cancel',
+                                  onPressed: () =>
+                                      Navigator.of(sheetContext).pop(),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: PrimaryActionButton(
+                                  label: existing == null
+                                      ? 'Dispatch'
+                                      : 'Update Dispatch',
+                                  icon: LucideGlyph.truck,
+                                  onPressed: () {
+                                    if (selectedCustomerId == null ||
+                                        selectedCustomerId! <= 0) {
+                                      setModalState(() {
+                                        validationError =
+                                            'Please select a customer.';
+                                      });
+                                      return;
+                                    }
+                                    if (dateCtrl.text.trim().isEmpty) {
+                                      setModalState(() {
+                                        validationError =
+                                            'Please select a dispatch date.';
+                                      });
+                                      return;
+                                    }
+                                    final inputs = lines
+                                        .map(
+                                          (l) => OutwardLineInput(
+                                            itemId: l.itemId ?? 0,
+                                            description: l.descCtrl.text.trim(),
+                                            mode: l.mode,
+                                            qty: double.tryParse(
+                                                    l.qtyCtrl.text.trim()) ??
+                                                0,
+                                          ),
+                                        )
+                                        .toList();
+                                    for (final input in inputs) {
+                                      if (input.itemId <= 0) {
+                                        setModalState(() {
+                                          validationError =
+                                              'Please select an available item for each line.';
+                                        });
+                                        return;
+                                      }
+                                      if (input.qty <= 0) {
+                                        setModalState(() {
+                                          validationError =
+                                              'Quantity must be greater than zero.';
+                                        });
+                                        return;
+                                      }
+                                      if (input.mode == StockMode.pcs &&
+                                          input.qty !=
+                                              input.qty.roundToDouble()) {
+                                        setModalState(() {
+                                          validationError =
+                                              'PCS mode requires whole integer quantities.';
+                                        });
+                                        return;
+                                      }
+                                    }
+
+                                    if (existing == null) {
+                                      outwardBloc.add(
+                                        OutwardOrderCreated(
+                                          outwardNo: outwardNoCtrl.text.trim(),
+                                          entryDate: dateCtrl.text.trim(),
+                                          customerId: selectedCustomerId!,
+                                          note: noteCtrl.text.trim(),
+                                          items: inputs,
+                                        ),
+                                      );
+                                    } else {
+                                      outwardBloc.add(
+                                        OutwardOrderUpdated(
+                                          id: existing.id,
+                                          outwardNo: outwardNoCtrl.text.trim(),
+                                          entryDate: dateCtrl.text.trim(),
+                                          customerId: selectedCustomerId!,
+                                          note: noteCtrl.text.trim(),
+                                          items: inputs,
+                                        ),
+                                      );
+                                    }
+                                    Navigator.of(sheetContext).pop();
+                                  },
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: SecondaryActionButton(
-                          label: 'Cancel',
-                          onPressed: () => Navigator.of(sheetContext).pop(),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: PrimaryActionButton(
-                          label: 'Dispatch',
-                          animIcon: UseAnimType.truck,
-                          onPressed: () {
-                            final units = int.tryParse(unitsController.text) ?? 0;
-                            context.read<OutwardBloc>().add(
-                                  OutwardOrderCreated(
-                                    clientName: clientController.text,
-                                    carrier: carrier,
-                                    destination: destinationController.text,
-                                    units: units,
-                                  ),
-                                );
-                            Navigator.of(sheetContext).pop();
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            ),
+                ),
+              );
+            },
           );
         },
       );

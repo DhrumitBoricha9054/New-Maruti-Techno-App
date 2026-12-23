@@ -1,6 +1,7 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:flutter_application_1/core/error/failures.dart';
 import 'package:flutter_application_1/core/sound/sound_effect_service.dart';
 import 'package:flutter_application_1/core/usecase/usecase.dart';
 import 'package:flutter_application_1/features/catalog/domain/entities/catalog_item.dart';
@@ -9,79 +10,102 @@ import 'package:flutter_application_1/features/catalog/presentation/bloc/catalog
 
 class MockGetCatalogItems extends Mock implements GetCatalogItems {}
 
-class MockRestockCatalogItem extends Mock implements RestockCatalogItem {}
+class MockCreateCatalogItem extends Mock implements CreateCatalogItem {}
 
-class MockAddCatalogItem extends Mock implements AddCatalogItem {}
+class MockUpdateCatalogItem extends Mock implements UpdateCatalogItem {}
+
+class MockDeleteCatalogItem extends Mock implements DeleteCatalogItem {}
 
 class MockSoundEffectService extends Mock implements SoundEffectService {}
 
 void main() {
   late MockGetCatalogItems getItems;
-  late MockRestockCatalogItem restockItem;
-  late MockAddCatalogItem addItem;
+  late MockCreateCatalogItem createItem;
+  late MockUpdateCatalogItem updateItem;
+  late MockDeleteCatalogItem deleteItem;
   late MockSoundEffectService soundService;
 
-  const criticalDriver = CatalogItem(
-    sku: 'LC-DRV-24V',
-    name: '24V Constant Driver 150W',
-    category: ItemCategory.drivers,
-    quantity: 14,
-    reorderAt: 50,
-    maxCapacity: 100,
-    binLocation: 'Bay B-04',
-    unitValue: 185,
-  );
-
-  const restockedDriver = CatalogItem(
-    sku: 'LC-DRV-24V',
-    name: '24V Constant Driver 150W',
-    category: ItemCategory.drivers,
-    quantity: 64,
-    reorderAt: 50,
-    maxCapacity: 100,
-    binLocation: 'Bay B-04',
-    unitValue: 185,
+  const createdItem = CatalogItem(
+    id: 1,
+    name: 'LED Housing',
+    weight: 0.231,
+    description: 'Body casting',
   );
 
   setUpAll(() {
-    registerFallbackValue(const NoParams());
-    registerFallbackValue(const RestockItemParams(sku: 'LC-DRV-24V', addedUnits: 50));
-    registerFallbackValue(WarehouseSound.qcVerified);
+    registerFallbackValue(const CreateCatalogItemParams(name: 'LED Housing'));
+    registerFallbackValue(const UpdateCatalogItemParams(id: 1, name: 'LED Housing'));
+    registerFallbackValue(WarehouseSound.statusUpdated);
   });
 
   setUp(() {
     getItems = MockGetCatalogItems();
-    restockItem = MockRestockCatalogItem();
-    addItem = MockAddCatalogItem();
+    createItem = MockCreateCatalogItem();
+    updateItem = MockUpdateCatalogItem();
+    deleteItem = MockDeleteCatalogItem();
     soundService = MockSoundEffectService();
 
     when(() => soundService.play(any())).thenAnswer((_) async {});
   });
 
   blocTest<CatalogBloc, CatalogState>(
-    'restocks SKU and transitions health from critical to healthy',
+    'creates item via API usecase and emits banner',
     build: () {
-      when(() => restockItem(any())).thenAnswer((_) async => const Success(restockedDriver));
+      when(() => createItem(any()))
+          .thenAnswer((_) async => const Success(createdItem));
       return CatalogBloc(
         getItems: getItems,
-        restockItem: restockItem,
-        addItem: addItem,
+        createItem: createItem,
+        updateItem: updateItem,
+        deleteItem: deleteItem,
+        soundService: soundService,
+      );
+    },
+    seed: () => const CatalogState(status: CatalogLoadStatus.loaded),
+    act: (bloc) => bloc.add(
+      const CatalogItemCreated(
+        name: 'LED Housing',
+        weight: 0.231,
+        description: 'Body casting',
+      ),
+    ),
+    expect: () => const [
+      CatalogState(
+        status: CatalogLoadStatus.loaded,
+        items: [createdItem],
+        bannerTitle: 'LED Housing added',
+        bannerTick: 1,
+      ),
+    ],
+  );
+
+  blocTest<CatalogBloc, CatalogState>(
+    'emits conflict error message when deleting referenced item returns 409',
+    build: () {
+      when(() => deleteItem(1)).thenAnswer(
+        (_) async => const FailureResult(
+          ConflictFailure('Item is referenced by inward/outward entries.'),
+        ),
+      );
+      return CatalogBloc(
+        getItems: getItems,
+        createItem: createItem,
+        updateItem: updateItem,
+        deleteItem: deleteItem,
         soundService: soundService,
       );
     },
     seed: () => const CatalogState(
       status: CatalogLoadStatus.loaded,
-      items: [criticalDriver],
+      items: [createdItem],
     ),
-    act: (bloc) => bloc.add(
-      const CatalogItemRestocked(sku: 'LC-DRV-24V', addedUnits: 50),
-    ),
-    expect: () => [
-      const CatalogState(
+    act: (bloc) => bloc.add(const CatalogItemDeleted(1)),
+    expect: () => const [
+      CatalogState(
         status: CatalogLoadStatus.loaded,
-        items: [restockedDriver],
-        bannerTitle: 'LC-DRV-24V restocked (+50)',
-        bannerTick: 1,
+        items: [createdItem],
+        errorMessage: 'Item is referenced by inward/outward entries.',
+        errorTick: 1,
       ),
     ],
   );

@@ -1,52 +1,93 @@
-import 'package:flutter_application_1/core/error/exceptions.dart';
 import 'package:flutter_application_1/core/error/failures.dart';
 import 'package:flutter_application_1/core/usecase/usecase.dart';
-import 'package:flutter_application_1/features/inward/data/datasources/inward_local_data_source.dart';
+import 'package:flutter_application_1/features/inward/data/datasources/inward_remote_data_source.dart';
 import 'package:flutter_application_1/features/inward/domain/entities/inward_receipt.dart';
 import 'package:flutter_application_1/features/inward/domain/repositories/inward_repository.dart';
 
 class InwardRepositoryImpl implements InwardRepository {
-  const InwardRepositoryImpl(this._localDataSource);
+  const InwardRepositoryImpl(this._remoteDataSource);
 
-  final InwardLocalDataSource _localDataSource;
+  final InwardRemoteDataSource _remoteDataSource;
 
   @override
-  Future<Result<List<InwardReceipt>>> getReceipts() async {
+  Future<Result<List<InwardReceipt>>> getReceipts({
+    String? search,
+    InwardStatus? status,
+  }) async {
     try {
-      final models = await _localDataSource.getReceipts();
+      final models = await _remoteDataSource.getReceipts(
+        search: search,
+        status: status,
+      );
       return Success(models.map((m) => m.toEntity()).toList());
-    } on CacheException catch (e) {
-      return FailureResult(CacheFailure(e.message));
+    } catch (e) {
+      return FailureResult(mapExceptionToFailure(e));
     }
   }
 
   @override
-  Future<Result<InwardReceipt>> verifyQc(String receiptId) async {
+  Future<Result<String>> getNextNumber() async {
     try {
-      final model = await _localDataSource.verifyQc(receiptId);
-      return Success(model.toEntity());
-    } on CacheException catch (e) {
-      return FailureResult(CacheFailure(e.message));
+      final number = await _remoteDataSource.getNextNumber();
+      return Success(number);
+    } catch (e) {
+      return FailureResult(mapExceptionToFailure(e));
     }
   }
 
   @override
   Future<Result<InwardReceipt>> createReceipt({
-    required String supplierName,
-    required String itemName,
-    required int quantity,
-    required String dock,
+    String? inwardNo,
+    required String entryDate,
+    required int customerId,
+    String note = '',
+    required List<InwardLineInput> items,
   }) async {
     try {
-      final model = await _localDataSource.createReceipt(
-        supplierName: supplierName,
-        itemName: itemName,
-        quantity: quantity,
-        dock: dock,
+      final model = await _remoteDataSource.createReceipt(
+        inwardNo: inwardNo,
+        entryDate: entryDate,
+        customerId: customerId,
+        note: note,
+        items: items,
       );
       return Success(model.toEntity());
-    } on CacheException catch (e) {
-      return FailureResult(CacheFailure(e.message));
+    } catch (e) {
+      return FailureResult(mapExceptionToFailure(e));
+    }
+  }
+
+  @override
+  Future<Result<InwardReceipt>> updateReceipt({
+    required int id,
+    String? inwardNo,
+    required String entryDate,
+    required int customerId,
+    String note = '',
+    required List<InwardLineInput> items,
+  }) async {
+    try {
+      final model = await _remoteDataSource.updateReceipt(
+        id: id,
+        inwardNo: inwardNo,
+        entryDate: entryDate,
+        customerId: customerId,
+        note: note,
+        items: items,
+      );
+      return Success(model.toEntity());
+    } catch (e) {
+      return FailureResult(mapExceptionToFailure(e));
+    }
+  }
+
+  @override
+  Future<Result<void>> deleteReceipt(int id) async {
+    try {
+      await _remoteDataSource.deleteReceipt(id);
+      return const Success(null);
+    } catch (e) {
+      return FailureResult(mapExceptionToFailure(e));
     }
   }
 }

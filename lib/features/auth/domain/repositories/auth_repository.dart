@@ -6,9 +6,9 @@ abstract interface class AuthRepository {
   Future<Result<UserSession?>> checkSession();
 
   Future<Result<UserSession>> login({
-    required String email,
+    required String username,
     required String password,
-    required String hubName,
+    String hubName,
   });
 
   Future<Result<void>> logout();

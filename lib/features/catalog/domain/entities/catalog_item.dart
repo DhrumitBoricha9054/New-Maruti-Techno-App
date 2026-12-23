@@ -1,81 +1,51 @@
 import 'package:equatable/equatable.dart';
 
-enum ItemCategory { drivers, tracks, downlights, controls }
-
-enum StockHealth { critical, lowStock, healthy }
-
+/// Warehouse catalog item aligned with `/api/items`.
 class CatalogItem extends Equatable {
   const CatalogItem({
-    required this.sku,
+    required this.id,
     required this.name,
-    required this.category,
-    required this.quantity,
-    required this.reorderAt,
-    required this.maxCapacity,
-    required this.binLocation,
-    required this.unitValue,
+    this.weight = 0.0,
+    this.description = '',
+    this.createdAt = '',
+    this.updatedAt = '',
   });
 
-  final String sku;
+  final int id;
   final String name;
-  final ItemCategory category;
-  final int quantity;
-  final int reorderAt;
-  final int maxCapacity;
-  final String binLocation;
-  final double unitValue;
+  final double weight;
+  final String description;
+  final String createdAt;
+  final String updatedAt;
 
-  StockHealth get health {
-    if (quantity <= (reorderAt * 0.4).ceil()) {
-      return StockHealth.critical;
-    }
-    if (quantity <= reorderAt) {
-      return StockHealth.lowStock;
-    }
-    return StockHealth.healthy;
-  }
-
-  double get fillRatio {
-    if (maxCapacity <= 0) return 0;
-    return (quantity / maxCapacity).clamp(0.04, 1.0);
-  }
-
-  double get reorderRatio {
-    if (maxCapacity <= 0) return 0.25;
-    return (reorderAt / maxCapacity).clamp(0.08, 0.92);
-  }
+  String get formattedWeight =>
+      weight > 0 ? '${weight.toStringAsFixed(3)} kg' : '0.000 kg';
 
   CatalogItem copyWith({
-    String? sku,
+    int? id,
     String? name,
-    ItemCategory? category,
-    int? quantity,
-    int? reorderAt,
-    int? maxCapacity,
-    String? binLocation,
-    double? unitValue,
+    double? weight,
+    String? description,
+    String? createdAt,
+    String? updatedAt,
   }) {
     return CatalogItem(
-      sku: sku ?? this.sku,
+      id: id ?? this.id,
       name: name ?? this.name,
-      category: category ?? this.category,
-      quantity: quantity ?? this.quantity,
-      reorderAt: reorderAt ?? this.reorderAt,
-      maxCapacity: maxCapacity ?? this.maxCapacity,
-      binLocation: binLocation ?? this.binLocation,
-      unitValue: unitValue ?? this.unitValue,
+      weight: weight ?? this.weight,
+      description: description ?? this.description,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
     );
   }
 
   @override
   List<Object?> get props => [
-        sku,
+        id,
         name,
-        category,
-        quantity,
-        reorderAt,
-        maxCapacity,
-        binLocation,
-        unitValue,
+        weight,
+        description,
+        createdAt,
+        updatedAt,
       ];
 }

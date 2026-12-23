@@ -41,7 +41,8 @@ dependencies:
   flutter_animate: ^4.5.2
   audioplayers: ^6.8.1
   google_fonts: ^9.0.0
-  lucide_icons: ^0.257.0
+  dio: ^5.11.1
+  flutter_secure_storage: ^11.2.0
 
 dev_dependencies:
   flutter_test:
@@ -69,6 +70,7 @@ flutter:
 
   assets:
     - assets/animations/
+    - assets/images/
     - assets/sounds/
 
   # An image asset can refer to one or more resolution-specific "variants", see

@@ -27,20 +27,26 @@ void main() {
   late MockSoundEffectService soundService;
 
   const session = UserSession(
-    id: 'op-001',
-    fullName: 'Elena Vance',
-    firstName: 'Elena',
-    initials: 'EV',
-    email: 'elena.vance@oaklandhub.io',
-    hubName: 'Oakland Hub',
-    role: 'Shift Lead',
+    id: '3',
+    username: 'KADMIN',
+    fullName: 'KADMIN',
+    firstName: 'KADMIN',
+    initials: 'KA',
+    role: 'admin',
+    pageAccess: [
+      'dashboard',
+      'inward',
+      'outward',
+      'item',
+      'customer',
+      'report',
+      'users',
+    ],
   );
 
   setUpAll(() {
     registerFallbackValue(const NoParams());
-    registerFallbackValue(
-      const LoginParams(email: '', password: '', hubName: ''),
-    );
+    registerFallbackValue(const LoginParams(username: '', password: ''));
     registerFallbackValue(WarehouseSound.loginSuccess);
   });
 
@@ -51,12 +57,14 @@ void main() {
     soundService = MockSoundEffectService();
 
     when(() => soundService.play(any())).thenAnswer((_) async {});
+    when(() => logoutUser(any())).thenAnswer((_) async => const Success(null));
   });
 
   blocTest<AuthBloc, AuthState>(
     'emits checking then unauthenticated when no session exists',
     build: () {
-      when(() => checkSession(any())).thenAnswer((_) async => const Success(null));
+      when(() => checkSession(any()))
+          .thenAnswer((_) async => const Success(null));
       return AuthBloc(
         checkSession: checkSession,
         loginUser: loginUser,
@@ -74,7 +82,8 @@ void main() {
   blocTest<AuthBloc, AuthState>(
     'emits submitting then authenticated and plays login sound on success',
     build: () {
-      when(() => loginUser(any())).thenAnswer((_) async => const Success(session));
+      when(() => loginUser(any()))
+          .thenAnswer((_) async => const Success(session));
       return AuthBloc(
         checkSession: checkSession,
         loginUser: loginUser,
@@ -83,11 +92,7 @@ void main() {
       );
     },
     act: (bloc) => bloc.add(
-      const AuthLoginSubmitted(
-        email: 'elena.vance@oaklandhub.io',
-        password: 'hub2026',
-        hubName: 'Oakland Hub',
-      ),
+      const AuthLoginSubmitted(username: 'KADMIN', password: 'password123'),
     ),
     expect: () => const [
       AuthState(status: AuthStatus.submitting),
@@ -102,7 +107,7 @@ void main() {
     'emits failure and plays error sound on invalid login',
     build: () {
       when(() => loginUser(any())).thenAnswer(
-        (_) async => const FailureResult(AuthFailure('Invalid hub credentials.')),
+        (_) async => const FailureResult(AuthFailure('Invalid credentials.')),
       );
       return AuthBloc(
         checkSession: checkSession,
@@ -112,17 +117,13 @@ void main() {
       );
     },
     act: (bloc) => bloc.add(
-      const AuthLoginSubmitted(
-        email: 'elena.vance@oaklandhub.io',
-        password: 'wrong',
-        hubName: 'Oakland Hub',
-      ),
+      const AuthLoginSubmitted(username: 'KADMIN', password: 'wrong'),
     ),
     expect: () => const [
       AuthState(status: AuthStatus.submitting),
       AuthState(
         status: AuthStatus.failure,
-        errorMessage: 'Invalid hub credentials.',
+        errorMessage: 'Invalid credentials.',
         errorTick: 1,
       ),
     ],

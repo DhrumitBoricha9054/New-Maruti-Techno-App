@@ -1,25 +1,57 @@
 import 'package:equatable/equatable.dart';
 
+/// Page access keys supported by the New Maruti Techno RBAC API.
+abstract final class PageAccessKey {
+  static const String dashboard = 'dashboard';
+  static const String inward = 'inward';
+  static const String outward = 'outward';
+  static const String item = 'item';
+  static const String customer = 'customer';
+  static const String report = 'report';
+  static const String users = 'users';
+}
+
 /// Authenticated warehouse operator session entity.
 class UserSession extends Equatable {
   const UserSession({
     required this.id,
+    required this.username,
     required this.fullName,
     required this.firstName,
     required this.initials,
-    required this.email,
-    required this.hubName,
     required this.role,
+    required this.pageAccess,
+    this.hubName = 'New Maruti Techno',
+    this.isActive = true,
   });
 
   final String id;
+  final String username;
   final String fullName;
   final String firstName;
   final String initials;
-  final String email;
-  final String hubName;
   final String role;
+  final List<String> pageAccess;
+  final String hubName;
+  final bool isActive;
+
+  bool get isAdmin => role.toLowerCase() == 'admin';
+
+  bool hasAccess(String pageKey) {
+    if (pageKey == PageAccessKey.users) return isAdmin;
+    return isAdmin || pageAccess.contains(pageKey);
+  }
 
   @override
-  List<Object?> get props => [id, fullName, firstName, initials, email, hubName, role];
+  List<Object?> get props => [
+        id,
+        username,
+        fullName,
+        firstName,
+        initials,
+        role,
+        pageAccess,
+        hubName,
+        isActive,
+      ];
 }

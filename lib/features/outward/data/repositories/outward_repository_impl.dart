@@ -1,58 +1,103 @@
-import 'package:flutter_application_1/core/error/exceptions.dart';
 import 'package:flutter_application_1/core/error/failures.dart';
 import 'package:flutter_application_1/core/usecase/usecase.dart';
-import 'package:flutter_application_1/features/outward/data/datasources/outward_local_data_source.dart';
+import 'package:flutter_application_1/features/outward/data/datasources/outward_remote_data_source.dart';
 import 'package:flutter_application_1/features/outward/domain/entities/outward_order.dart';
 import 'package:flutter_application_1/features/outward/domain/repositories/outward_repository.dart';
 
 class OutwardRepositoryImpl implements OutwardRepository {
-  const OutwardRepositoryImpl(this._localDataSource);
+  const OutwardRepositoryImpl(this._remoteDataSource);
 
-  final OutwardLocalDataSource _localDataSource;
+  final OutwardRemoteDataSource _remoteDataSource;
 
   @override
-  Future<Result<List<OutwardOrder>>> getOrders() async {
+  Future<Result<List<OutwardOrder>>> getOrders({String? search}) async {
     try {
-      final models = await _localDataSource.getOrders();
+      final models = await _remoteDataSource.getOrders(search: search);
       return Success(models.map((m) => m.toEntity()).toList());
-    } on CacheException catch (e) {
-      return FailureResult(CacheFailure(e.message));
+    } catch (e) {
+      return FailureResult(mapExceptionToFailure(e));
     }
   }
 
   @override
-  Future<Result<OutwardOrder>> updateOrderStatus({
-    required String orderId,
-    required OutwardStatus status,
+  Future<Result<String>> getNextNumber() async {
+    try {
+      final number = await _remoteDataSource.getNextNumber();
+      return Success(number);
+    } catch (e) {
+      return FailureResult(mapExceptionToFailure(e));
+    }
+  }
+
+  @override
+  Future<Result<List<AvailableCustomerStock>>> getAvailableStock({
+    required int customerId,
+    int? excludeOutwardId,
   }) async {
     try {
-      final model = await _localDataSource.updateOrderStatus(
-        orderId: orderId,
-        status: status.name,
+      final stock = await _remoteDataSource.getAvailableStock(
+        customerId: customerId,
+        excludeOutwardId: excludeOutwardId,
       );
-      return Success(model.toEntity());
-    } on CacheException catch (e) {
-      return FailureResult(CacheFailure(e.message));
+      return Success(stock);
+    } catch (e) {
+      return FailureResult(mapExceptionToFailure(e));
     }
   }
 
   @override
   Future<Result<OutwardOrder>> createOrder({
-    required String clientName,
-    required String carrier,
-    required String destination,
-    required int units,
+    String? outwardNo,
+    required String entryDate,
+    required int customerId,
+    String note = '',
+    required List<OutwardLineInput> items,
   }) async {
     try {
-      final model = await _localDataSource.createOrder(
-        clientName: clientName,
-        carrier: carrier,
-        destination: destination,
-        units: units,
+      final model = await _remoteDataSource.createOrder(
+        outwardNo: outwardNo,
+        entryDate: entryDate,
+        customerId: customerId,
+        note: note,
+        items: items,
       );
       return Success(model.toEntity());
-    } on CacheException catch (e) {
-      return FailureResult(CacheFailure(e.message));
+    } catch (e) {
+      return FailureResult(mapExceptionToFailure(e));
+    }
+  }
+
+  @override
+  Future<Result<OutwardOrder>> updateOrder({
+    required int id,
+    String? outwardNo,
+    required String entryDate,
+    required int customerId,
+    String note = '',
+    required List<OutwardLineInput> items,
+  }) async {
+    try {
+      final model = await _remoteDataSource.updateOrder(
+        id: id,
+        outwardNo: outwardNo,
+        entryDate: entryDate,
+        customerId: customerId,
+        note: note,
+        items: items,
+      );
+      return Success(model.toEntity());
+    } catch (e) {
+      return FailureResult(mapExceptionToFailure(e));
+    }
+  }
+
+  @override
+  Future<Result<void>> deleteOrder(int id) async {
+    try {
+      await _remoteDataSource.deleteOrder(id);
+      return const Success(null);
+    } catch (e) {
+      return FailureResult(mapExceptionToFailure(e));
     }
   }
 }

@@ -1,0 +1,6 @@
+import 'package:flutter_application_1/core/usecase/usecase.dart';
+import 'package:flutter_application_1/features/dashboard/domain/entities/dashboard_summary.dart';
+
+abstract interface class DashboardRepository {
+  Future<Result<DashboardSummary>> getDashboard();
+}

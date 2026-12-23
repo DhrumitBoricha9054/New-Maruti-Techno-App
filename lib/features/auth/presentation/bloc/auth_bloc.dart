@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_application_1/core/error/failures.dart';
 import 'package:flutter_application_1/core/sound/sound_effect_service.dart';
 import 'package:flutter_application_1/core/usecase/usecase.dart';
 import 'package:flutter_application_1/features/auth/domain/usecases/check_session.dart';
@@ -17,6 +18,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     on<AuthSplashStarted>(_onSplashStarted);
     on<AuthLoginSubmitted>(_onLoginSubmitted);
     on<AuthLogoutRequested>(_onLogoutRequested);
+    on<AuthSessionExpired>(_onSessionExpired);
   }
 
   final CheckSession _checkSession;
@@ -31,9 +33,16 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     emit(state.copyWith(status: AuthStatus.checking, clearError: true));
     final result = await _checkSession(const NoParams());
     result.fold(
-      onFailure: (_) => emit(
-        state.copyWith(status: AuthStatus.unauthenticated, clearSession: true),
-      ),
+      onFailure: (failure) {
+        // If offline while validating token, move to login with connection hint or retry.
+        emit(
+          state.copyWith(
+            status: AuthStatus.unauthenticated,
+            clearSession: true,
+            errorMessage: failure is NetworkFailure ? failure.message : null,
+          ),
+        );
+      },
       onSuccess: (session) {
         if (session == null) {
           emit(
@@ -41,7 +50,11 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
           );
         } else {
           emit(
-            state.copyWith(status: AuthStatus.authenticated, session: session),
+            state.copyWith(
+              status: AuthStatus.authenticated,
+              session: session,
+              clearError: true,
+            ),
           );
         }
       },
@@ -55,7 +68,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     emit(state.copyWith(status: AuthStatus.submitting, clearError: true));
     final result = await _loginUser(
       LoginParams(
-        email: event.email,
+        username: event.username,
         password: event.password,
         hubName: event.hubName,
       ),
@@ -94,6 +107,22 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         status: AuthStatus.unauthenticated,
         clearSession: true,
         clearError: true,
+      ),
+    );
+  }
+
+  Future<void> _onSessionExpired(
+    AuthSessionExpired event,
+    Emitter<AuthState> emit,
+  ) async {
+    if (state.status == AuthStatus.unauthenticated) return;
+    await _logoutUser(const NoParams());
+    emit(
+      state.copyWith(
+        status: AuthStatus.failure,
+        clearSession: true,
+        errorMessage: 'Session expired or deactivated. Please sign in again.',
+        errorTick: state.errorTick + 1,
       ),
     );
   }

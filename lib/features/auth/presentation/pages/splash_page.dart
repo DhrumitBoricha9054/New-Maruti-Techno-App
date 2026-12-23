@@ -1,118 +1,201 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_application_1/core/theme/app_colors.dart';
 import 'package:flutter_application_1/core/theme/app_typography.dart';
-import 'package:flutter_application_1/core/widgets/use_animation_icon.dart';
+import 'package:flutter_application_1/core/utils/app_motion.dart';
+import 'package:flutter_application_1/core/widgets/orbital_brand_logo.dart';
 
-/// Animated warehouse splash screen matching the dark-navy Oakland Hub redesign.
-class SplashPage extends StatelessWidget {
-  const SplashPage({super.key});
+/// Animated NMT splash screen matching `06_splash.html` and the redesign specification.
+class SplashPage extends StatefulWidget {
+  const SplashPage({
+    super.key,
+    this.showBackground = true,
+    this.showLogo = true,
+    this.logoSlotKey,
+    this.exitAnimation,
+  });
+
+  static const double logoSize = 200;
+  static const double logoDiscSize = 132;
+  static const double logoAssetWidth = 96;
+
+  final bool showBackground;
+  final bool showLogo;
+  final Key? logoSlotKey;
+  final Animation<double>? exitAnimation;
+
+  @override
+  State<SplashPage> createState() => _SplashPageState();
+}
+
+class _SplashPageState extends State<SplashPage>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _loaderCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _loaderCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2400),
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (AppMotion.enabled(context)) {
+      _loaderCtrl.repeat();
+    } else {
+      _loaderCtrl.stop();
+      _loaderCtrl.value = 1.0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _loaderCtrl.dispose();
+    super.dispose();
+  }
+
+  Widget _fadeForExit(Widget child, {double slideY = 12}) {
+    final anim = widget.exitAnimation;
+    if (anim == null) return child;
+    return AnimatedBuilder(
+      animation: anim,
+      builder: (context, child) {
+        final t = const Interval(0.0, 0.36, curve: Curves.easeOut)
+            .transform(anim.value);
+        return Opacity(
+          opacity: (1.0 - t).clamp(0.0, 1.0),
+          child: Transform.translate(
+            offset: Offset(0, slideY * t),
+            child: child,
+          ),
+        );
+      },
+      child: child,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.darkCard,
-      body: SafeArea(
-        child: SizedBox.expand(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
-            child: Stack(
-              children: [
-                Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Container(
-                        width: 82,
-                        height: 82,
-                        decoration: BoxDecoration(
-                          color: AppColors.primary,
-                          borderRadius: BorderRadius.circular(22),
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppColors.primary.withValues(alpha: 0.35),
-                              blurRadius: 24,
-                              offset: const Offset(0, 10),
+    final allowMotion = AppMotion.enabled(context);
+
+    final Widget logoSlot = widget.showLogo
+        ? KeyedSubtree(
+            key: widget.logoSlotKey,
+            child: const OrbitalBrandLogo(
+              size: SplashPage.logoSize,
+              discSize: SplashPage.logoDiscSize,
+              logoWidth: SplashPage.logoAssetWidth,
+            ),
+          )
+        : SizedBox.square(
+            key: widget.logoSlotKey,
+            dimension: SplashPage.logoSize,
+          );
+
+    final Widget content = SafeArea(
+      child: SizedBox.expand(
+        child: Column(
+          children: [
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  logoSlot,
+                  const SizedBox(height: 36),
+                  _fadeForExit(
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        RichText(
+                          textAlign: TextAlign.center,
+                          text: TextSpan(
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 24,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.24,
+                              height: 1.35,
+                              color: Colors.white,
                             ),
-                          ],
-                        ),
-                        alignment: Alignment.center,
-                        child: const UseAnimationIcon(
-                          type: UseAnimType.codesandbox,
-                          size: 46,
-                          color: Colors.white,
-                          repeat: true,
-                        ),
-                      )
-                          .animate()
-                          .scale(
-                            begin: const Offset(0.75, 0.75),
-                            end: const Offset(1, 1),
-                            duration: 500.ms,
-                            curve: Curves.easeOutBack,
-                          )
-                          .fadeIn(duration: 380.ms),
-                      const SizedBox(height: 24),
-                      Text(
-                        'Warehouse',
-                        textAlign: TextAlign.center,
-                        style: AppTypography.screenTitle.copyWith(
-                          color: Colors.white,
-                          fontSize: 26,
-                          letterSpacing: -0.6,
-                        ),
-                      )
-                          .animate()
-                          .fadeIn(delay: 150.ms, duration: 380.ms)
-                          .slideY(begin: 0.2, end: 0, curve: Curves.easeOutCubic),
-                      const SizedBox(height: 6),
-                      Text(
-                        'Inventory & Dispatch',
-                        textAlign: TextAlign.center,
-                        style: AppTypography.bodyMuted.copyWith(
-                          color: Colors.white70,
-                        ),
-                      )
-                          .animate()
-                          .fadeIn(delay: 250.ms, duration: 380.ms)
-                          .slideY(begin: 0.2, end: 0, curve: Curves.easeOutCubic),
-                    ],
-                  ),
-                ),
-                Align(
-                  alignment: Alignment.bottomCenter,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SizedBox(
-                        width: 140,
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(999),
-                          child: const LinearProgressIndicator(
-                            minHeight: 4,
-                            backgroundColor: AppColors.darkCardTrack,
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                              AppColors.accentOrange,
-                            ),
+                            children: const [
+                              TextSpan(text: 'New Maruti '),
+                              TextSpan(
+                                text: 'Techno',
+                                style: TextStyle(color: AppColors.accentOrange),
+                              ),
+                            ],
                           ),
                         ),
-                      ).animate().fadeIn(delay: 320.ms, duration: 300.ms),
-                      const SizedBox(height: 12),
-                      Text(
-                        'Loading Oakland Hub',
-                        textAlign: TextAlign.center,
-                        style: AppTypography.meta.copyWith(color: Colors.white60),
-                      ).animate().fadeIn(delay: 380.ms, duration: 300.ms),
-                      const SizedBox(height: 12),
-                    ],
+                        const SizedBox(height: 8),
+                        Text(
+                          'PLATING PROCESS',
+                          textAlign: TextAlign.center,
+                          style: AppTypography.platingProcess,
+                        ),
+                      ],
+                    ),
+                    slideY: 10,
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
+            _fadeForExit(
+              Padding(
+                padding: const EdgeInsets.only(bottom: 64),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 120,
+                      height: 4,
+                      alignment: Alignment.centerLeft,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                      child: AnimatedBuilder(
+                        animation: _loaderCtrl,
+                        builder: (context, _) {
+                          final t = allowMotion
+                              ? Curves.easeInOut.transform(_loaderCtrl.value)
+                              : 1.0;
+                          final width = 120 * (0.08 + 0.92 * t);
+                          return Container(
+                            width: width,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: AppColors.accentOrange,
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Loading New Maruti Techno',
+                      textAlign: TextAlign.center,
+                      style: AppTypography.searchInput.copyWith(
+                        color: AppColors.splashSubtext,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              slideY: 14,
+            ),
+          ],
         ),
       ),
+    );
+
+    return Scaffold(
+      backgroundColor:
+          widget.showBackground ? AppColors.darkBase : Colors.transparent,
+      body: widget.showBackground ? DarkGridBackdrop(child: content) : content,
     );
   }
 }

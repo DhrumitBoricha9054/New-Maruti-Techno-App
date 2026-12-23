@@ -1,91 +1,164 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_application_1/core/error/failures.dart';
 import 'package:flutter_application_1/core/usecase/usecase.dart';
+import 'package:flutter_application_1/core/utils/stock_mode.dart';
 import 'package:flutter_application_1/features/outward/domain/entities/outward_order.dart';
 import 'package:flutter_application_1/features/outward/domain/repositories/outward_repository.dart';
 
-class GetOutwardOrders implements UseCase<List<OutwardOrder>, NoParams> {
+class GetOutwardOrders implements UseCase<List<OutwardOrder>, String?> {
   const GetOutwardOrders(this._repository);
 
   final OutwardRepository _repository;
 
   @override
-  Future<Result<List<OutwardOrder>>> call(NoParams params) {
-    return _repository.getOrders();
+  Future<Result<List<OutwardOrder>>> call([String? search]) {
+    return _repository.getOrders(search: search);
   }
 }
 
-class UpdateOutwardStatusParams extends Equatable {
-  const UpdateOutwardStatusParams({
-    required this.orderId,
-    required this.status,
-  });
-
-  final String orderId;
-  final OutwardStatus status;
-
-  @override
-  List<Object?> get props => [orderId, status];
-}
-
-class UpdateOutwardOrderStatus implements UseCase<OutwardOrder, UpdateOutwardStatusParams> {
-  const UpdateOutwardOrderStatus(this._repository);
+class GetNextOutwardNumber implements UseCase<String, NoParams> {
+  const GetNextOutwardNumber(this._repository);
 
   final OutwardRepository _repository;
 
   @override
-  Future<Result<OutwardOrder>> call(UpdateOutwardStatusParams params) {
-    if (params.orderId.trim().isEmpty) {
-      return Future.value(
-        const FailureResult(ValidationFailure('Order ID is required.')),
-      );
-    }
-    return _repository.updateOrderStatus(
-      orderId: params.orderId,
-      status: params.status,
+  Future<Result<String>> call(NoParams params) {
+    return _repository.getNextNumber();
+  }
+}
+
+class GetAvailableStockParams extends Equatable {
+  const GetAvailableStockParams({
+    required this.customerId,
+    this.excludeOutwardId,
+  });
+
+  final int customerId;
+  final int? excludeOutwardId;
+
+  @override
+  List<Object?> get props => [customerId, excludeOutwardId];
+}
+
+class GetAvailableOutwardStock
+    implements UseCase<List<AvailableCustomerStock>, GetAvailableStockParams> {
+  const GetAvailableOutwardStock(this._repository);
+
+  final OutwardRepository _repository;
+
+  @override
+  Future<Result<List<AvailableCustomerStock>>> call(
+    GetAvailableStockParams params,
+  ) {
+    return _repository.getAvailableStock(
+      customerId: params.customerId,
+      excludeOutwardId: params.excludeOutwardId,
     );
   }
 }
 
-class CreateOutwardOrderParams extends Equatable {
-  const CreateOutwardOrderParams({
-    required this.clientName,
-    required this.carrier,
-    required this.destination,
-    required this.units,
+class OutwardEntryParams extends Equatable {
+  const OutwardEntryParams({
+    this.id,
+    this.outwardNo,
+    required this.entryDate,
+    required this.customerId,
+    this.note = '',
+    required this.items,
   });
 
-  final String clientName;
-  final String carrier;
-  final String destination;
-  final int units;
+  final int? id;
+  final String? outwardNo;
+  final String entryDate;
+  final int customerId;
+  final String note;
+  final List<OutwardLineInput> items;
 
   @override
-  List<Object?> get props => [clientName, carrier, destination, units];
+  List<Object?> get props => [id, outwardNo, entryDate, customerId, note, items];
 }
 
-class CreateOutwardOrder implements UseCase<OutwardOrder, CreateOutwardOrderParams> {
+ValidationFailure? _validateOutwardParams(OutwardEntryParams params) {
+  if (params.customerId <= 0) {
+    return const ValidationFailure('Please select a customer.');
+  }
+  if (params.entryDate.trim().isEmpty) {
+    return const ValidationFailure('Entry date is required.');
+  }
+  if (params.items.isEmpty) {
+    return const ValidationFailure('Add at least one item line.');
+  }
+  for (final line in params.items) {
+    if (line.itemId <= 0) {
+      return const ValidationFailure('Each line must select an available item.');
+    }
+    if (line.qty <= 0) {
+      return const ValidationFailure('Quantity must be greater than zero.');
+    }
+    if (line.mode == StockMode.pcs && line.qty != line.qty.roundToDouble()) {
+      return const ValidationFailure('PCS mode requires whole integer quantities.');
+    }
+  }
+  return null;
+}
+
+class CreateOutwardOrder implements UseCase<OutwardOrder, OutwardEntryParams> {
   const CreateOutwardOrder(this._repository);
 
   final OutwardRepository _repository;
 
   @override
-  Future<Result<OutwardOrder>> call(CreateOutwardOrderParams params) {
-    if (params.clientName.trim().isEmpty || params.destination.trim().isEmpty) {
-      return Future.value(
-        const FailureResult(ValidationFailure('Client name and destination are required.')),
-      );
-    }
-    if (params.units <= 0) {
-      return Future.value(
-        const FailureResult(ValidationFailure('Units must be greater than zero.')),
-      );
-    }
+  Future<Result<OutwardOrder>> call(OutwardEntryParams params) {
+    final err = _validateOutwardParams(params);
+    if (err != null) return Future.value(FailureResult(err));
+
     return _repository.createOrder(
-      clientName: params.clientName.trim(),
-      carrier: params.carrier.trim(),
-      destination: params.destination.trim(),
-      units: params.units,
+      outwardNo: params.outwardNo?.trim().isEmpty == true
+          ? null
+          : params.outwardNo?.trim(),
+      entryDate: params.entryDate.trim(),
+      customerId: params.customerId,
+      note: params.note.trim(),
+      items: params.items,
     );
+  }
+}
+
+class UpdateOutwardOrder implements UseCase<OutwardOrder, OutwardEntryParams> {
+  const UpdateOutwardOrder(this._repository);
+
+  final OutwardRepository _repository;
+
+  @override
+  Future<Result<OutwardOrder>> call(OutwardEntryParams params) {
+    if (params.id == null) {
+      return Future.value(
+        const FailureResult(ValidationFailure('Outward entry ID is required.')),
+      );
+    }
+    final err = _validateOutwardParams(params);
+    if (err != null) return Future.value(FailureResult(err));
+
+    return _repository.updateOrder(
+      id: params.id!,
+      outwardNo: params.outwardNo?.trim().isEmpty == true
+          ? null
+          : params.outwardNo?.trim(),
+      entryDate: params.entryDate.trim(),
+      customerId: params.customerId,
+      note: params.note.trim(),
+      items: params.items,
+    );
+  }
+}
+
+class DeleteOutwardOrder implements UseCase<void, int> {
+  const DeleteOutwardOrder(this._repository);
+
+  final OutwardRepository _repository;
+
+  @override
+  Future<Result<void>> call(int id) {
+    return _repository.deleteOrder(id);
   }
 }

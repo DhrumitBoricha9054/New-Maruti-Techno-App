@@ -1,52 +1,49 @@
-import 'package:flutter_application_1/core/error/exceptions.dart';
 import 'package:flutter_application_1/core/error/failures.dart';
 import 'package:flutter_application_1/core/usecase/usecase.dart';
-import 'package:flutter_application_1/features/auth/data/datasources/auth_local_data_source.dart';
+import 'package:flutter_application_1/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:flutter_application_1/features/auth/domain/entities/user_session.dart';
 import 'package:flutter_application_1/features/auth/domain/repositories/auth_repository.dart';
 
 class AuthRepositoryImpl implements AuthRepository {
-  const AuthRepositoryImpl(this._localDataSource);
+  const AuthRepositoryImpl(this._remoteDataSource);
 
-  final AuthLocalDataSource _localDataSource;
+  final AuthRemoteDataSource _remoteDataSource;
 
   @override
   Future<Result<UserSession?>> checkSession() async {
     try {
-      final session = await _localDataSource.getCachedSession();
+      final session = await _remoteDataSource.getCurrentSession();
       return Success(session?.toEntity());
-    } on CacheException catch (e) {
-      return FailureResult(CacheFailure(e.message));
+    } catch (e) {
+      return FailureResult(mapExceptionToFailure(e));
     }
   }
 
   @override
   Future<Result<UserSession>> login({
-    required String email,
+    required String username,
     required String password,
-    required String hubName,
+    String hubName = 'New Maruti Techno',
   }) async {
     try {
-      final session = await _localDataSource.signIn(
-        email: email,
+      final session = await _remoteDataSource.signIn(
+        username: username,
         password: password,
         hubName: hubName,
       );
       return Success(session.toEntity());
-    } on AuthException catch (e) {
-      return FailureResult(AuthFailure(e.message));
-    } on CacheException catch (e) {
-      return FailureResult(CacheFailure(e.message));
+    } catch (e) {
+      return FailureResult(mapExceptionToFailure(e));
     }
   }
 
   @override
   Future<Result<void>> logout() async {
     try {
-      await _localDataSource.clearSession();
+      await _remoteDataSource.clearSession();
       return const Success(null);
-    } on CacheException catch (e) {
-      return FailureResult(CacheFailure(e.message));
+    } catch (e) {
+      return FailureResult(mapExceptionToFailure(e));
     }
   }
 }

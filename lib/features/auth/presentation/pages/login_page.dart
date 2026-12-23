@@ -4,33 +4,51 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_application_1/core/theme/app_colors.dart';
 import 'package:flutter_application_1/core/theme/app_spacing.dart';
 import 'package:flutter_application_1/core/theme/app_typography.dart';
+import 'package:flutter_application_1/core/utils/app_motion.dart';
 import 'package:flutter_application_1/core/widgets/app_buttons.dart';
+import 'package:flutter_application_1/core/widgets/lucide_icon.dart';
+import 'package:flutter_application_1/core/widgets/orbital_brand_logo.dart';
 import 'package:flutter_application_1/core/widgets/use_animation_icon.dart';
 import 'package:flutter_application_1/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:flutter_application_1/features/auth/presentation/bloc/auth_event.dart';
 import 'package:flutter_application_1/features/auth/presentation/bloc/auth_state.dart';
 
-/// Modern dark-header + white-sheet login screen matching the redesign mockup.
+/// Dark orbital header + dome-topped white form login screen connected to `/api/auth/login`.
 class LoginPage extends StatefulWidget {
-  const LoginPage({super.key});
+  const LoginPage({
+    super.key,
+    this.showBackground = true,
+    this.showLogo = true,
+    this.animateLogoEntry = true,
+    this.logoSlotKey,
+    this.transitionAnimation,
+  });
+
+  static const double logoSize = 176;
+  static const double logoDiscSize = 116;
+  static const double logoAssetWidth = 84;
+  static const double logoTopOffset = 28;
+
+  final bool showBackground;
+  final bool showLogo;
+  final bool animateLogoEntry;
+  final Key? logoSlotKey;
+  final Animation<double>? transitionAnimation;
 
   @override
   State<LoginPage> createState() => _LoginPageState();
 }
 
 class _LoginPageState extends State<LoginPage> {
-  final _emailController = TextEditingController(text: 'elena.vance@oaklandhub.io');
-  final _passwordController = TextEditingController(text: 'hub2026');
+  final _usernameController = TextEditingController();
+  final _passwordController = TextEditingController();
 
   bool _obscurePassword = true;
-  String _selectedHub = 'Oakland Hub';
   int _shakeSeed = 0;
-
-  static const _hubs = ['Oakland Hub', 'San Jose Hub', 'Seattle Hub'];
 
   @override
   void dispose() {
-    _emailController.dispose();
+    _usernameController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
@@ -39,9 +57,8 @@ class _LoginPageState extends State<LoginPage> {
     FocusScope.of(context).unfocus();
     context.read<AuthBloc>().add(
           AuthLoginSubmitted(
-            email: _emailController.text,
+            username: _usernameController.text,
             password: _passwordController.text,
-            hubName: _selectedHub,
           ),
         );
   }
@@ -63,27 +80,15 @@ class _LoginPageState extends State<LoginPage> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Shift Passcode Help', style: AppTypography.sectionTitle),
+                Text('Password Reset', style: AppTypography.sectionTitle),
                 const SizedBox(height: 6),
                 Text(
-                  'Use Elena Vance\'s demo operator credentials or contact your hub supervisor for a reset.',
+                  'Contact your New Maruti Techno administrator to reset your account password from User Management.',
                   style: AppTypography.bodyMuted,
                 ),
                 const SizedBox(height: 16),
                 PrimaryActionButton(
-                  label: 'Fill Demo Operator Credentials',
-                  onPressed: () {
-                    setState(() {
-                      _emailController.text = 'elena.vance@oaklandhub.io';
-                      _passwordController.text = 'hub2026';
-                      _selectedHub = 'Oakland Hub';
-                    });
-                    Navigator.of(sheetContext).pop();
-                  },
-                ),
-                const SizedBox(height: 10),
-                SecondaryActionButton(
-                  label: 'Close',
+                  label: 'Got it',
                   onPressed: () => Navigator.of(sheetContext).pop(),
                 ),
               ],
@@ -94,13 +99,10 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
-  void _cycleHub() {
-    final nextIndex = (_hubs.indexOf(_selectedHub) + 1) % _hubs.length;
-    setState(() => _selectedHub = _hubs[nextIndex]);
-  }
-
   @override
   Widget build(BuildContext context) {
+    final motion = AppMotion.enabled(context);
+
     return BlocConsumer<AuthBloc, AuthState>(
       listener: (context, state) {
         if (state.status == AuthStatus.failure) {
@@ -109,264 +111,427 @@ class _LoginPageState extends State<LoginPage> {
       },
       builder: (context, state) {
         final isSubmitting = state.status == AuthStatus.submitting;
+        final size = MediaQuery.sizeOf(context);
+        final topPad = MediaQuery.paddingOf(context).top;
+        final domeWidth = size.width * 0.56;
 
-        return Scaffold(
-          backgroundColor: AppColors.darkCard,
-          body: SafeArea(
-            bottom: false,
+        Widget domeSheet = Container(
+          width: double.infinity,
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.vertical(
+              top: Radius.elliptical(domeWidth, 56),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.25),
+                blurRadius: 40,
+                offset: const Offset(0, -12),
+              ),
+            ],
+          ),
+          padding: const EdgeInsets.fromLTRB(24, 46, 24, 0),
+          child: SafeArea(
+            top: false,
+            maintainBottomViewPadding: true,
+            minimum: const EdgeInsets.only(bottom: 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 20, 24, 28),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        width: 56,
-                        height: 56,
-                        decoration: BoxDecoration(
-                          color: AppColors.primary,
-                          borderRadius: BorderRadius.circular(16),
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppColors.primary.withValues(alpha: 0.35),
-                              blurRadius: 16,
-                              offset: const Offset(0, 6),
-                            ),
-                          ],
-                        ),
-                        alignment: Alignment.center,
-                        child: const UseAnimationIcon(
-                          type: UseAnimType.codesandbox,
-                          size: 30,
-                          color: Colors.white,
-                        ),
-                      )
-                          .animate()
-                          .scale(
-                            begin: const Offset(0.85, 0.85),
-                            end: const Offset(1, 1),
-                            duration: 360.ms,
-                            curve: Curves.easeOutBack,
-                          )
-                          .fadeIn(duration: 300.ms),
-                      const SizedBox(height: 22),
-                      Text(
-                        'Welcome back',
-                        style: AppTypography.screenTitle.copyWith(
-                          color: Colors.white,
-                          fontSize: 28,
-                          letterSpacing: -0.7,
-                        ),
-                      ).animate().fadeIn(delay: 80.ms, duration: 350.ms),
-                      const SizedBox(height: 6),
-                      GestureDetector(
-                        onTap: _cycleHub,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              'Sign in to $_selectedHub',
-                              style: AppTypography.bodyMuted.copyWith(
-                                color: Colors.white70,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            const Icon(
-                              Icons.swap_horiz_rounded,
-                              size: 16,
-                              color: AppColors.accentOrange,
-                            ),
-                          ],
-                        ),
-                      ).animate().fadeIn(delay: 140.ms, duration: 350.ms),
-                    ],
+                Text(
+                  'Sign in',
+                  style: AppTypography.sectionTitle.copyWith(
+                    fontSize: 17,
+                    letterSpacing: -0.17,
                   ),
                 ),
-                Expanded(
-                  child: Container(
-                    width: double.infinity,
-                    decoration: const BoxDecoration(
-                      color: AppColors.surface,
-                      borderRadius: BorderRadius.vertical(
-                        top: Radius.circular(28),
-                      ),
-                    ),
-                    child: SafeArea(
-                      top: false,
-                      child: LayoutBuilder(
-                        builder: (context, constraints) {
-                          return SingleChildScrollView(
-                            physics: const BouncingScrollPhysics(
-                              parent: AlwaysScrollableScrollPhysics(),
-                            ),
-                            padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
-                            child: ConstrainedBox(
-                              constraints: BoxConstraints(
-                                minHeight: constraints.maxHeight - 48,
-                              ),
-                              child: IntrinsicHeight(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Employee ID or email',
-                                      style: AppTypography.meta.copyWith(
-                                        color: AppColors.textPrimary,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 8),
-                                    TextField(
-                                      controller: _emailController,
-                                      keyboardType: TextInputType.emailAddress,
-                                      textInputAction: TextInputAction.next,
-                                      decoration: const InputDecoration(
-                                        filled: true,
-                                        fillColor: AppColors.background,
-                                        hintText: 'Enter your ID or email',
-                                        prefixIcon: Icon(
-                                          Icons.person_outline_rounded,
-                                          size: 20,
-                                          color: AppColors.textSecondary,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 16),
-                                    Text(
-                                      'Password',
-                                      style: AppTypography.meta.copyWith(
-                                        color: AppColors.textPrimary,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 8),
-                                    TextField(
-                                      controller: _passwordController,
-                                      obscureText: _obscurePassword,
-                                      textInputAction: TextInputAction.done,
-                                      onSubmitted: (_) => _submit(),
-                                      decoration: InputDecoration(
-                                        filled: true,
-                                        fillColor: AppColors.background,
-                                        hintText: 'Enter your password',
-                                        prefixIcon: const Padding(
-                                          padding: EdgeInsets.all(13),
-                                          child: UseAnimationIcon(
-                                            type: UseAnimType.lock,
-                                            size: 20,
-                                            color: AppColors.textSecondary,
-                                          ),
-                                        ),
-                                        suffixIcon: IconButton(
-                                          onPressed: () {
-                                            setState(
-                                              () => _obscurePassword = !_obscurePassword,
-                                            );
-                                          },
-                                          icon: UseAnimationIcon(
-                                            type: UseAnimType.visibility,
-                                            size: 22,
-                                            color: AppColors.textSecondary,
-                                            progress: _obscurePassword ? 0.0 : 1.0,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 10),
-                                    Align(
-                                      alignment: Alignment.centerRight,
-                                      child: TextButton(
-                                        onPressed: _showForgotPasswordSheet,
-                                        style: TextButton.styleFrom(
-                                          minimumSize: const Size(
-                                            AppSpacing.minTouchTarget,
-                                            38,
-                                          ),
-                                          foregroundColor: AppColors.primary,
-                                        ),
-                                        child: Text(
-                                          'Forgot password?',
-                                          style: AppTypography.meta.copyWith(
-                                            color: AppColors.primary,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    if (state.status == AuthStatus.failure &&
-                                        state.errorMessage != null) ...[
-                                      const SizedBox(height: 8),
-                                      Container(
-                                        key: ValueKey('err-$_shakeSeed'),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 12,
-                                          vertical: 10,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: AppColors.criticalTint,
-                                          borderRadius: BorderRadius.circular(12),
-                                        ),
-                                        child: Row(
-                                          children: [
-                                            const UseAnimationIcon(
-                                              type: UseAnimType.alertCircle,
-                                              size: 18,
-                                              color: AppColors.critical,
-                                            ),
-                                            const SizedBox(width: 8),
-                                            Expanded(
-                                              child: Text(
-                                                state.errorMessage!,
-                                                style: AppTypography.meta.copyWith(
-                                                  color: AppColors.critical,
-                                                  fontWeight: FontWeight.w600,
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ).animate().shakeX(
-                                            hz: 4,
-                                            amount: 5,
-                                            duration: 360.ms,
-                                          ),
-                                    ],
-                                    const SizedBox(height: 14),
-                                    PrimaryActionButton(
-                                      label: 'Sign in',
-                                      icon: Icons.login_rounded,
-                                      isLoading: isSubmitting,
-                                      onPressed: _submit,
-                                    ),
-                                    const Spacer(),
-                                    const SizedBox(height: 24),
-                                    Center(
-                                      child: Text(
-                                        'Need access? Contact your warehouse manager.',
-                                        textAlign: TextAlign.center,
-                                        style: AppTypography.meta,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  )
-                      .animate()
-                      .fadeIn(delay: 140.ms, duration: 360.ms)
-                      .slideY(begin: 0.05, end: 0, curve: Curves.easeOutCubic),
+                const SizedBox(height: 2),
+                Text(
+                  'Use your assigned warehouse username.',
+                  style: AppTypography.bodyMuted.copyWith(fontSize: 12.5),
                 ),
+                const SizedBox(height: 18),
+                Text('Username', style: AppTypography.fieldLabel),
+                const SizedBox(height: 6),
+                _LoginField(
+                  controller: _usernameController,
+                  icon: LucideGlyph.user,
+                  hintText: 'Enter your username',
+                  keyboardType: TextInputType.text,
+                  textInputAction: TextInputAction.next,
+                ),
+                const SizedBox(height: 14),
+                Text('Password', style: AppTypography.fieldLabel),
+                const SizedBox(height: 6),
+                _LoginField(
+                  controller: _passwordController,
+                  icon: LucideGlyph.lock,
+                  hintText: 'Enter your password',
+                  obscureText: _obscurePassword,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => _submit(),
+                  suffix: SizedBox(
+                    width: 46,
+                    height: 46,
+                    child: IconButton(
+                      onPressed: () {
+                        setState(
+                          () => _obscurePassword = !_obscurePassword,
+                        );
+                      },
+                      tooltip: 'Show or hide password',
+                      icon: AppLucideIcon(
+                        _obscurePassword
+                            ? LucideGlyph.eye
+                            : LucideGlyph.eyeOff,
+                        size: 18,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: _showForgotPasswordSheet,
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(AppSpacing.minTouchTarget, 36),
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      foregroundColor: AppColors.primary,
+                    ),
+                    child: Text(
+                      'Forgot password?',
+                      style: AppTypography.button.copyWith(
+                        fontSize: 12.5,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ),
+                ),
+                if (state.status == AuthStatus.failure &&
+                    state.errorMessage != null) ...[
+                  const SizedBox(height: 6),
+                  _ErrorNotice(
+                    key: ValueKey('err-$_shakeSeed'),
+                    message: state.errorMessage!,
+                    animate: motion,
+                  ),
+                ],
+                const SizedBox(height: 10),
+                PrimaryActionButton(
+                  label: 'Login',
+                  trailingIcon: LucideGlyph.arrowRight,
+                  height: AppSpacing.loginTouchTarget,
+                  borderRadius: 27,
+                  textStyle: AppTypography.loginButton,
+                  shadowColor: AppColors.accentOrange.withValues(alpha: 0.35),
+                  isLoading: isSubmitting,
+                  onPressed: _submit,
+                ),
+                const Spacer(),
+                const SizedBox(height: 20),
+                Center(
+                  child: Text(
+                    'Need access? Contact your warehouse manager.',
+                    textAlign: TextAlign.center,
+                    style: AppTypography.bodyMuted,
+                  ),
+                ),
+                const SizedBox(height: 16),
               ],
             ),
           ),
         );
+
+        final transitionAnim = widget.transitionAnimation;
+        if (motion && transitionAnim != null) {
+          domeSheet = AnimatedBuilder(
+            animation: transitionAnim,
+            builder: (context, child) {
+              final t = const Interval(
+                0.18,
+                0.95,
+                curve: Cubic(0.22, 1.0, 0.36, 1.0),
+              ).transform(transitionAnim.value);
+              return Opacity(
+                opacity: t.clamp(0.0, 1.0),
+                child: FractionalTranslation(
+                  translation: Offset(0, 0.08 * (1.0 - t)),
+                  child: child,
+                ),
+              );
+            },
+            child: domeSheet,
+          );
+        } else if (motion) {
+          domeSheet = domeSheet
+              .animate()
+              .fadeIn(duration: 700.ms, curve: const Cubic(0.2, 0.8, 0.2, 1))
+              .slideY(
+                begin: 0.06,
+                end: 0,
+                duration: 700.ms,
+                curve: const Cubic(0.2, 0.8, 0.2, 1),
+              );
+        }
+
+        final Widget logoSlot = widget.showLogo
+            ? KeyedSubtree(
+                key: widget.logoSlotKey,
+                child: OrbitalBrandLogo(
+                  size: LoginPage.logoSize,
+                  discSize: LoginPage.logoDiscSize,
+                  logoWidth: LoginPage.logoAssetWidth,
+                  animateEntry: widget.animateLogoEntry,
+                ),
+              )
+            : SizedBox.square(
+                key: widget.logoSlotKey,
+                dimension: LoginPage.logoSize,
+              );
+
+        Widget headerCopy = Column(
+          children: [
+            Text(
+              'Welcome back',
+              textAlign: TextAlign.center,
+              style: AppTypography.authHeroTitle,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Login to continue managing your warehouse.',
+              textAlign: TextAlign.center,
+              style: AppTypography.appBarSubtitle,
+            ),
+          ],
+        );
+
+        if (motion && transitionAnim != null) {
+          headerCopy = AnimatedBuilder(
+            animation: transitionAnim,
+            builder: (context, child) {
+              final t = const Interval(
+                0.28,
+                0.88,
+                curve: Curves.easeOutCubic,
+              ).transform(transitionAnim.value);
+              return Opacity(
+                opacity: t.clamp(0.0, 1.0),
+                child: Transform.translate(
+                  offset: Offset(0, 14 * (1.0 - t)),
+                  child: child,
+                ),
+              );
+            },
+            child: headerCopy,
+          );
+        }
+
+        final Widget bodyContent = LayoutBuilder(
+          builder: (context, constraints) {
+            return SingleChildScrollView(
+              physics: const BouncingScrollPhysics(
+                parent: AlwaysScrollableScrollPhysics(),
+              ),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: IntrinsicHeight(
+                  child: Column(
+                    children: [
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          24,
+                          topPad + LoginPage.logoTopOffset,
+                          24,
+                          28,
+                        ),
+                        child: Column(
+                          children: [
+                            logoSlot,
+                            const SizedBox(height: 18),
+                            headerCopy,
+                          ],
+                        ),
+                      ),
+                      Expanded(child: domeSheet),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+
+        return Scaffold(
+          backgroundColor:
+              widget.showBackground ? AppColors.darkBase : Colors.transparent,
+          body: widget.showBackground
+              ? DarkGridBackdrop(child: bodyContent)
+              : bodyContent,
+        );
       },
     );
+  }
+}
+
+class _LoginField extends StatefulWidget {
+  const _LoginField({
+    required this.controller,
+    required this.icon,
+    required this.hintText,
+    this.obscureText = false,
+    this.keyboardType,
+    this.textInputAction,
+    this.onSubmitted,
+    this.suffix,
+  });
+
+  final TextEditingController controller;
+  final LucideGlyph icon;
+  final String hintText;
+  final bool obscureText;
+  final TextInputType? keyboardType;
+  final TextInputAction? textInputAction;
+  final ValueChanged<String>? onSubmitted;
+  final Widget? suffix;
+
+  @override
+  State<_LoginField> createState() => _LoginFieldState();
+}
+
+class _LoginFieldState extends State<_LoginField> {
+  final FocusNode _focusNode = FocusNode();
+  bool _focused = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _focusNode.addListener(_onFocusChange);
+  }
+
+  void _onFocusChange() {
+    if (_focused != _focusNode.hasFocus) {
+      setState(() => _focused = _focusNode.hasFocus);
+    }
+  }
+
+  @override
+  void dispose() {
+    _focusNode.removeListener(_onFocusChange);
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final motion = AppMotion.enabled(context);
+
+    return AnimatedContainer(
+      duration: motion ? const Duration(milliseconds: 200) : Duration.zero,
+      curve: Curves.easeOut,
+      height: AppSpacing.loginTouchTarget,
+      padding: EdgeInsets.only(left: 10, right: widget.suffix != null ? 4 : 12),
+      decoration: BoxDecoration(
+        color: _focused ? AppColors.surface : AppColors.background,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: _focused ? AppColors.accentOrange : AppColors.border,
+          width: 1,
+        ),
+        boxShadow: _focused
+            ? [
+                BoxShadow(
+                  color: AppColors.accentOrange.withValues(alpha: 0.15),
+                  blurRadius: 0,
+                  spreadRadius: 4,
+                ),
+              ]
+            : null,
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: AppColors.primaryTint,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            alignment: Alignment.center,
+            child: AppLucideIcon(widget.icon, size: 17, color: AppColors.primary),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: TextField(
+              focusNode: _focusNode,
+              controller: widget.controller,
+              obscureText: widget.obscureText,
+              keyboardType: widget.keyboardType,
+              textInputAction: widget.textInputAction,
+              onSubmitted: widget.onSubmitted,
+              style: AppTypography.loginInput,
+              decoration: InputDecoration(
+                hintText: widget.hintText,
+                hintStyle: AppTypography.loginInput.copyWith(
+                  color: AppColors.textTertiary,
+                ),
+                filled: false,
+                isDense: true,
+                contentPadding: EdgeInsets.zero,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+              ),
+            ),
+          ),
+          if (widget.suffix != null) widget.suffix!,
+        ],
+      ),
+    );
+  }
+}
+
+class _ErrorNotice extends StatelessWidget {
+  const _ErrorNotice({
+    super.key,
+    required this.message,
+    required this.animate,
+  });
+
+  final String message;
+  final bool animate;
+
+  @override
+  Widget build(BuildContext context) {
+    final box = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.criticalTint,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          const UseAnimationIcon(
+            type: UseAnimType.alertCircle,
+            size: 18,
+            color: AppColors.critical,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              message,
+              style: AppTypography.meta.copyWith(
+                color: AppColors.critical,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (!animate) return box;
+    return box.animate().shakeX(hz: 4, amount: 5, duration: 360.ms);
   }
 }

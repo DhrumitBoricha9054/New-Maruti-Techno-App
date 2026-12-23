@@ -15,7 +15,7 @@ class BouncingScrollBehavior extends ScrollBehavior {
   }
 }
 
-/// Application-wide Material 3 theme using Plus Jakarta Sans and refined surface borders.
+/// Application-wide Material 3 theme using Plus Jakarta Sans and updated redesign tokens.
 abstract final class AppTheme {
   static ThemeData get light {
     final base = ThemeData(
@@ -23,7 +23,7 @@ abstract final class AppTheme {
       brightness: Brightness.light,
       scaffoldBackgroundColor: AppColors.background,
       colorScheme: ColorScheme.fromSeed(
-        seedColor: AppColors.primary,
+        seedColor: AppColors.accentOrange,
         primary: AppColors.primary,
         secondary: AppColors.accentOrange,
         surface: AppColors.surface,
@@ -52,18 +52,18 @@ abstract final class AppTheme {
         fillColor: AppColors.background,
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppSpacing.innerRadius),
+          borderRadius: BorderRadius.circular(18),
           borderSide: const BorderSide(color: AppColors.border),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppSpacing.innerRadius),
+          borderRadius: BorderRadius.circular(18),
           borderSide: const BorderSide(color: AppColors.border),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppSpacing.innerRadius),
-          borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+          borderRadius: BorderRadius.circular(18),
+          borderSide: const BorderSide(color: AppColors.accentOrange, width: 1.5),
         ),
-        hintStyle: const TextStyle(color: AppColors.textTertiary, fontSize: 14),
+        hintStyle: const TextStyle(color: AppColors.textTertiary, fontSize: 13),
       ),
     );
   }

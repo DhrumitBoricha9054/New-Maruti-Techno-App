@@ -1,11 +1,10 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_application_1/core/sound/sound_effect_service.dart';
-import 'package:flutter_application_1/core/usecase/usecase.dart';
 import 'package:flutter_application_1/features/catalog/domain/entities/catalog_item.dart';
 import 'package:flutter_application_1/features/catalog/domain/usecases/manage_catalog_items.dart';
 
-enum CatalogFilter { all, drivers, tracks, lowStock }
+enum CatalogFilter { all, withWeight, zeroWeight }
 
 sealed class CatalogEvent extends Equatable {
   const CatalogEvent();
@@ -34,38 +33,44 @@ final class CatalogFilterChanged extends CatalogEvent {
   List<Object?> get props => [filter];
 }
 
-final class CatalogItemRestocked extends CatalogEvent {
-  const CatalogItemRestocked({
-    required this.sku,
-    required this.addedUnits,
+final class CatalogItemCreated extends CatalogEvent {
+  const CatalogItemCreated({
+    required this.name,
+    this.weight = 0.0,
+    this.description = '',
   });
 
-  final String sku;
-  final int addedUnits;
+  final String name;
+  final double weight;
+  final String description;
 
   @override
-  List<Object?> get props => [sku, addedUnits];
+  List<Object?> get props => [name, weight, description];
 }
 
-final class CatalogItemAdded extends CatalogEvent {
-  const CatalogItemAdded({
-    required this.sku,
+final class CatalogItemUpdated extends CatalogEvent {
+  const CatalogItemUpdated({
+    required this.id,
     required this.name,
-    required this.category,
-    required this.quantity,
-    required this.reorderAt,
-    required this.binLocation,
+    this.weight = 0.0,
+    this.description = '',
   });
 
-  final String sku;
+  final int id;
   final String name;
-  final ItemCategory category;
-  final int quantity;
-  final int reorderAt;
-  final String binLocation;
+  final double weight;
+  final String description;
 
   @override
-  List<Object?> get props => [sku, name, category, quantity, reorderAt, binLocation];
+  List<Object?> get props => [id, name, weight, description];
+}
+
+final class CatalogItemDeleted extends CatalogEvent {
+  const CatalogItemDeleted(this.id);
+  final int id;
+
+  @override
+  List<Object?> get props => [id];
 }
 
 enum CatalogLoadStatus { initial, loading, loaded, failure }
@@ -96,15 +101,14 @@ class CatalogState extends Equatable {
     return items.where((item) {
       final matchesFilter = switch (filter) {
         CatalogFilter.all => true,
-        CatalogFilter.drivers => item.category == ItemCategory.drivers,
-        CatalogFilter.tracks => item.category == ItemCategory.tracks,
-        CatalogFilter.lowStock => item.health != StockHealth.healthy,
+        CatalogFilter.withWeight => item.weight > 0,
+        CatalogFilter.zeroWeight => item.weight <= 0,
       };
       if (!matchesFilter) return false;
       if (q.isEmpty) return true;
-      return item.sku.toLowerCase().contains(q) ||
-          item.name.toLowerCase().contains(q) ||
-          item.binLocation.toLowerCase().contains(q);
+      return item.name.toLowerCase().contains(q) ||
+          item.description.toLowerCase().contains(q) ||
+          item.id.toString().contains(q);
     }).toList();
   }
 
@@ -147,20 +151,23 @@ class CatalogState extends Equatable {
 class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
   CatalogBloc({
     required this._getItems,
-    required this._restockItem,
-    required this._addItem,
+    required this._createItem,
+    required this._updateItem,
+    required this._deleteItem,
     required this._soundService,
   }) : super(const CatalogState()) {
     on<CatalogItemsLoaded>(_onLoaded);
     on<CatalogSearchChanged>(_onSearchChanged);
     on<CatalogFilterChanged>(_onFilterChanged);
-    on<CatalogItemRestocked>(_onRestocked);
-    on<CatalogItemAdded>(_onItemAdded);
+    on<CatalogItemCreated>(_onCreated);
+    on<CatalogItemUpdated>(_onUpdated);
+    on<CatalogItemDeleted>(_onDeleted);
   }
 
   final GetCatalogItems _getItems;
-  final RestockCatalogItem _restockItem;
-  final AddCatalogItem _addItem;
+  final CreateCatalogItem _createItem;
+  final UpdateCatalogItem _updateItem;
+  final DeleteCatalogItem _deleteItem;
   final SoundEffectService _soundService;
 
   Future<void> _onLoaded(
@@ -170,7 +177,9 @@ class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
     if (state.items.isEmpty) {
       emit(state.copyWith(status: CatalogLoadStatus.loading, clearError: true));
     }
-    final result = await _getItems(const NoParams());
+    final result = await _getItems(
+      state.searchQuery.trim().isEmpty ? null : state.searchQuery,
+    );
     result.fold(
       onFailure: (failure) => emit(
         state.copyWith(
@@ -188,59 +197,29 @@ class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
     );
   }
 
-  void _onSearchChanged(CatalogSearchChanged event, Emitter<CatalogState> emit) {
+  void _onSearchChanged(
+    CatalogSearchChanged event,
+    Emitter<CatalogState> emit,
+  ) {
     emit(state.copyWith(searchQuery: event.query));
   }
 
-  void _onFilterChanged(CatalogFilterChanged event, Emitter<CatalogState> emit) {
+  void _onFilterChanged(
+    CatalogFilterChanged event,
+    Emitter<CatalogState> emit,
+  ) {
     emit(state.copyWith(filter: event.filter));
   }
 
-  Future<void> _onRestocked(
-    CatalogItemRestocked event,
+  Future<void> _onCreated(
+    CatalogItemCreated event,
     Emitter<CatalogState> emit,
   ) async {
-    final result = await _restockItem(
-      RestockItemParams(sku: event.sku, addedUnits: event.addedUnits),
-    );
-    await result.fold(
-      onFailure: (failure) async {
-        await _soundService.play(WarehouseSound.error);
-        emit(
-          state.copyWith(
-            errorMessage: failure.message,
-            errorTick: state.errorTick + 1,
-          ),
-        );
-      },
-      onSuccess: (updated) async {
-        await _soundService.play(WarehouseSound.qcVerified);
-        final next = state.items
-            .map((i) => i.sku == updated.sku ? updated : i)
-            .toList();
-        emit(
-          state.copyWith(
-            items: next,
-            bannerTitle: '${updated.sku} restocked (+${event.addedUnits})',
-            bannerTick: state.bannerTick + 1,
-          ),
-        );
-      },
-    );
-  }
-
-  Future<void> _onItemAdded(
-    CatalogItemAdded event,
-    Emitter<CatalogState> emit,
-  ) async {
-    final result = await _addItem(
-      AddCatalogItemParams(
-        sku: event.sku,
+    final result = await _createItem(
+      CreateCatalogItemParams(
         name: event.name,
-        category: event.category,
-        quantity: event.quantity,
-        reorderAt: event.reorderAt,
-        binLocation: event.binLocation,
+        weight: event.weight,
+        description: event.description,
       ),
     );
     await result.fold(
@@ -258,7 +237,74 @@ class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
         emit(
           state.copyWith(
             items: [created, ...state.items],
-            bannerTitle: '${created.sku} added to ${created.binLocation}',
+            bannerTitle: '${created.name} added',
+            bannerTick: state.bannerTick + 1,
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _onUpdated(
+    CatalogItemUpdated event,
+    Emitter<CatalogState> emit,
+  ) async {
+    final result = await _updateItem(
+      UpdateCatalogItemParams(
+        id: event.id,
+        name: event.name,
+        weight: event.weight,
+        description: event.description,
+      ),
+    );
+    await result.fold(
+      onFailure: (failure) async {
+        await _soundService.play(WarehouseSound.error);
+        emit(
+          state.copyWith(
+            errorMessage: failure.message,
+            errorTick: state.errorTick + 1,
+          ),
+        );
+      },
+      onSuccess: (updated) async {
+        await _soundService.play(WarehouseSound.qcVerified);
+        final next = state.items
+            .map((i) => i.id == updated.id ? updated : i)
+            .toList();
+        emit(
+          state.copyWith(
+            items: next,
+            bannerTitle: '${updated.name} updated',
+            bannerTick: state.bannerTick + 1,
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _onDeleted(
+    CatalogItemDeleted event,
+    Emitter<CatalogState> emit,
+  ) async {
+    final result = await _deleteItem(event.id);
+    await result.fold(
+      onFailure: (failure) async {
+        await _soundService.play(WarehouseSound.error);
+        emit(
+          state.copyWith(
+            errorMessage: failure.message,
+            errorTick: state.errorTick + 1,
+          ),
+        );
+      },
+      onSuccess: (_) async {
+        await _soundService.play(WarehouseSound.statusUpdated);
+        final next = state.items.where((i) => i.id != event.id).toList();
+        emit(
+          state.copyWith(
+            items: next,
+            bannerTitle: 'Item deleted',
             bannerTick: state.bannerTick + 1,
           ),
         );

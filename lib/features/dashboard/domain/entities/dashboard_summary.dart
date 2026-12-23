@@ -1,67 +1,89 @@
 import 'package:equatable/equatable.dart';
 
-enum MovementDirection { inward, outward }
-
-class MovementItem extends Equatable {
-  const MovementItem({
-    required this.id,
-    required this.partnerName,
-    required this.deltaUnits,
-    required this.statusLabel,
-    required this.direction,
-    required this.timestamp,
+class DashboardKpis extends Equatable {
+  const DashboardKpis({
+    required this.totalItems,
+    required this.totalCustomers,
+    required this.totalInwards,
+    required this.pendingInwards,
+    required this.partialInwards,
+    required this.completedInwards,
+    required this.totalOutwards,
   });
 
-  final String id;
-  final String partnerName;
-  final int deltaUnits;
-  final String statusLabel;
-  final MovementDirection direction;
-  final DateTime timestamp;
+  final int totalItems;
+  final int totalCustomers;
+  final int totalInwards;
+  final int pendingInwards;
+  final int partialInwards;
+  final int completedInwards;
+  final int totalOutwards;
 
   @override
-  List<Object?> get props => [id, partnerName, deltaUnits, statusLabel, direction, timestamp];
+  List<Object?> get props => [
+        totalItems,
+        totalCustomers,
+        totalInwards,
+        pendingInwards,
+        partialInwards,
+        completedInwards,
+        totalOutwards,
+      ];
+}
+
+class StockBalanceItem extends Equatable {
+  const StockBalanceItem({
+    required this.itemId,
+    required this.itemName,
+    required this.remainingPcs,
+    required this.remainingKg,
+  });
+
+  final int itemId;
+  final String itemName;
+  final int remainingPcs;
+  final double remainingKg;
+
+  @override
+  List<Object?> get props => [itemId, itemName, remainingPcs, remainingKg];
+}
+
+class RecentInwardItem extends Equatable {
+  const RecentInwardItem({
+    required this.id,
+    required this.inwardNo,
+    required this.entryDate,
+    required this.customerName,
+    required this.status,
+  });
+
+  final int id;
+  final String inwardNo;
+  final String entryDate;
+  final String customerName;
+  final String status;
+
+  @override
+  List<Object?> get props => [id, inwardNo, entryDate, customerName, status];
 }
 
 class DashboardSummary extends Equatable {
   const DashboardSummary({
-    required this.totalStockValueThousands,
-    required this.growthPercent,
-    required this.driversPercent,
-    required this.trackPercent,
-    required this.downlightsPercent,
-    required this.inwardUnits,
-    required this.inwardDocks,
-    required this.outwardUnits,
-    required this.outwardOrdersCount,
-    required this.lowStockSkuCount,
-    required this.recentMovements,
+    required this.kpis,
+    required this.stockBalance,
+    required this.recentInwards,
   });
 
-  final double totalStockValueThousands;
-  final double growthPercent;
-  final int driversPercent;
-  final int trackPercent;
-  final int downlightsPercent;
-  final int inwardUnits;
-  final int inwardDocks;
-  final int outwardUnits;
-  final int outwardOrdersCount;
-  final int lowStockSkuCount;
-  final List<MovementItem> recentMovements;
+  final DashboardKpis kpis;
+  final List<StockBalanceItem> stockBalance;
+  final List<RecentInwardItem> recentInwards;
+
+  int get totalRemainingPcs =>
+      stockBalance.fold<int>(0, (sum, item) => sum + item.remainingPcs);
+
+  double get totalRemainingKg =>
+      stockBalance.fold<double>(0, (sum, item) => sum + item.remainingKg);
 
   @override
-  List<Object?> get props => [
-        totalStockValueThousands,
-        growthPercent,
-        driversPercent,
-        trackPercent,
-        downlightsPercent,
-        inwardUnits,
-        inwardDocks,
-        outwardUnits,
-        outwardOrdersCount,
-        lowStockSkuCount,
-        recentMovements,
-      ];
+  List<Object?> get props => [kpis, stockBalance, recentInwards];
 }

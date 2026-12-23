@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_application_1/core/theme/app_colors.dart';
 import 'package:flutter_application_1/core/theme/app_spacing.dart';
+import 'package:flutter_application_1/core/utils/app_motion.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_card.dart';
 
 class _SkeletonBox extends StatelessWidget {
@@ -9,13 +10,11 @@ class _SkeletonBox extends StatelessWidget {
     this.width = double.infinity,
     required this.height,
     this.radius = 8,
-    this.color = AppColors.surfaceMuted,
   });
 
   final double width;
   final double height;
   final double radius;
-  final Color color;
 
   @override
   Widget build(BuildContext context) {
@@ -23,83 +22,77 @@ class _SkeletonBox extends StatelessWidget {
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color: color,
+        color: AppColors.shimmerBase,
         borderRadius: BorderRadius.circular(radius),
       ),
     );
   }
 }
 
-Widget _shimmerWrap(Widget child, {Color? highlight}) {
+Widget _shimmerWrap(
+  BuildContext context,
+  Widget child, {
+  Color? highlight,
+}) {
+  if (!AppMotion.enabled(context)) return child;
   return child
       .animate(onPlay: (controller) => controller.repeat())
       .shimmer(
-        duration: 1250.ms,
-        color: highlight ?? Colors.white.withValues(alpha: 0.7),
+        duration: 1400.ms,
+        color: highlight ?? AppColors.shimmerHighlight,
       );
 }
 
-/// Shimmer skeleton matching the Home Dashboard hero card, quick metrics, and movements.
+/// Shimmer skeleton matching `08_skeleton.html` (overlapping hero, stat tiles, 7-day bars, movements).
 class DashboardSkeleton extends StatelessWidget {
   const DashboardSkeleton({super.key});
 
   @override
   Widget build(BuildContext context) {
+    const barHeights = [
+      (60.0, 40.0),
+      (40.0, 55.0),
+      (70.0, 35.0),
+      (30.0, 60.0),
+      (55.0, 30.0),
+      (45.0, 50.0),
+      (75.0, 45.0),
+    ];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _shimmerWrap(
+          context,
           Container(
-            padding: const EdgeInsets.all(20),
+            height: 150,
+            width: double.infinity,
             decoration: BoxDecoration(
-              color: AppColors.darkCard,
-              borderRadius: BorderRadius.circular(22),
-            ),
-            child: const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    _SkeletonBox(width: 110, height: 14, color: AppColors.darkCardTrack),
-                    Spacer(),
-                    _SkeletonBox(
-                      width: 66,
-                      height: 24,
-                      radius: 999,
-                      color: AppColors.darkCardTrack,
-                    ),
-                  ],
-                ),
-                SizedBox(height: 16),
-                _SkeletonBox(width: 160, height: 38, color: AppColors.darkCardTrack),
-                SizedBox(height: 18),
-                _SkeletonBox(height: 8, radius: 999, color: AppColors.darkCardTrack),
-                SizedBox(height: 14),
-                _SkeletonBox(width: 220, height: 12, color: AppColors.darkCardTrack),
-              ],
+              color: AppColors.shimmerBase,
+              borderRadius: BorderRadius.circular(AppSpacing.heroCardRadius),
             ),
           ),
-          highlight: Colors.white.withValues(alpha: 0.14),
         ),
         const SizedBox(height: AppSpacing.md),
         _shimmerWrap(
+          context,
           Row(
             children: [
               Expanded(
                 child: WarehouseCard(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   child: const Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
-                          _SkeletonBox(width: 40, height: 40, radius: 12),
-                          SizedBox(width: 12),
-                          _SkeletonBox(width: 56, height: 28),
+                          _SkeletonBox(width: 32, height: 32, radius: 16),
+                          SizedBox(width: 8),
+                          _SkeletonBox(width: 60, height: 10, radius: 5),
                         ],
                       ),
-                      SizedBox(height: 14),
-                      _SkeletonBox(width: 100, height: 12),
+                      SizedBox(height: 10),
+                      _SkeletonBox(width: 56, height: 20, radius: 8),
                     ],
                   ),
                 ),
@@ -107,19 +100,19 @@ class DashboardSkeleton extends StatelessWidget {
               const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: WarehouseCard(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   child: const Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
-                          _SkeletonBox(width: 40, height: 40, radius: 12),
-                          SizedBox(width: 12),
-                          _SkeletonBox(width: 56, height: 28),
+                          _SkeletonBox(width: 32, height: 32, radius: 16),
+                          SizedBox(width: 8),
+                          _SkeletonBox(width: 60, height: 10, radius: 5),
                         ],
                       ),
-                      SizedBox(height: 14),
-                      _SkeletonBox(width: 110, height: 12),
+                      SizedBox(height: 10),
+                      _SkeletonBox(width: 56, height: 20, radius: 8),
                     ],
                   ),
                 ),
@@ -129,19 +122,42 @@ class DashboardSkeleton extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.md),
         _shimmerWrap(
+          context,
           WarehouseCard(
-            padding: const EdgeInsets.all(16),
-            child: const Row(
+            child: Column(
               children: [
-                _SkeletonBox(width: 38, height: 38, radius: 10),
-                SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                const Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    _SkeletonBox(width: 96, height: 14, radius: 7),
+                    _SkeletonBox(width: 70, height: 20, radius: 10),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  height: 88,
+                  child: Row(
                     children: [
-                      _SkeletonBox(width: 145, height: 15),
-                      SizedBox(height: 6),
-                      _SkeletonBox(width: 96, height: 12),
+                      for (final pair in barHeights)
+                        Expanded(
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              _SkeletonBox(
+                                width: 8,
+                                height: pair.$1,
+                                radius: 4,
+                              ),
+                              const SizedBox(width: 3),
+                              _SkeletonBox(
+                                width: 8,
+                                height: pair.$2,
+                                radius: 4,
+                              ),
+                            ],
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -149,13 +165,14 @@ class DashboardSkeleton extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: AppSpacing.xl),
+        const SizedBox(height: AppSpacing.md),
         _shimmerWrap(
+          context,
           WarehouseCard(
             child: const Column(
               children: [
                 _MovementRowSkeleton(),
-                Divider(height: 24, color: AppColors.divider),
+                SizedBox(height: 12),
                 _MovementRowSkeleton(),
               ],
             ),
@@ -173,26 +190,19 @@ class _MovementRowSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     return const Row(
       children: [
-        _SkeletonBox(width: 44, height: 44, radius: 13),
+        _SkeletonBox(width: 36, height: 36, radius: 18),
         SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _SkeletonBox(width: 92, height: 15),
+              _SkeletonBox(width: 96, height: 12, radius: 6),
               SizedBox(height: 6),
-              _SkeletonBox(width: 128, height: 12),
+              _SkeletonBox(width: 70, height: 10, radius: 5),
             ],
           ),
         ),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            _SkeletonBox(width: 42, height: 15),
-            SizedBox(height: 6),
-            _SkeletonBox(width: 72, height: 22, radius: 999),
-          ],
-        ),
+        _SkeletonBox(width: 44, height: 14, radius: 7),
       ],
     );
   }
@@ -214,6 +224,7 @@ class WarehouseListSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _shimmerWrap(
+      context,
       Column(
         children: List.generate(itemCount, (index) {
           return Padding(
@@ -224,38 +235,36 @@ class WarehouseListSkeleton extends StatelessWidget {
                 children: [
                   const Row(
                     children: [
-                      _SkeletonBox(width: 44, height: 44, radius: 13),
+                      _SkeletonBox(width: 40, height: 40, radius: 20),
                       SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            _SkeletonBox(width: 150, height: 15),
+                            _SkeletonBox(width: 140, height: 13, radius: 6),
                             SizedBox(height: 6),
-                            _SkeletonBox(width: 96, height: 12),
+                            _SkeletonBox(width: 110, height: 11, radius: 5),
                           ],
                         ),
                       ),
-                      _SkeletonBox(width: 78, height: 24, radius: 999),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  const Row(
-                    children: [
-                      Expanded(child: _SkeletonBox(width: 170, height: 14)),
-                      SizedBox(width: 24),
-                      _SkeletonBox(width: 64, height: 22),
+                      _SkeletonBox(width: 72, height: 22, radius: 999),
                     ],
                   ),
                   if (showProgressBar) ...[
                     const SizedBox(height: 12),
-                    const _SkeletonBox(height: 8, radius: 999),
-                    const SizedBox(height: 8),
-                    const _SkeletonBox(width: 90, height: 12),
+                    const Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        _SkeletonBox(width: 84, height: 18, radius: 6),
+                        _SkeletonBox(width: 76, height: 11, radius: 5),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    const _SkeletonBox(height: 6, radius: 3),
                   ],
                   if (showActionButton && index == 0) ...[
-                    const SizedBox(height: 16),
-                    const _SkeletonBox(height: 48, radius: 14),
+                    const SizedBox(height: 12),
+                    const _SkeletonBox(height: 44, radius: 14),
                   ],
                 ],
               ),

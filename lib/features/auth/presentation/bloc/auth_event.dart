@@ -13,19 +13,23 @@ final class AuthSplashStarted extends AuthEvent {
 
 final class AuthLoginSubmitted extends AuthEvent {
   const AuthLoginSubmitted({
-    required this.email,
+    required this.username,
     required this.password,
-    required this.hubName,
+    this.hubName = 'New Maruti Techno',
   });
 
-  final String email;
+  final String username;
   final String password;
   final String hubName;
 
   @override
-  List<Object?> get props => [email, password, hubName];
+  List<Object?> get props => [username, password, hubName];
 }
 
 final class AuthLogoutRequested extends AuthEvent {
   const AuthLogoutRequested();
+}
+
+final class AuthSessionExpired extends AuthEvent {
+  const AuthSessionExpired();
 }

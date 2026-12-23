@@ -13,13 +13,21 @@ void main() {
   late LoginUser useCase;
 
   const session = UserSession(
-    id: 'op-001',
-    fullName: 'Elena Vance',
-    firstName: 'Elena',
-    initials: 'EV',
-    email: 'elena.vance@oaklandhub.io',
-    hubName: 'Oakland Hub',
-    role: 'Shift Lead',
+    id: '3',
+    username: 'KADMIN',
+    fullName: 'KADMIN',
+    firstName: 'KADMIN',
+    initials: 'KA',
+    role: 'admin',
+    pageAccess: [
+      'dashboard',
+      'inward',
+      'outward',
+      'item',
+      'customer',
+      'report',
+      'users',
+    ],
   );
 
   setUp(() {
@@ -27,13 +35,9 @@ void main() {
     useCase = LoginUser(repository);
   });
 
-  test('returns ValidationFailure when email is invalid', () async {
+  test('returns ValidationFailure when username is too short', () async {
     final result = await useCase(
-      const LoginParams(
-        email: 'invalid-email',
-        password: 'hub2026',
-        hubName: 'Oakland Hub',
-      ),
+      const LoginParams(username: 'ab', password: 'password123'),
     );
 
     expect(result, isA<FailureResult<UserSession>>());
@@ -46,11 +50,7 @@ void main() {
 
   test('returns ValidationFailure when password is too short', () async {
     final result = await useCase(
-      const LoginParams(
-        email: 'elena.vance@oaklandhub.io',
-        password: '123',
-        hubName: 'Oakland Hub',
-      ),
+      const LoginParams(username: 'KADMIN', password: '123'),
     );
 
     expect(result, isA<FailureResult<UserSession>>());
@@ -60,18 +60,14 @@ void main() {
   test('delegates to repository when inputs are valid', () async {
     when(
       () => repository.login(
-        email: 'elena.vance@oaklandhub.io',
-        password: 'hub2026',
-        hubName: 'Oakland Hub',
+        username: 'KADMIN',
+        password: 'password123',
+        hubName: 'New Maruti Techno',
       ),
     ).thenAnswer((_) async => const Success(session));
 
     final result = await useCase(
-      const LoginParams(
-        email: 'elena.vance@oaklandhub.io',
-        password: 'hub2026',
-        hubName: 'Oakland Hub',
-      ),
+      const LoginParams(username: 'KADMIN', password: 'password123'),
     );
 
     expect(result, const Success(session));

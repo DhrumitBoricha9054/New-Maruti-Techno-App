@@ -2,14 +2,29 @@ import 'package:flutter_application_1/core/usecase/usecase.dart';
 import 'package:flutter_application_1/features/inward/domain/entities/inward_receipt.dart';
 
 abstract interface class InwardRepository {
-  Future<Result<List<InwardReceipt>>> getReceipts();
+  Future<Result<List<InwardReceipt>>> getReceipts({
+    String? search,
+    InwardStatus? status,
+  });
 
-  Future<Result<InwardReceipt>> verifyQc(String receiptId);
+  Future<Result<String>> getNextNumber();
 
   Future<Result<InwardReceipt>> createReceipt({
-    required String supplierName,
-    required String itemName,
-    required int quantity,
-    required String dock,
+    String? inwardNo,
+    required String entryDate,
+    required int customerId,
+    String note = '',
+    required List<InwardLineInput> items,
   });
+
+  Future<Result<InwardReceipt>> updateReceipt({
+    required int id,
+    String? inwardNo,
+    required String entryDate,
+    required int customerId,
+    String note = '',
+    required List<InwardLineInput> items,
+  });
+
+  Future<Result<void>> deleteReceipt(int id);
 }

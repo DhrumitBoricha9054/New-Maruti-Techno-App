@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/core/theme/app_colors.dart';
+import 'package:flutter_application_1/core/theme/app_typography.dart';
+import 'package:flutter_application_1/core/utils/app_motion.dart';
 
 class FilterSegmentItem<T> {
   const FilterSegmentItem({
@@ -11,7 +13,7 @@ class FilterSegmentItem<T> {
   final String label;
 }
 
-/// Smooth segmented pill filter bar matching Pages 2, 3, and 4.
+/// White pill container (padding 4, radius 26) with 44px tabs; active tab #161B26 with white text.
 class SegmentedFilterBar<T> extends StatelessWidget {
   const SegmentedFilterBar({
     super.key,
@@ -26,44 +28,37 @@ class SegmentedFilterBar<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final motion = AppMotion.enabled(context);
+
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: AppColors.surfaceMuted,
-        borderRadius: BorderRadius.circular(14),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(26),
       ),
       child: Row(
         children: items.map((item) {
           final isSelected = item.value == selected;
           return Expanded(
             child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
               onTap: () => onSelected(item.value),
               child: AnimatedContainer(
-                duration: const Duration(milliseconds: 220),
+                duration: motion ? const Duration(milliseconds: 220) : Duration.zero,
                 curve: Curves.easeOutCubic,
-                height: 40,
+                height: 44,
+                padding: const EdgeInsets.symmetric(horizontal: 6),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: isSelected ? AppColors.surface : Colors.transparent,
-                  borderRadius: BorderRadius.circular(10),
-                  boxShadow: isSelected
-                      ? [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.06),
-                            blurRadius: 6,
-                            offset: const Offset(0, 2),
-                          ),
-                        ]
-                      : null,
+                  color: isSelected ? AppColors.textPrimary : Colors.transparent,
+                  borderRadius: BorderRadius.circular(22),
                 ),
                 child: Text(
                   item.label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-                    color: isSelected ? AppColors.textPrimary : AppColors.textSecondary,
+                  style: AppTypography.filterTab.copyWith(
+                    color: isSelected ? Colors.white : AppColors.textSecondary,
                   ),
                 ),
               ),

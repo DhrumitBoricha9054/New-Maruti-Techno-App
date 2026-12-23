@@ -3,11 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/core/theme/app_colors.dart';
 import 'package:flutter_application_1/core/theme/app_typography.dart';
+import 'package:flutter_application_1/core/utils/app_motion.dart';
 import 'package:flutter_application_1/core/widgets/app_buttons.dart';
+import 'package:flutter_application_1/core/widgets/lucide_icon.dart';
+import 'package:flutter_application_1/core/widgets/orbital_brand_logo.dart';
 import 'package:flutter_application_1/core/widgets/use_animation_icon.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_card.dart';
 
-/// Page 5 loading card with animated Lottie spinner.
+/// System inline loading card (40px #ECEEF2 circle tile, 12.5/600 title, 11/400 subtitle).
 class WarehouseLoadingCard extends StatelessWidget {
   const WarehouseLoadingCard({
     super.key,
@@ -24,26 +27,26 @@ class WarehouseLoadingCard extends StatelessWidget {
       child: Row(
         children: [
           Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
+            width: 40,
+            height: 40,
+            decoration: const BoxDecoration(
               color: AppColors.surfaceMuted,
-              borderRadius: BorderRadius.circular(12),
+              shape: BoxShape.circle,
             ),
             alignment: Alignment.center,
             child: const UseAnimationIcon(
               type: UseAnimType.loading2,
-              size: 26,
+              size: 20,
               color: AppColors.textSecondary,
               repeat: true,
             ),
           ),
-          const SizedBox(width: 14),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: AppTypography.cardTitle),
+                Text(title, style: AppTypography.cardTitle.copyWith(fontSize: 12.5)),
                 const SizedBox(height: 2),
                 Text(subtitle, style: AppTypography.meta),
               ],
@@ -55,7 +58,7 @@ class WarehouseLoadingCard extends StatelessWidget {
   }
 }
 
-/// Page 5 empty state card with animated `searchToX` icon and Clear button.
+/// System empty state card with 40px circular icon tile and Clear button.
 class WarehouseEmptyCard extends StatelessWidget {
   const WarehouseEmptyCard({
     super.key,
@@ -79,25 +82,28 @@ class WarehouseEmptyCard extends StatelessWidget {
           Row(
             children: [
               Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
+                width: 40,
+                height: 40,
+                decoration: const BoxDecoration(
                   color: AppColors.surfaceMuted,
-                  borderRadius: BorderRadius.circular(12),
+                  shape: BoxShape.circle,
                 ),
                 alignment: Alignment.center,
                 child: const UseAnimationIcon(
                   type: UseAnimType.searchToX,
-                  size: 24,
+                  size: 20,
                   color: AppColors.textSecondary,
                 ),
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: AppTypography.cardTitle),
+                    Text(
+                      title,
+                      style: AppTypography.cardTitle.copyWith(fontSize: 12.5),
+                    ),
                     const SizedBox(height: 2),
                     Text(subtitle, style: AppTypography.meta),
                   ],
@@ -105,7 +111,7 @@ class WarehouseEmptyCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           SecondaryActionButton(
             label: actionLabel,
             onPressed: onAction,
@@ -116,7 +122,7 @@ class WarehouseEmptyCard extends StatelessWidget {
   }
 }
 
-/// Page 5 error card with animated `wifiOff` icon and Retry CTA.
+/// System error card with 40px #FDE8E8 circle tile, #B42318 wifiOff icon, and Retry CTA.
 class WarehouseErrorCard extends StatelessWidget {
   const WarehouseErrorCard({
     super.key,
@@ -138,25 +144,28 @@ class WarehouseErrorCard extends StatelessWidget {
           Row(
             children: [
               Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
+                width: 40,
+                height: 40,
+                decoration: const BoxDecoration(
                   color: AppColors.criticalTint,
-                  borderRadius: BorderRadius.circular(12),
+                  shape: BoxShape.circle,
                 ),
                 alignment: Alignment.center,
-                child: const UseAnimationIcon(
-                  type: UseAnimType.wifiOff,
-                  size: 24,
+                child: const AppLucideIcon(
+                  LucideGlyph.wifiOff,
+                  size: 20,
                   color: AppColors.critical,
                 ),
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: AppTypography.cardTitle),
+                    Text(
+                      title,
+                      style: AppTypography.cardTitle.copyWith(fontSize: 12.5),
+                    ),
                     const SizedBox(height: 2),
                     Text(subtitle, style: AppTypography.meta),
                   ],
@@ -164,12 +173,339 @@ class WarehouseErrorCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           SecondaryActionButton(
             label: 'Retry',
-            animIcon: UseAnimType.refreshCcw,
+            icon: LucideGlyph.refreshCw,
             onPressed: onRetry,
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Full-screen slow-loading view matching `09_loading.html` (orbital 210px logo + 1.6s slide bar).
+class WarehouseSlowLoadingView extends StatefulWidget {
+  const WarehouseSlowLoadingView({
+    super.key,
+    this.title = 'Fetching your latest data',
+    this.subtitle =
+        'This is taking longer than usual. Please keep the app open.',
+  });
+
+  final String title;
+  final String subtitle;
+
+  @override
+  State<WarehouseSlowLoadingView> createState() =>
+      _WarehouseSlowLoadingViewState();
+}
+
+class _WarehouseSlowLoadingViewState extends State<WarehouseSlowLoadingView>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _slideCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _slideCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1600),
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (AppMotion.enabled(context)) {
+      _slideCtrl.repeat();
+    } else {
+      _slideCtrl.stop();
+      _slideCtrl.value = 0.5;
+    }
+  }
+
+  @override
+  void dispose() {
+    _slideCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return DarkGridBackdrop(
+      child: SafeArea(
+        child: SizedBox.expand(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const OrbitalBrandLogo(size: 210, discSize: 138, logoWidth: 100),
+              const SizedBox(height: 40),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 40),
+                child: Column(
+                  children: [
+                    Text(
+                      widget.title,
+                      textAlign: TextAlign.center,
+                      style: AppTypography.screenTitle.copyWith(fontSize: 17),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      widget.subtitle,
+                      textAlign: TextAlign.center,
+                      style: AppTypography.appBarSubtitle,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 40),
+              Container(
+                width: 140,
+                height: 4,
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+                child: AnimatedBuilder(
+                  animation: _slideCtrl,
+                  builder: (context, _) {
+                    final t = Curves.easeInOut.transform(_slideCtrl.value);
+                    const barWidth = 56.0;
+                    final dx = -barWidth + (140 + barWidth) * t;
+                    return Align(
+                      alignment: Alignment.centerLeft,
+                      child: Transform.translate(
+                        offset: Offset(dx, 0),
+                        child: Container(
+                          width: barWidth,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: AppColors.accentOrange,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Full-screen network offline view matching `10_network.html`.
+class WarehouseNetworkErrorView extends StatelessWidget {
+  const WarehouseNetworkErrorView({
+    super.key,
+    required this.onRetry,
+    this.title = 'No internet connection',
+    this.subtitle = 'Check your Wi-Fi or mobile data, then try again.',
+  });
+
+  final VoidCallback onRetry;
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    return _FullScreenStatusState(
+      haloColor: AppColors.accentOrange.withValues(alpha: 0.12),
+      badgeBg: AppColors.primaryTint,
+      badgeFg: AppColors.primary,
+      icon: LucideGlyph.wifiOff,
+      title: title,
+      subtitle: subtitle,
+      onRetry: onRetry,
+    );
+  }
+}
+
+/// Full-screen generic error view matching `11_error.html`.
+class WarehouseSystemErrorView extends StatelessWidget {
+  const WarehouseSystemErrorView({
+    super.key,
+    required this.onRetry,
+    this.title = 'Something went wrong',
+    this.subtitle = 'We could not load your data. Please try again in a moment.',
+    this.errorCode = '500',
+  });
+
+  final VoidCallback onRetry;
+  final String title;
+  final String subtitle;
+  final String? errorCode;
+
+  @override
+  Widget build(BuildContext context) {
+    return _FullScreenStatusState(
+      haloColor: AppColors.stockCritical.withValues(alpha: 0.10),
+      badgeBg: AppColors.criticalTint,
+      badgeFg: AppColors.critical,
+      icon: LucideGlyph.alertTriangle,
+      title: title,
+      subtitle: subtitle,
+      onRetry: onRetry,
+      footerText: errorCode != null ? 'Error code: $errorCode' : null,
+    );
+  }
+}
+
+class _FullScreenStatusState extends StatefulWidget {
+  const _FullScreenStatusState({
+    required this.haloColor,
+    required this.badgeBg,
+    required this.badgeFg,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onRetry,
+    this.footerText,
+  });
+
+  final Color haloColor;
+  final Color badgeBg;
+  final Color badgeFg;
+  final LucideGlyph icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onRetry;
+  final String? footerText;
+
+  @override
+  State<_FullScreenStatusState> createState() => _FullScreenStatusStateState();
+}
+
+class _FullScreenStatusStateState extends State<_FullScreenStatusState>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulseCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _pulseCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2400),
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (AppMotion.enabled(context)) {
+      _pulseCtrl.repeat(reverse: true);
+    } else {
+      _pulseCtrl.stop();
+      _pulseCtrl.value = 0.5;
+    }
+  }
+
+  @override
+  void dispose() {
+    _pulseCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: AppColors.background,
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 36),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          SizedBox(
+            width: 132,
+            height: 132,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                AnimatedBuilder(
+                  animation: _pulseCtrl,
+                  builder: (context, child) {
+                    final t = Curves.easeInOut.transform(_pulseCtrl.value);
+                    final scale = 0.92 + (1.05 - 0.92) * t;
+                    final opacity = 0.45 + (1.0 - 0.45) * t;
+                    return Transform.scale(
+                      scale: scale,
+                      child: Opacity(opacity: opacity, child: child),
+                    );
+                  },
+                  child: Container(
+                    width: 132,
+                    height: 132,
+                    decoration: BoxDecoration(
+                      color: widget.haloColor,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+                Container(
+                  width: 92,
+                  height: 92,
+                  decoration: BoxDecoration(
+                    color: AppColors.surface,
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.textPrimary.withValues(alpha: 0.10),
+                        blurRadius: 28,
+                        offset: const Offset(0, 10),
+                      ),
+                    ],
+                  ),
+                  alignment: Alignment.center,
+                  child: Container(
+                    width: 64,
+                    height: 64,
+                    decoration: BoxDecoration(
+                      color: widget.badgeBg,
+                      shape: BoxShape.circle,
+                    ),
+                    alignment: Alignment.center,
+                    child: AppLucideIcon(widget.icon, size: 30, color: widget.badgeFg),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          Text(
+            widget.title,
+            textAlign: TextAlign.center,
+            style: AppTypography.stockOnHand,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            widget.subtitle,
+            textAlign: TextAlign.center,
+            style: AppTypography.bodyMuted,
+          ),
+          const SizedBox(height: 20),
+          PrimaryActionButton(
+            label: 'Try again',
+            icon: LucideGlyph.refreshCw,
+            expanded: false,
+            height: 52,
+            borderRadius: 26,
+            shadowColor: AppColors.accentOrange.withValues(alpha: 0.30),
+            textStyle: AppTypography.button.copyWith(fontSize: 14),
+            onPressed: widget.onRetry,
+          ),
+          if (widget.footerText != null) ...[
+            const SizedBox(height: 20),
+            Text(
+              widget.footerText!,
+              style: AppTypography.meta.copyWith(fontSize: 10.5),
+            ),
+          ],
         ],
       ),
     );
@@ -220,7 +556,7 @@ void showWarehouseTopNotification(
 void showWarehouseSuccessBanner(
   BuildContext context, {
   required String title,
-  String subtitle = 'Success message',
+  String subtitle = 'Success',
 }) {
   showWarehouseTopNotification(
     context,
@@ -369,11 +705,10 @@ class _TopNotificationOverlayState extends State<_TopNotificationOverlay>
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: accent.withValues(alpha: 0.32)),
+                    borderRadius: BorderRadius.circular(20),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.12),
+                        color: AppColors.textPrimary.withValues(alpha: 0.12),
                         blurRadius: 20,
                         offset: const Offset(0, 8),
                       ),
@@ -386,12 +721,12 @@ class _TopNotificationOverlayState extends State<_TopNotificationOverlay>
                         height: 40,
                         decoration: BoxDecoration(
                           color: tint,
-                          borderRadius: BorderRadius.circular(12),
+                          shape: BoxShape.circle,
                         ),
                         alignment: Alignment.center,
                         child: UseAnimationIcon(
                           type: animType,
-                          size: 24,
+                          size: 20,
                           color: accent,
                         ),
                       ),
@@ -401,17 +736,21 @@ class _TopNotificationOverlayState extends State<_TopNotificationOverlay>
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(widget.title, style: AppTypography.cardTitle),
+                            Text(
+                              widget.title,
+                              style:
+                                  AppTypography.cardTitle.copyWith(fontSize: 12.5),
+                            ),
                             const SizedBox(height: 2),
                             Text(widget.subtitle, style: AppTypography.meta),
                           ],
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Icon(
-                        Icons.close_rounded,
-                        size: 18,
-                        color: AppColors.textTertiary,
+                      const AppLucideIcon(
+                        LucideGlyph.x,
+                        size: 16,
+                        color: AppColors.textSecondary,
                       ),
                     ],
                   ),
@@ -425,7 +764,7 @@ class _TopNotificationOverlayState extends State<_TopNotificationOverlay>
   }
 }
 
-/// Page 5 confirmation modal (`Mark OUT-8834 ready?` / `Cancel` / `Mark Ready`).
+/// System confirmation modal (`Mark OUT-8834 ready?` / `Cancel` / `Mark Ready`).
 Future<bool> showWarehouseConfirmDialog(
   BuildContext context, {
   required String title,
@@ -435,19 +774,19 @@ Future<bool> showWarehouseConfirmDialog(
 }) async {
   final result = await showDialog<bool>(
     context: context,
-    barrierColor: Colors.black.withValues(alpha: 0.45),
+    barrierColor: AppColors.textPrimary.withValues(alpha: 0.45),
     builder: (dialogContext) {
       return Dialog(
         backgroundColor: Colors.transparent,
         insetPadding: const EdgeInsets.symmetric(horizontal: 20),
         child: Container(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: AppColors.surface,
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: BorderRadius.circular(20),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.14),
+                color: AppColors.textPrimary.withValues(alpha: 0.14),
                 blurRadius: 24,
                 offset: const Offset(0, 10),
               ),
@@ -460,25 +799,28 @@ Future<bool> showWarehouseConfirmDialog(
               Row(
                 children: [
                   Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
+                    width: 40,
+                    height: 40,
+                    decoration: const BoxDecoration(
                       color: AppColors.primaryTint,
-                      borderRadius: BorderRadius.circular(12),
+                      shape: BoxShape.circle,
                     ),
                     alignment: Alignment.center,
-                    child: const UseAnimationIcon(
-                      type: UseAnimType.help,
-                      size: 24,
+                    child: const AppLucideIcon(
+                      LucideGlyph.helpCircle,
+                      size: 20,
                       color: AppColors.primary,
                     ),
                   ),
-                  const SizedBox(width: 14),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(title, style: AppTypography.sectionTitle),
+                        Text(
+                          title,
+                          style: AppTypography.cardTitle.copyWith(fontSize: 12.5),
+                        ),
                         const SizedBox(height: 2),
                         Text(subtitle, style: AppTypography.meta),
                       ],
@@ -486,7 +828,7 @@ Future<bool> showWarehouseConfirmDialog(
                   ),
                 ],
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 14),
               Row(
                 children: [
                   Expanded(
@@ -495,7 +837,7 @@ Future<bool> showWarehouseConfirmDialog(
                       onPressed: () => Navigator.of(dialogContext).pop(false),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: PrimaryActionButton(
                       label: confirmLabel,
