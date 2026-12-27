@@ -10,9 +10,13 @@ class CustomerRepositoryImpl implements CustomerRepository {
   final CustomerRemoteDataSource _remoteDataSource;
 
   @override
-  Future<Result<List<Customer>>> getCustomers({String? search}) async {
+  Future<Result<List<Customer>>> getCustomers({
+    String? search,
+    PartyType? type,
+  }) async {
     try {
-      final models = await _remoteDataSource.getCustomers(search: search);
+      final models =
+          await _remoteDataSource.getCustomers(search: search, type: type);
       return Success(models.map((m) => m.toEntity()).toList());
     } catch (e) {
       return FailureResult(mapExceptionToFailure(e));
@@ -32,6 +36,7 @@ class CustomerRepositoryImpl implements CustomerRepository {
   @override
   Future<Result<Customer>> createCustomer({
     required String name,
+    PartyType partyType = PartyType.customer,
     String phone = '',
     String email = '',
     List<int> itemIds = const [],
@@ -39,6 +44,7 @@ class CustomerRepositoryImpl implements CustomerRepository {
     try {
       final model = await _remoteDataSource.createCustomer(
         name: name,
+        partyType: partyType,
         phone: phone,
         email: email,
         itemIds: itemIds,
@@ -53,6 +59,7 @@ class CustomerRepositoryImpl implements CustomerRepository {
   Future<Result<Customer>> updateCustomer({
     required int id,
     required String name,
+    PartyType partyType = PartyType.customer,
     String phone = '',
     String email = '',
     List<int> itemIds = const [],
@@ -61,6 +68,7 @@ class CustomerRepositoryImpl implements CustomerRepository {
       final model = await _remoteDataSource.updateCustomer(
         id: id,
         name: name,
+        partyType: partyType,
         phone: phone,
         email: email,
         itemIds: itemIds,

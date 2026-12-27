@@ -5,21 +5,55 @@ class DashboardSummaryModel {
     required this.kpis,
     required this.stockBalance,
     required this.recentInwards,
+    required this.recentInwards24h,
+    required this.dailyActivity,
+    required this.piMonthly,
+    required this.inventoryAlerts,
+    required this.allItems,
+    required this.employeesToday,
   });
 
   final DashboardKpis kpis;
   final List<StockBalanceItem> stockBalance;
   final List<RecentInwardItem> recentInwards;
+  final List<RecentInwardItem> recentInwards24h;
+  final List<DailyActivityPoint> dailyActivity;
+  final List<PiMonthlyPoint> piMonthly;
+  final List<InventoryAlertItem> inventoryAlerts;
+  final List<DashboardItemSummary> allItems;
+  final EmployeesTodaySummary employeesToday;
 
   factory DashboardSummaryModel.fromJson(Map<String, dynamic> json) {
     final kpisMap = (json['kpis'] as Map?) ?? const {};
     final rawBalance = (json['stockBalance'] as List?) ?? const [];
     final rawRecent = (json['recentInwards'] as List?) ?? const [];
+    final raw24h = (json['recentInwards24h'] as List?) ?? const [];
+    final rawDaily = (json['dailyActivity'] as List?) ?? const [];
+    final rawPiMonthly = (json['piMonthly'] as List?) ?? const [];
+    final rawAlerts = (json['inventoryAlerts'] as List?) ?? const [];
+    final rawAllItems = (json['allItems'] as List?) ?? const [];
+    final empMap = (json['employeesToday'] as Map?) ?? const {};
+
+    List<RecentInwardItem> parseInwards(List<dynamic> list) {
+      return list
+          .whereType<Map>()
+          .map(
+            (row) => RecentInwardItem(
+              id: _asInt(row['id']),
+              inwardNo: (row['inwardNo'] ?? '').toString(),
+              entryDate: (row['entryDate'] ?? '').toString(),
+              customerName: (row['customerName'] ?? '').toString(),
+              status: (row['status'] ?? 'pending').toString(),
+            ),
+          )
+          .toList();
+    }
 
     return DashboardSummaryModel(
       kpis: DashboardKpis(
         totalItems: _asInt(kpisMap['totalItems']),
         totalCustomers: _asInt(kpisMap['totalCustomers']),
+        totalSuppliers: _asInt(kpisMap['totalSuppliers']),
         totalInwards: _asInt(kpisMap['totalInwards']),
         pendingInwards: _asInt(kpisMap['pendingInwards']),
         partialInwards: _asInt(kpisMap['partialInwards']),
@@ -28,23 +62,81 @@ class DashboardSummaryModel {
       ),
       stockBalance: rawBalance
           .whereType<Map>()
-          .map((row) => StockBalanceItem(
-                itemId: _asInt(row['itemId']),
-                itemName: (row['itemName'] ?? '').toString(),
-                remainingPcs: _asInt(row['remainingPcs']),
-                remainingKg: _asDouble(row['remainingKg']),
-              ))
+          .map(
+            (row) => StockBalanceItem(
+              itemId: _asInt(row['itemId']),
+              itemName: (row['itemName'] ?? '').toString(),
+              remainingPcs: _asInt(row['remainingPcs']),
+              remainingKg: _asDouble(row['remainingKg']),
+            ),
+          )
           .toList(),
-      recentInwards: rawRecent
+      recentInwards: parseInwards(rawRecent),
+      recentInwards24h: parseInwards(raw24h),
+      dailyActivity: rawDaily
           .whereType<Map>()
-          .map((row) => RecentInwardItem(
-                id: _asInt(row['id']),
-                inwardNo: (row['inwardNo'] ?? '').toString(),
-                entryDate: (row['entryDate'] ?? '').toString(),
-                customerName: (row['customerName'] ?? '').toString(),
-                status: (row['status'] ?? 'pending').toString(),
-              ))
+          .map(
+            (row) => DailyActivityPoint(
+              date: (row['date'] ?? '').toString(),
+              label: (row['label'] ?? row['date'] ?? '').toString(),
+              inwardCount: _asInt(row['inwardCount'] ?? row['inwards']),
+              outwardCount: _asInt(row['outwardCount'] ?? row['outwards']),
+            ),
+          )
           .toList(),
+      piMonthly: rawPiMonthly
+          .whereType<Map>()
+          .map(
+            (row) {
+              final subtotal = _asDouble(
+                row['subtotal'] ?? row['nonGstTotal'] ?? row['withoutGst'],
+              );
+              final gst = _asDouble(
+                row['gstAmount'] ?? row['gstTotal'] ?? row['gst'],
+              );
+              final total = _asDouble(row['grandTotal'] ?? row['total']);
+              final month = (row['month'] ?? '').toString();
+              return PiMonthlyPoint(
+                month: month,
+                label: (row['label'] ?? month).toString(),
+                subtotal: subtotal,
+                gstAmount: gst,
+                grandTotal: total > 0 ? total : subtotal + gst,
+                count: _asInt(row['count'] ?? row['piCount']),
+              );
+            },
+          )
+          .toList(),
+      inventoryAlerts: rawAlerts
+          .whereType<Map>()
+          .map(
+            (row) => InventoryAlertItem(
+              id: _asInt(row['id'] ?? row['itemId']),
+              name: (row['name'] ?? row['itemName'] ?? '').toString(),
+              unitFormat: (row['unitFormat'] ?? 'PCS').toString(),
+              stockQty: _asDouble(row['stockQty']),
+            ),
+          )
+          .toList(),
+      allItems: rawAllItems
+          .whereType<Map>()
+          .map(
+            (row) => DashboardItemSummary(
+              id: _asInt(row['id'] ?? row['itemId']),
+              name: (row['name'] ?? row['itemName'] ?? '').toString(),
+              itemType: (row['itemType'] ?? 'customer').toString(),
+              inwardCount: _asInt(row['inwardCount']),
+              outwardCount: _asInt(row['outwardCount']),
+              piCount: _asInt(row['piCount']),
+            ),
+          )
+          .toList(),
+      employeesToday: EmployeesTodaySummary(
+        date: (empMap['date'] ?? '').toString(),
+        presentCount: _asInt(empMap['presentCount'] ?? empMap['present']),
+        absentCount: _asInt(empMap['absentCount'] ?? empMap['absent']),
+        totalHours: _asDouble(empMap['totalHours'] ?? empMap['hours']),
+      ),
     );
   }
 
@@ -53,6 +145,12 @@ class DashboardSummaryModel {
       kpis: kpis,
       stockBalance: stockBalance,
       recentInwards: recentInwards,
+      recentInwards24h: recentInwards24h,
+      dailyActivity: dailyActivity,
+      piMonthly: piMonthly,
+      inventoryAlerts: inventoryAlerts,
+      allItems: allItems,
+      employeesToday: employeesToday,
     );
   }
 

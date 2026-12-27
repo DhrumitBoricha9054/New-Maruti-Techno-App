@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:flutter_application_1/core/di/injection_container.dart';
+import 'package:flutter_application_1/core/network/sync_version_service.dart';
 import 'package:flutter_application_1/core/sound/sound_effect_service.dart';
 import 'package:flutter_application_1/core/theme/app_theme.dart';
 import 'package:flutter_application_1/core/usecase/usecase.dart';
@@ -14,7 +15,9 @@ import 'package:flutter_application_1/core/widgets/app_buttons.dart';
 import 'package:flutter_application_1/core/widgets/lucide_icon.dart';
 import 'package:flutter_application_1/core/widgets/orbital_brand_logo.dart';
 import 'package:flutter_application_1/core/widgets/state_cards.dart';
+import 'package:flutter_application_1/core/widgets/warehouse_card.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_date_field.dart';
+import 'package:flutter_application_1/core/widgets/warehouse_sheet.dart';
 import 'package:flutter_application_1/features/auth/domain/entities/user_session.dart';
 import 'package:flutter_application_1/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:flutter_application_1/features/auth/presentation/bloc/auth_state.dart';
@@ -27,10 +30,17 @@ import 'package:flutter_application_1/features/customers/domain/entities/custome
 import 'package:flutter_application_1/features/customers/domain/repositories/customer_repository.dart';
 import 'package:flutter_application_1/features/dashboard/domain/entities/dashboard_summary.dart';
 import 'package:flutter_application_1/features/dashboard/domain/repositories/dashboard_repository.dart';
+import 'package:flutter_application_1/features/dashboard/presentation/bloc/dashboard_bloc.dart';
+import 'package:flutter_application_1/features/dashboard/presentation/pages/home_page.dart';
+import 'package:flutter_application_1/features/employees/domain/repositories/employees_repository.dart';
+import 'package:flutter_application_1/features/history/data/history_repository.dart';
+import 'package:flutter_application_1/features/inventory/domain/repositories/inventory_repository.dart';
 import 'package:flutter_application_1/features/inward/domain/entities/inward_receipt.dart';
 import 'package:flutter_application_1/features/inward/domain/repositories/inward_repository.dart';
 import 'package:flutter_application_1/features/outward/domain/entities/outward_order.dart';
 import 'package:flutter_application_1/features/outward/domain/repositories/outward_repository.dart';
+import 'package:flutter_application_1/features/pi/domain/repositories/pi_repository.dart';
+import 'package:flutter_application_1/features/reports/data/reports_repository.dart';
 import 'package:flutter_application_1/features/shell/presentation/pages/warehouse_shell_page.dart';
 import 'package:flutter_application_1/features/users/domain/repositories/user_repository.dart';
 
@@ -50,6 +60,16 @@ class MockCustomerRepository extends Mock implements CustomerRepository {}
 
 class MockUserRepository extends Mock implements UserRepository {}
 
+class MockPiRepository extends Mock implements PiRepository {}
+
+class MockInventoryRepository extends Mock implements InventoryRepository {}
+
+class MockEmployeesRepository extends Mock implements EmployeesRepository {}
+
+class MockReportsRepository extends Mock implements ReportsRepository {}
+
+class MockHistoryRepository extends Mock implements HistoryRepository {}
+
 void main() {
   late MockDashboardRepository dashboardRepo;
   late MockInwardRepository inwardRepo;
@@ -57,13 +77,23 @@ void main() {
   late MockCatalogRepository catalogRepo;
   late MockCustomerRepository customerRepo;
   late MockUserRepository userRepo;
+  late MockPiRepository piRepo;
+  late MockInventoryRepository inventoryRepo;
+  late MockEmployeesRepository employeesRepo;
+  late MockReportsRepository reportsRepo;
+  late MockHistoryRepository historyRepo;
 
   setUpAll(() async {
     GoogleFonts.config.allowRuntimeFetching = false;
     registerFallbackValue(WarehouseSound.dispatchOrder);
+    registerFallbackValue(ItemType.supplier);
 
     await sl.reset();
     await initDependencies();
+
+    if (sl.isRegistered<SyncVersionService>()) {
+      sl.unregister<SyncVersionService>();
+    }
 
     sl.unregister<SoundEffectService>();
     final mockSound = MockSoundEffectService();
@@ -77,6 +107,11 @@ void main() {
     catalogRepo = MockCatalogRepository();
     customerRepo = MockCustomerRepository();
     userRepo = MockUserRepository();
+    piRepo = MockPiRepository();
+    inventoryRepo = MockInventoryRepository();
+    employeesRepo = MockEmployeesRepository();
+    reportsRepo = MockReportsRepository();
+    historyRepo = MockHistoryRepository();
 
     sl.unregister<DashboardRepository>();
     sl.registerLazySingleton<DashboardRepository>(() => dashboardRepo);
@@ -96,18 +131,82 @@ void main() {
     sl.unregister<UserRepository>();
     sl.registerLazySingleton<UserRepository>(() => userRepo);
 
+    sl.unregister<PiRepository>();
+    sl.registerLazySingleton<PiRepository>(() => piRepo);
+
+    sl.unregister<InventoryRepository>();
+    sl.registerLazySingleton<InventoryRepository>(() => inventoryRepo);
+
+    sl.unregister<EmployeesRepository>();
+    sl.registerLazySingleton<EmployeesRepository>(() => employeesRepo);
+
+    sl.unregister<ReportsRepository>();
+    sl.registerLazySingleton<ReportsRepository>(() => reportsRepo);
+
+    sl.unregister<HistoryRepository>();
+    sl.registerLazySingleton<HistoryRepository>(() => historyRepo);
+
     when(() => dashboardRepo.getDashboard()).thenAnswer(
       (_) async => const Success(
         DashboardSummary(
           kpis: DashboardKpis(
             totalItems: 12,
             totalCustomers: 5,
+            totalSuppliers: 3,
             totalInwards: 24,
             pendingInwards: 6,
             partialInwards: 8,
             completedInwards: 10,
             totalOutwards: 18,
           ),
+          dailyActivity: [
+            DailyActivityPoint(
+              date: '2026-12-25',
+              label: '25 Dec',
+              inwardCount: 5,
+              outwardCount: 3,
+            ),
+            DailyActivityPoint(
+              date: '2026-12-26',
+              label: '26 Dec',
+              inwardCount: 7,
+              outwardCount: 4,
+            ),
+          ],
+          piMonthly: [
+            PiMonthlyPoint(
+              month: '2026-11',
+              label: 'Nov 26',
+              subtotal: 8000,
+              gstAmount: 1440,
+              grandTotal: 9440,
+              count: 2,
+            ),
+            PiMonthlyPoint(
+              month: '2026-12',
+              label: 'Dec 26',
+              subtotal: 12000,
+              gstAmount: 2160,
+              grandTotal: 14160,
+              count: 3,
+            ),
+          ],
+          employeesToday: EmployeesTodaySummary(
+            date: '2026-12-26',
+            presentCount: 6,
+            absentCount: 1,
+            totalHours: 48.0,
+          ),
+          allItems: [
+            DashboardItemSummary(
+              id: 1,
+              name: 'LED Housing',
+              itemType: 'customer',
+              inwardCount: 4,
+              outwardCount: 2,
+              piCount: 0,
+            ),
+          ],
           stockBalance: [
             StockBalanceItem(
               itemId: 1,
@@ -212,6 +311,35 @@ void main() {
     );
 
     when(() => userRepo.getUsers()).thenAnswer((_) async => const Success([]));
+    when(
+      () => piRepo.getPurchases(
+        search: any(named: 'search'),
+        from: any(named: 'from'),
+        to: any(named: 'to'),
+        supplierId: any(named: 'supplierId'),
+      ),
+    ).thenAnswer((_) async => const Success([]));
+    when(
+      () => inventoryRepo.getStock(
+        type: any(named: 'type'),
+        search: any(named: 'search'),
+      ),
+    ).thenAnswer((_) async => const Success([]));
+    when(() => employeesRepo.getEmployees(includeInactive: any(named: 'includeInactive')))
+        .thenAnswer((_) async => const Success([]));
+    when(() => employeesRepo.getAttendance(any()))
+        .thenAnswer((_) async => const Success([]));
+    when(() => employeesRepo.getAdvances(employeeId: any(named: 'employeeId')))
+        .thenAnswer((_) async => const Success([]));
+    when(() => employeesRepo.getSettlements(employeeId: any(named: 'employeeId')))
+        .thenAnswer((_) async => const Success([]));
+    when(
+      () => historyRepo.getHistory(
+        search: any(named: 'search'),
+        module: any(named: 'module'),
+        action: any(named: 'action'),
+      ),
+    ).thenAnswer((_) async => const Success([]));
   });
 
   testWidgets('SplashPage renders NMT orbital branding centered on screen',
@@ -463,7 +591,11 @@ void main() {
         home: const WarehouseShellPage(session: adminSession),
       ),
     );
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.text('Daily Activities'), findsOneWidget);
+    expect(find.text('Purchase (PI) · 6 Months'), findsOneWidget);
+    expect(find.text('Employees Today'), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 400));
 
     expect(find.text('Welcome'), findsOneWidget);
@@ -490,7 +622,12 @@ void main() {
     expect(find.text('Add Item'), findsOneWidget);
     expect(find.text('Dispatch'), findsOneWidget);
     expect(find.text('Receive stock'), findsOneWidget);
-    expect(find.text('Customers'), findsOneWidget);
+    expect(find.text('Parties'), findsOneWidget);
+    expect(find.text('Purchase (PI)'), findsOneWidget);
+    expect(find.text('Inventory'), findsOneWidget);
+    expect(find.text('Employees'), findsOneWidget);
+    expect(find.text('Reports'), findsOneWidget);
+    expect(find.text('Activity History'), findsOneWidget);
     expect(find.text('Users & RBAC'), findsOneWidget);
     await tester.tap(find.text('Close'));
     await tester.pump();
@@ -569,7 +706,7 @@ void main() {
 
     await tester.tap(find.byType(Image).first);
     await tester.pump(const Duration(milliseconds: 350));
-    expect(find.text('Customers & Item Assignments'), findsOneWidget);
+    expect(find.text('Parties & Item Assignments'), findsOneWidget);
     expect(find.text('Users & Access Control'), findsNothing);
   });
 
@@ -763,7 +900,11 @@ void main() {
         home: const WarehouseShellPage(session: adminSession),
       ),
     );
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.text('Daily Activities'), findsOneWidget);
+    expect(find.text('Purchase (PI) · 6 Months'), findsOneWidget);
+    expect(find.text('Employees Today'), findsOneWidget);
 
     // 1. Open Inward tab -> tap Receive -> submit Save Inward
     await tester.tap(find.byKey(const ValueKey('nav-inward')));
@@ -773,6 +914,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Create Inward Entry'), findsOneWidget);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Inward No *'),
+      'IN-2026-002',
+    );
     await tester.tap(find.byType(DropdownButtonFormField<int>).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Apex Lighting (1 items)').last);
@@ -781,7 +926,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('LED Housing').last);
     await tester.pumpAndSettle();
-    await tester.enterText(find.widgetWithText(TextField, 'Whole qty'), '10');
+    await tester.enterText(find.widgetWithText(TextField, 'PCS qty'), '10');
+    await tester.ensureVisible(find.text('Save Inward'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Save Inward'));
     await tester.pumpAndSettle();
 
@@ -801,12 +948,274 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byType(DropdownButtonFormField<int>).last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('LED Housing (50p / 12.350kg)').last);
+    await tester.tap(find.text('LED Housing (50p · 12.350kg)').last);
     await tester.pumpAndSettle();
-    await tester.enterText(find.widgetWithText(TextField, 'Whole qty'), '5');
-    await tester.tap(find.widgetWithText(PrimaryActionButton, 'Dispatch'));
+    await tester.enterText(find.widgetWithText(TextField, 'PCS qty'), '5');
+    final dispatchBtn = find.widgetWithText(PrimaryActionButton, 'Dispatch');
+    await tester.ensureVisible(dispatchBtn);
+    await tester.pumpAndSettle();
+    await tester.tap(dispatchBtn);
     await tester.pumpAndSettle();
 
     expect(find.text('OUT-2026-002 dispatched'), findsOneWidget);
+  });
+
+  testWidgets(
+      'Bottom sheets show >=48x48 X button and confirm before discarding unsaved form input',
+      (tester) async {
+    final nameCtrl = TextEditingController();
+    addTearDown(nameCtrl.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => Center(
+              child: ElevatedButton(
+                onPressed: () {
+                  showWarehouseBottomSheet<void>(
+                    context: context,
+                    hasUnsavedChanges: () => nameCtrl.text.isNotEmpty,
+                    builder: (sheetCtx) => Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        WarehouseSheetHeader(
+                          title: 'Sample Form',
+                          onClose: () => Navigator.of(sheetCtx).maybePop(),
+                        ),
+                        const SizedBox(height: 8),
+                        TextField(
+                          controller: nameCtrl,
+                          decoration: const InputDecoration(hintText: 'Name'),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+                child: const Text('Open Form'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    // 1. Clean open & close via top-right X button (no discard prompt).
+    await tester.tap(find.text('Open Form'));
+    await tester.pumpAndSettle();
+
+    final closeBtn = find.byKey(const ValueKey('sheet-close-btn'));
+    expect(closeBtn, findsOneWidget);
+    final closeSize = tester.getSize(closeBtn);
+    expect(closeSize.width, greaterThanOrEqualTo(48));
+    expect(closeSize.height, greaterThanOrEqualTo(48));
+
+    await tester.tap(closeBtn);
+    await tester.pumpAndSettle();
+    expect(find.text('Sample Form'), findsNothing);
+
+    // 2. Enter unsaved text -> verify X button, outside tap, swipe down, and back all prompt.
+    await tester.tap(find.text('Open Form'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Unsaved Value');
+    await tester.pumpAndSettle();
+
+    // Tap X -> Discard dialog appears -> Keep editing keeps sheet open.
+    await tester.tap(closeBtn);
+    await tester.pumpAndSettle();
+    expect(find.text('Discard unsaved changes?'), findsOneWidget);
+    await tester.tap(find.text('Keep editing'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sample Form'), findsOneWidget);
+
+    // Outside tap -> Discard dialog appears -> Keep editing.
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(find.text('Discard unsaved changes?'), findsOneWidget);
+    await tester.tap(find.text('Keep editing'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sample Form'), findsOneWidget);
+
+    // Swipe down -> Discard dialog appears -> Keep editing.
+    await tester.drag(find.text('Sample Form'), const Offset(0, 180));
+    await tester.pumpAndSettle();
+    expect(find.text('Discard unsaved changes?'), findsOneWidget);
+    await tester.tap(find.text('Keep editing'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sample Form'), findsOneWidget);
+
+    // Back / maybePop -> Discard -> closes cleanly.
+    final ctx = tester.element(find.text('Sample Form'));
+    Navigator.of(ctx).maybePop();
+    await tester.pumpAndSettle();
+    expect(find.text('Discard unsaved changes?'), findsOneWidget);
+    await tester.tap(find.text('Discard'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sample Form'), findsNothing);
+  });
+
+  testWidgets(
+      'HomePage fixes header on pull-to-refresh, adapts chart arrows, and sizes Recent inwards full-width cleanly on small and large screens',
+      (tester) async {
+    const adminSession = UserSession(
+      id: '3',
+      username: 'KADMIN',
+      fullName: 'KADMIN',
+      firstName: 'KADMIN',
+      initials: 'KA',
+      role: 'admin',
+      pageAccess: ['dashboard', 'inward', 'outward', 'pi', 'employees'],
+    );
+
+    final manyDays = List.generate(
+      14,
+      (i) => DailyActivityPoint(
+        date: '2026-12-${(i + 1).toString().padLeft(2, '0')}',
+        label: 'D${i + 1}',
+        inwardCount: i + 2,
+        outwardCount: i + 1,
+      ),
+    );
+    when(() => dashboardRepo.getDashboard()).thenAnswer(
+      (_) async => Success(
+        DashboardSummary(
+          kpis: const DashboardKpis(
+            totalItems: 12,
+            totalCustomers: 5,
+            totalSuppliers: 2,
+            totalInwards: 24,
+            pendingInwards: 2,
+            partialInwards: 1,
+            completedInwards: 10,
+            totalOutwards: 18,
+          ),
+          dailyActivity: manyDays,
+          stockBalance: const [
+            StockBalanceItem(
+              itemId: 1,
+              itemName: 'LED Housing',
+              remainingPcs: 50,
+              remainingKg: 12.35,
+            ),
+          ],
+          recentInwards: const [
+            RecentInwardItem(
+              id: 1,
+              inwardNo: 'IN-2026-099',
+              entryDate: '2026-12-27',
+              customerName:
+                  'Sri Laxmi Narayan Precision Electroplating Industries Pvt Ltd',
+              status: 'partial',
+            ),
+          ],
+        ),
+      ),
+    );
+
+    // Small screen (320x568): 14-day chart overflows -> left/right arrows shown.
+    await tester.binding.setSurfaceSize(const Size(320, 568));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: BlocProvider(
+          create: (_) => sl<DashboardBloc>()..add(const DashboardLoaded()),
+          child: Scaffold(
+            body: HomePage(
+              session: adminSession,
+              soundService: sl<SoundEffectService>(),
+              onNavigatePageKey: (_) {},
+              onOpenCustomers: () {},
+              onOpenUsers: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+
+    expect(find.byKey(const ValueKey('daily-chart-left-arrow')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('daily-chart-right-arrow')),
+      findsOneWidget,
+    );
+
+    // Verify fixed header sits above RefreshIndicator cleanly and Recent inwards spans full width.
+    final listRect = tester.getRect(find.byType(ListView).first);
+    expect(listRect.top, greaterThan(60));
+    final dailyRect = tester.getRect(
+      find.ancestor(
+        of: find.text('Daily Activities'),
+        matching: find.byType(WarehouseCard),
+      ).first,
+    );
+    final recentRect = tester.getRect(
+      find.ancestor(
+        of: find.text('Recent inwards'),
+        matching: find.byType(WarehouseCard),
+      ).first,
+    );
+    expect(recentRect.width, closeTo(dailyRect.width, 1.0));
+
+    // Large screen (900x1200) with 2 days -> fits on screen -> arrows hidden cleanly.
+    when(() => dashboardRepo.getDashboard()).thenAnswer(
+      (_) async => const Success(
+        DashboardSummary(
+          kpis: DashboardKpis(
+            totalItems: 12,
+            totalCustomers: 5,
+            totalSuppliers: 2,
+            totalInwards: 24,
+            pendingInwards: 2,
+            partialInwards: 1,
+            completedInwards: 10,
+            totalOutwards: 18,
+          ),
+          dailyActivity: [
+            DailyActivityPoint(
+              date: '2026-12-26',
+              label: '26 Dec',
+              inwardCount: 5,
+              outwardCount: 3,
+            ),
+            DailyActivityPoint(
+              date: '2026-12-27',
+              label: '27 Dec',
+              inwardCount: 7,
+              outwardCount: 4,
+            ),
+          ],
+          stockBalance: [],
+          recentInwards: [],
+        ),
+      ),
+    );
+
+    await tester.binding.setSurfaceSize(const Size(900, 1200));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: BlocProvider(
+          create: (_) => sl<DashboardBloc>()..add(const DashboardLoaded()),
+          child: Scaffold(
+            body: HomePage(
+              session: adminSession,
+              soundService: sl<SoundEffectService>(),
+              onNavigatePageKey: (_) {},
+              onOpenCustomers: () {},
+              onOpenUsers: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+
+    expect(find.byKey(const ValueKey('daily-chart-left-arrow')), findsNothing);
+    expect(find.byKey(const ValueKey('daily-chart-right-arrow')), findsNothing);
   });
 }

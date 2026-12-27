@@ -14,8 +14,15 @@ class InwardLineItem extends Equatable {
     this.description = '',
     required this.mode,
     required this.qty,
+    this.pcsQty = 0.0,
+    this.kgQty = 0.0,
     this.remainingQty = 0.0,
+    this.remainingPcs = 0.0,
+    this.remainingKg = 0.0,
     this.usedQty = 0.0,
+    this.netWeight,
+    this.grossWeight,
+    this.ctnCount,
   });
 
   final int? id;
@@ -25,8 +32,29 @@ class InwardLineItem extends Equatable {
   final String description;
   final StockMode mode;
   final double qty;
+  final double pcsQty;
+  final double kgQty;
   final double remainingQty;
+  final double remainingPcs;
+  final double remainingKg;
   final double usedQty;
+  final double? netWeight;
+  final double? grossWeight;
+  final double? ctnCount;
+
+  String get formattedTotal {
+    if (mode == StockMode.both) {
+      return '${StockModeX.formatDecimal(pcsQty)} PCS / ${kgQty.toStringAsFixed(3)} KG';
+    }
+    return '${mode.formatQty(qty)} ${mode.label}';
+  }
+
+  String get formattedRemaining {
+    if (mode == StockMode.both) {
+      return '${StockModeX.formatDecimal(remainingPcs)} PCS / ${remainingKg.toStringAsFixed(3)} KG';
+    }
+    return '${mode.formatQty(remainingQty)} ${mode.label}';
+  }
 
   @override
   List<Object?> get props => [
@@ -37,8 +65,15 @@ class InwardLineItem extends Equatable {
         description,
         mode,
         qty,
+        pcsQty,
+        kgQty,
         remainingQty,
+        remainingPcs,
+        remainingKg,
         usedQty,
+        netWeight,
+        grossWeight,
+        ctnCount,
       ];
 }
 
@@ -90,7 +125,12 @@ class InwardLineInput extends Equatable {
     required this.itemId,
     this.description = '',
     required this.mode,
-    required this.qty,
+    this.qty = 0.0,
+    this.pcsQty = 0.0,
+    this.kgQty = 0.0,
+    this.netWeight,
+    this.grossWeight,
+    this.ctnCount,
   });
 
   final int? id;
@@ -98,7 +138,23 @@ class InwardLineInput extends Equatable {
   final String description;
   final StockMode mode;
   final double qty;
+  final double pcsQty;
+  final double kgQty;
+  final double? netWeight;
+  final double? grossWeight;
+  final double? ctnCount;
 
   @override
-  List<Object?> get props => [id, itemId, description, mode, qty];
+  List<Object?> get props => [
+        id,
+        itemId,
+        description,
+        mode,
+        qty,
+        pcsQty,
+        kgQty,
+        netWeight,
+        grossWeight,
+        ctnCount,
+      ];
 }

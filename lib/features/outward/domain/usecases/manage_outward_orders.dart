@@ -14,6 +14,20 @@ class GetOutwardOrders implements UseCase<List<OutwardOrder>, String?> {
   Future<Result<List<OutwardOrder>>> call([String? search]) {
     return _repository.getOrders(search: search);
   }
+
+  Future<Result<List<OutwardOrder>>> fetchFiltered({
+    String? search,
+    String? from,
+    String? to,
+    int? customerId,
+  }) {
+    return _repository.getOrders(
+      search: search,
+      from: from,
+      to: to,
+      customerId: customerId,
+    );
+  }
 }
 
 class GetNextOutwardNumber implements UseCase<String, NoParams> {
@@ -80,7 +94,7 @@ class OutwardEntryParams extends Equatable {
 
 ValidationFailure? _validateOutwardParams(OutwardEntryParams params) {
   if (params.customerId <= 0) {
-    return const ValidationFailure('Please select a customer.');
+    return const ValidationFailure('Please select a customer party.');
   }
   if (params.entryDate.trim().isEmpty) {
     return const ValidationFailure('Entry date is required.');
@@ -92,11 +106,14 @@ ValidationFailure? _validateOutwardParams(OutwardEntryParams params) {
     if (line.itemId <= 0) {
       return const ValidationFailure('Each line must select an available item.');
     }
-    if (line.qty <= 0) {
+    if (line.mode == StockMode.both) {
+      if (line.pcsQty <= 0 || line.kgQty <= 0) {
+        return const ValidationFailure(
+          'BOTH mode requires both PCS and KG greater than zero.',
+        );
+      }
+    } else if (line.qty <= 0) {
       return const ValidationFailure('Quantity must be greater than zero.');
-    }
-    if (line.mode == StockMode.pcs && line.qty != line.qty.roundToDouble()) {
-      return const ValidationFailure('PCS mode requires whole integer quantities.');
     }
   }
   return null;

@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_application_1/core/di/injection_container.dart';
 import 'package:flutter_application_1/core/theme/app_colors.dart';
 import 'package:flutter_application_1/core/theme/app_spacing.dart';
 import 'package:flutter_application_1/core/theme/app_typography.dart';
-import 'package:flutter_application_1/core/usecase/usecase.dart';
 import 'package:flutter_application_1/core/widgets/app_buttons.dart';
 import 'package:flutter_application_1/core/widgets/lucide_icon.dart';
 import 'package:flutter_application_1/core/widgets/segmented_filter_bar.dart';
@@ -13,13 +11,13 @@ import 'package:flutter_application_1/core/widgets/status_pill.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_card.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_dark_header.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_date_field.dart';
-import 'package:flutter_application_1/core/widgets/warehouse_search_bar.dart';
+import 'package:flutter_application_1/core/widgets/warehouse_list_filter_bar.dart';
+import 'package:flutter_application_1/core/widgets/warehouse_sheet.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_skeleton.dart';
 import 'package:flutter_application_1/features/catalog/domain/entities/catalog_item.dart';
 import 'package:flutter_application_1/features/customers/domain/entities/customer.dart';
 import 'package:flutter_application_1/features/customers/presentation/bloc/customer_bloc.dart';
 import 'package:flutter_application_1/features/inward/domain/entities/inward_receipt.dart';
-import 'package:flutter_application_1/features/inward/domain/usecases/get_inward_receipts.dart';
 import 'package:flutter_application_1/features/inward/presentation/bloc/inward_bloc.dart';
 
 class InwardPage extends StatefulWidget {
@@ -46,56 +44,38 @@ class _InwardPageState extends State<InwardPage> {
   }
 
   void _openDetail(InwardReceipt receipt) {
-    showModalBottomSheet<void>(
+    final inwardBloc = context.read<InwardBloc>();
+    showWarehouseBottomSheet<void>(
       context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
       builder: (sheetContext) {
-        return SafeArea(
-          child: Container(
-            margin: const EdgeInsets.all(12),
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(24),
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              receipt.inwardNo,
-                              style: AppTypography.recordId.copyWith(fontSize: 12),
-                            ),
-                            Text(
-                              receipt.customerName,
-                              style: AppTypography.sectionTitle,
-                            ),
-                            Text(
-                              'Date: ${receipt.entryDate}${receipt.note.isNotEmpty ? ' · ${receipt.note}' : ''}',
-                              style: AppTypography.meta,
-                            ),
-                          ],
-                        ),
-                      ),
-                      StatusPill(
-                        label: _statusLabel(receipt.status),
-                        tone: _statusTone(receipt.status),
-                      ),
-                    ],
-                  ),
+        return SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              WarehouseSheetHeader(
+                title: '${receipt.inwardNo} · ${receipt.customerName}',
+                subtitle:
+                    'Date: ${receipt.entryDate}${receipt.note.isNotEmpty ? ' · ${receipt.note}' : ''}',
+                trailing: StatusPill(
+                  label: _statusLabel(receipt.status),
+                  tone: _statusTone(receipt.status),
+                ),
+                onClose: () => Navigator.of(sheetContext).maybePop(),
+              ),
                   const SizedBox(height: 16),
                   Text('Line Items', style: AppTypography.fieldLabel),
                   const SizedBox(height: 8),
-                  ...receipt.items.map(
-                    (line) => Container(
+                  ...receipt.items.map((line) {
+                    final extras = <String>[
+                      if (line.netWeight != null)
+                        'Net ${line.netWeight!.toStringAsFixed(3)}kg',
+                      if (line.grossWeight != null)
+                        'Gross ${line.grossWeight!.toStringAsFixed(3)}kg',
+                      if (line.ctnCount != null)
+                        'CTN ${StockModeX.formatDecimal(line.ctnCount!)}',
+                    ];
+                    return Container(
                       margin: const EdgeInsets.only(bottom: 8),
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
@@ -118,20 +98,28 @@ class _InwardPageState extends State<InwardPage> {
                                     style: AppTypography.meta,
                                   ),
                                 Text(
-                                  'Used: ${line.mode.formatQty(line.usedQty)} ${line.mode.label} · Remaining: ${line.mode.formatQty(line.remainingQty)} ${line.mode.label}',
+                                  'Remaining: ${line.formattedRemaining}',
                                   style: AppTypography.meta,
                                 ),
+                                if (extras.isNotEmpty)
+                                  Text(
+                                    extras.join(' · '),
+                                    style: AppTypography.meta,
+                                  ),
                               ],
                             ),
                           ),
+                          const SizedBox(width: 8),
                           Text(
-                            '${line.mode.formatQty(line.qty)} ${line.mode.label}',
-                            style: AppTypography.cardQuantity,
+                            line.formattedTotal,
+                            style: AppTypography.cardQuantity.copyWith(
+                              fontSize: line.mode == StockMode.both ? 12.5 : 16,
+                            ),
                           ),
                         ],
                       ),
-                    ),
-                  ),
+                    );
+                  }),
                   const SizedBox(height: 12),
                   Row(
                     children: [
@@ -149,9 +137,7 @@ class _InwardPageState extends State<InwardPage> {
                               confirmLabel: 'Delete',
                             );
                             if (ok && mounted) {
-                              context
-                                  .read<InwardBloc>()
-                                  .add(InwardReceiptDeleted(receipt.id));
+                              inwardBloc.add(InwardReceiptDeleted(receipt.id));
                             }
                           },
                         ),
@@ -168,9 +154,7 @@ class _InwardPageState extends State<InwardPage> {
                       ),
                     ],
                   ),
-                ],
-              ),
-            ),
+            ],
           ),
         );
       },
@@ -239,15 +223,34 @@ class _InwardPageState extends State<InwardPage> {
                       20,
                     ),
                     children: [
-                      WarehouseSearchBar(
-                        controller: _searchController,
-                        hintText: 'Search inward no, customer or note',
-                        onChanged: (q) => context
+                      WarehouseDatePartyFilterBar(
+                        searchController: _searchController,
+                        searchHint: 'Search inward no, party or note',
+                        onSearchChanged: (q) => context
                             .read<InwardBloc>()
                             .add(InwardSearchChanged(q)),
-                        onClear: () => context
+                        onSearchClear: () => context
                             .read<InwardBloc>()
                             .add(const InwardSearchChanged('')),
+                        fromDate: state.fromDate,
+                        toDate: state.toDate,
+                        selectedPartyId: state.customerId,
+                        partyFilterLabel: 'All Customer Parties',
+                        parties: context
+                            .watch<CustomerBloc>()
+                            .state
+                            .customerParties
+                            .map((c) => (id: c.id, name: c.name))
+                            .toList(),
+                        onApplyFilters: (from, to, customerId) {
+                          context.read<InwardBloc>().add(
+                                InwardDatePartyFilterUpdated(
+                                  fromDate: from,
+                                  toDate: to,
+                                  customerId: customerId,
+                                ),
+                              );
+                        },
                       ),
                       const SizedBox(height: AppSpacing.md),
                       SegmentedFilterBar<InwardFilter>(
@@ -308,7 +311,7 @@ class _InwardPageState extends State<InwardPage> {
                               ? receipt.note
                               : receipt.items
                                   .map((l) =>
-                                      '${l.itemName}: ${l.mode.formatQty(l.remainingQty)}/${l.mode.formatQty(l.qty)} ${l.mode.label}')
+                                      '${l.itemName}: ${l.formattedRemaining} / ${l.formattedTotal}')
                                   .join(' · ');
 
                           return Padding(
@@ -419,25 +422,45 @@ class _EditableInwardLine {
     this.itemId,
     this.mode = StockMode.pcs,
     String qtyText = '',
+    String pcsQtyText = '',
+    String kgQtyText = '',
+    String netWeightText = '',
+    String grossWeightText = '',
+    String ctnCountText = '',
     String description = '',
     this.lockedByOutward = false,
   })  : qtyCtrl = TextEditingController(text: qtyText),
+        pcsQtyCtrl = TextEditingController(text: pcsQtyText),
+        kgQtyCtrl = TextEditingController(text: kgQtyText),
+        netWtCtrl = TextEditingController(text: netWeightText),
+        grossWtCtrl = TextEditingController(text: grossWeightText),
+        ctnCtrl = TextEditingController(text: ctnCountText),
         descCtrl = TextEditingController(text: description);
 
   final int? id;
   int? itemId;
   StockMode mode;
   final TextEditingController qtyCtrl;
+  final TextEditingController pcsQtyCtrl;
+  final TextEditingController kgQtyCtrl;
+  final TextEditingController netWtCtrl;
+  final TextEditingController grossWtCtrl;
+  final TextEditingController ctnCtrl;
   final TextEditingController descCtrl;
   final bool lockedByOutward;
 
   void dispose() {
     qtyCtrl.dispose();
+    pcsQtyCtrl.dispose();
+    kgQtyCtrl.dispose();
+    netWtCtrl.dispose();
+    grossWtCtrl.dispose();
+    ctnCtrl.dispose();
     descCtrl.dispose();
   }
 }
 
-/// Create / Edit Inward Receipt modal enforcing customer-assigned items and PCS/KG rules.
+/// Create / Edit Inward Receipt modal (manual required Inward No, PCS/KG/BOTH manual entry, weights/CTN).
 Future<void> showReceiveReceiptSheet(
   BuildContext context, {
   InwardReceipt? existing,
@@ -456,19 +479,6 @@ Future<void> showReceiveReceiptSheet(
   final dateCtrl = TextEditingController(text: existing?.entryDate ?? today);
   final noteCtrl = TextEditingController(text: existing?.note ?? '');
 
-  if (existing == null) {
-    sl<GetNextInwardNumber>()(const NoParams()).then((res) {
-      res.fold(
-        onFailure: (_) {},
-        onSuccess: (nextNo) {
-          if (inwardNoCtrl.text.isEmpty) {
-            inwardNoCtrl.text = nextNo;
-          }
-        },
-      );
-    });
-  }
-
   int? selectedCustomerId = existing?.customerId;
   String? validationError;
   final lines = <_EditableInwardLine>[
@@ -478,7 +488,16 @@ Future<void> showReceiveReceiptSheet(
           id: l.id,
           itemId: l.itemId,
           mode: l.mode,
-          qtyText: l.mode.formatQty(l.qty),
+          qtyText: l.mode == StockMode.both ? '' : l.mode.formatQty(l.qty),
+          pcsQtyText:
+              l.pcsQty > 0 ? StockModeX.formatDecimal(l.pcsQty) : '',
+          kgQtyText: l.kgQty > 0 ? l.kgQty.toStringAsFixed(3) : '',
+          netWeightText:
+              l.netWeight != null ? l.netWeight!.toStringAsFixed(3) : '',
+          grossWeightText:
+              l.grossWeight != null ? l.grossWeight!.toStringAsFixed(3) : '',
+          ctnCountText:
+              l.ctnCount != null ? StockModeX.formatDecimal(l.ctnCount!) : '',
           description: l.description,
           lockedByOutward: l.usedQty > 0,
         ),
@@ -494,49 +513,67 @@ Future<void> showReceiveReceiptSheet(
   );
   const compactPadding = EdgeInsets.symmetric(horizontal: 12, vertical: 12);
 
-  await showModalBottomSheet<void>(
+  final initialInwardNo = inwardNoCtrl.text;
+  final initialDate = dateCtrl.text;
+  final initialNote = noteCtrl.text;
+  final initialCustomerId = selectedCustomerId;
+  final initialLineCount = lines.length;
+  final initialLineSnapshots = lines
+      .map(
+        (l) =>
+            '${l.itemId}:${l.mode.name}:${l.qtyCtrl.text}:${l.pcsQtyCtrl.text}:${l.kgQtyCtrl.text}:${l.netWtCtrl.text}:${l.grossWtCtrl.text}:${l.ctnCtrl.text}:${l.descCtrl.text}',
+      )
+      .toList();
+
+  bool hasUnsavedInwardChanges() {
+    if (inwardNoCtrl.text != initialInwardNo ||
+        dateCtrl.text != initialDate ||
+        noteCtrl.text != initialNote ||
+        selectedCustomerId != initialCustomerId ||
+        lines.length != initialLineCount) {
+      return true;
+    }
+    for (var i = 0; i < lines.length; i++) {
+      final l = lines[i];
+      final snap =
+          '${l.itemId}:${l.mode.name}:${l.qtyCtrl.text}:${l.pcsQtyCtrl.text}:${l.kgQtyCtrl.text}:${l.netWtCtrl.text}:${l.grossWtCtrl.text}:${l.ctnCtrl.text}:${l.descCtrl.text}';
+      if (snap != initialLineSnapshots[i]) return true;
+    }
+    return false;
+  }
+
+  await showWarehouseBottomSheet<void>(
     context: context,
-    backgroundColor: Colors.transparent,
-    isScrollControlled: true,
+    hasUnsavedChanges: hasUnsavedInwardChanges,
     builder: (sheetContext) {
       return StatefulBuilder(
         builder: (modalContext, setModalState) {
           return BlocBuilder<CustomerBloc, CustomerState>(
             bloc: customerBloc,
             builder: (modalContext, customerState) {
-              final customers = customerState.customers;
-              final selectedCustomer = customers.cast<Customer?>().firstWhere(
-                    (c) => c?.id == selectedCustomerId,
-                    orElse: () => null,
-                  );
+              // Strictly customer parties only per API rule.
+              final customerParties = customerState.customerParties;
+              final selectedCustomer =
+                  customerParties.cast<Customer?>().firstWhere(
+                        (c) => c?.id == selectedCustomerId,
+                        orElse: () => null,
+                      );
               final assignedItems =
                   selectedCustomer?.items ?? const <CatalogItem>[];
               final hasLockedLine = lines.any((l) => l.lockedByOutward);
 
-              return SafeArea(
-                child: Padding(
-                  padding: EdgeInsets.only(
-                    bottom: MediaQuery.of(sheetContext).viewInsets.bottom,
-                  ),
-                  child: Container(
-                    margin: const EdgeInsets.all(12),
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(24),
+              return SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    WarehouseSheetHeader(
+                      title: existing == null
+                          ? 'Create Inward Entry'
+                          : 'Edit ${existing.inwardNo}',
+                      onClose: () => Navigator.of(sheetContext).maybePop(),
                     ),
-                    child: SingleChildScrollView(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            existing == null
-                                ? 'Create Inward Entry'
-                                : 'Edit ${existing.inwardNo}',
-                            style: AppTypography.sectionTitle,
-                          ),
-                          const SizedBox(height: 12),
+                    const SizedBox(height: 12),
                           Row(
                             children: [
                               Expanded(
@@ -549,7 +586,7 @@ Future<void> showReceiveReceiptSheet(
                                     fillColor: AppColors.background,
                                     isDense: true,
                                     contentPadding: compactPadding,
-                                    hintText: 'Inward No (auto)',
+                                    hintText: 'Inward No *',
                                     hintStyle: TextStyle(
                                       fontSize: 12.5,
                                       color: AppColors.textTertiary,
@@ -576,13 +613,13 @@ Future<void> showReceiveReceiptSheet(
                               fillColor: AppColors.background,
                               isDense: true,
                               contentPadding: compactPadding,
-                              hintText: 'Select Customer',
+                              hintText: 'Select Customer Party',
                               hintStyle: TextStyle(
                                 fontSize: 12.5,
                                 color: AppColors.textTertiary,
                               ),
                             ),
-                            items: customers
+                            items: customerParties
                                 .map(
                                   (c) => DropdownMenuItem(
                                     value: c.id,
@@ -650,7 +687,7 @@ Future<void> showReceiveReceiptSheet(
                             Padding(
                               padding: const EdgeInsets.only(bottom: 8),
                               child: Text(
-                                'No items assigned to ${selectedCustomer.name}. Assign items in Customers first.',
+                                'No items assigned to ${selectedCustomer.name}. Assign items in Parties first.',
                                 style: AppTypography.meta
                                     .copyWith(color: AppColors.critical),
                               ),
@@ -739,7 +776,8 @@ Future<void> showReceiveReceiptSheet(
                                             filled: true,
                                             fillColor: AppColors.surface,
                                             isDense: true,
-                                            contentPadding: EdgeInsets.symmetric(
+                                            contentPadding:
+                                                EdgeInsets.symmetric(
                                               horizontal: 10,
                                               vertical: 12,
                                             ),
@@ -752,6 +790,11 @@ Future<void> showReceiveReceiptSheet(
                                             DropdownMenuItem(
                                               value: StockMode.kg,
                                               child: Text('KG', style: fieldStyle),
+                                            ),
+                                            DropdownMenuItem(
+                                              value: StockMode.both,
+                                              child:
+                                                  Text('BOTH', style: fieldStyle),
                                             ),
                                           ],
                                           onChanged: line.lockedByOutward
@@ -767,24 +810,134 @@ Future<void> showReceiveReceiptSheet(
                                         ),
                                       ),
                                       const SizedBox(width: 8),
+                                      if (line.mode == StockMode.both) ...[
+                                        Expanded(
+                                          child: TextField(
+                                            controller: line.pcsQtyCtrl,
+                                            style: fieldStyle,
+                                            keyboardType: const TextInputType
+                                                .numberWithOptions(
+                                              decimal: true,
+                                            ),
+                                            decoration: const InputDecoration(
+                                              filled: true,
+                                              fillColor: AppColors.surface,
+                                              isDense: true,
+                                              contentPadding: compactPadding,
+                                              hintText: 'PCS qty',
+                                              hintStyle: TextStyle(
+                                                fontSize: 12,
+                                                color: AppColors.textTertiary,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Expanded(
+                                          child: TextField(
+                                            controller: line.kgQtyCtrl,
+                                            style: fieldStyle,
+                                            keyboardType: const TextInputType
+                                                .numberWithOptions(
+                                              decimal: true,
+                                            ),
+                                            decoration: const InputDecoration(
+                                              filled: true,
+                                              fillColor: AppColors.surface,
+                                              isDense: true,
+                                              contentPadding: compactPadding,
+                                              hintText: 'KG qty',
+                                              hintStyle: TextStyle(
+                                                fontSize: 12,
+                                                color: AppColors.textTertiary,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ] else
+                                        Expanded(
+                                          child: TextField(
+                                            controller: line.qtyCtrl,
+                                            style: fieldStyle,
+                                            keyboardType: const TextInputType
+                                                .numberWithOptions(
+                                              decimal: true,
+                                            ),
+                                            decoration: InputDecoration(
+                                              filled: true,
+                                              fillColor: AppColors.surface,
+                                              isDense: true,
+                                              contentPadding: compactPadding,
+                                              hintText:
+                                                  line.mode == StockMode.pcs
+                                                      ? 'PCS qty'
+                                                      : 'Weight (kg)',
+                                              hintStyle: const TextStyle(
+                                                fontSize: 12.5,
+                                                color: AppColors.textTertiary,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Row(
+                                    children: [
                                       Expanded(
                                         child: TextField(
-                                          controller: line.qtyCtrl,
+                                          controller: line.netWtCtrl,
                                           style: fieldStyle,
-                                          keyboardType: TextInputType
-                                              .numberWithOptions(
-                                            decimal: line.mode == StockMode.kg,
-                                          ),
-                                          decoration: InputDecoration(
+                                          keyboardType: const TextInputType
+                                              .numberWithOptions(decimal: true),
+                                          decoration: const InputDecoration(
                                             filled: true,
                                             fillColor: AppColors.surface,
                                             isDense: true,
                                             contentPadding: compactPadding,
-                                            hintText: line.mode == StockMode.pcs
-                                                ? 'Whole qty'
-                                                : 'Weight (kg)',
-                                            hintStyle: const TextStyle(
-                                              fontSize: 12.5,
+                                            hintText: 'Net Wt',
+                                            hintStyle: TextStyle(
+                                              fontSize: 12,
+                                              color: AppColors.textTertiary,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Expanded(
+                                        child: TextField(
+                                          controller: line.grossWtCtrl,
+                                          style: fieldStyle,
+                                          keyboardType: const TextInputType
+                                              .numberWithOptions(decimal: true),
+                                          decoration: const InputDecoration(
+                                            filled: true,
+                                            fillColor: AppColors.surface,
+                                            isDense: true,
+                                            contentPadding: compactPadding,
+                                            hintText: 'Gross Wt',
+                                            hintStyle: TextStyle(
+                                              fontSize: 12,
+                                              color: AppColors.textTertiary,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Expanded(
+                                        child: TextField(
+                                          controller: line.ctnCtrl,
+                                          style: fieldStyle,
+                                          keyboardType: const TextInputType
+                                              .numberWithOptions(decimal: true),
+                                          decoration: const InputDecoration(
+                                            filled: true,
+                                            fillColor: AppColors.surface,
+                                            isDense: true,
+                                            contentPadding: compactPadding,
+                                            hintText: 'CTN',
+                                            hintStyle: TextStyle(
+                                              fontSize: 12,
                                               color: AppColors.textTertiary,
                                             ),
                                           ),
@@ -829,7 +982,7 @@ Future<void> showReceiveReceiptSheet(
                                 child: SecondaryActionButton(
                                   label: 'Cancel',
                                   onPressed: () =>
-                                      Navigator.of(sheetContext).pop(),
+                                      Navigator.of(sheetContext).maybePop(),
                                 ),
                               ),
                               const SizedBox(width: 10),
@@ -839,11 +992,19 @@ Future<void> showReceiveReceiptSheet(
                                       ? 'Save Inward'
                                       : 'Update Inward',
                                   onPressed: () {
+                                    final inwardNo = inwardNoCtrl.text.trim();
+                                    if (inwardNo.isEmpty) {
+                                      setModalState(() {
+                                        validationError =
+                                            'Inward No is required.';
+                                      });
+                                      return;
+                                    }
                                     if (selectedCustomerId == null ||
                                         selectedCustomerId! <= 0) {
                                       setModalState(() {
                                         validationError =
-                                            'Please select a customer.';
+                                            'Please select a customer party.';
                                       });
                                       return;
                                     }
@@ -854,49 +1015,69 @@ Future<void> showReceiveReceiptSheet(
                                       });
                                       return;
                                     }
-                                    final inputs = lines
-                                        .map(
-                                          (l) => InwardLineInput(
-                                            id: l.id,
-                                            itemId: l.itemId ?? 0,
-                                            description: l.descCtrl.text.trim(),
-                                            mode: l.mode,
-                                            qty: double.tryParse(
-                                                    l.qtyCtrl.text.trim()) ??
-                                                0,
-                                          ),
-                                        )
-                                        .toList();
-                                    for (final input in inputs) {
-                                      if (input.itemId <= 0) {
+
+                                    final inputs = <InwardLineInput>[];
+                                    for (final l in lines) {
+                                      final itemId = l.itemId ?? 0;
+                                      if (itemId <= 0) {
                                         setModalState(() {
                                           validationError =
                                               'Please select an assigned item for each line.';
                                         });
                                         return;
                                       }
-                                      if (input.qty <= 0) {
+                                      final pcsVal = double.tryParse(
+                                              l.pcsQtyCtrl.text.trim()) ??
+                                          0.0;
+                                      final kgVal = double.tryParse(
+                                              l.kgQtyCtrl.text.trim()) ??
+                                          0.0;
+                                      final qtyVal = double.tryParse(
+                                              l.qtyCtrl.text.trim()) ??
+                                          0.0;
+                                      if (l.mode == StockMode.both) {
+                                        if (pcsVal <= 0 || kgVal <= 0) {
+                                          setModalState(() {
+                                            validationError =
+                                                'BOTH mode requires both PCS and KG > 0.';
+                                          });
+                                          return;
+                                        }
+                                      } else if (qtyVal <= 0) {
                                         setModalState(() {
                                           validationError =
                                               'Quantity must be greater than zero.';
                                         });
                                         return;
                                       }
-                                      if (input.mode == StockMode.pcs &&
-                                          input.qty !=
-                                              input.qty.roundToDouble()) {
-                                        setModalState(() {
-                                          validationError =
-                                              'PCS mode requires whole integer quantities.';
-                                        });
-                                        return;
-                                      }
+                                      inputs.add(
+                                        InwardLineInput(
+                                          id: l.id,
+                                          itemId: itemId,
+                                          description: l.descCtrl.text.trim(),
+                                          mode: l.mode,
+                                          qty: l.mode == StockMode.both
+                                              ? pcsVal
+                                              : qtyVal,
+                                          pcsQty: pcsVal,
+                                          kgQty: kgVal,
+                                          netWeight: double.tryParse(
+                                            l.netWtCtrl.text.trim(),
+                                          ),
+                                          grossWeight: double.tryParse(
+                                            l.grossWtCtrl.text.trim(),
+                                          ),
+                                          ctnCount: double.tryParse(
+                                            l.ctnCtrl.text.trim(),
+                                          ),
+                                        ),
+                                      );
                                     }
 
                                     if (existing == null) {
                                       inwardBloc.add(
                                         InwardReceiptCreated(
-                                          inwardNo: inwardNoCtrl.text.trim(),
+                                          inwardNo: inwardNo,
                                           entryDate: dateCtrl.text.trim(),
                                           customerId: selectedCustomerId!,
                                           note: noteCtrl.text.trim(),
@@ -907,7 +1088,7 @@ Future<void> showReceiveReceiptSheet(
                                       inwardBloc.add(
                                         InwardReceiptUpdated(
                                           id: existing.id,
-                                          inwardNo: inwardNoCtrl.text.trim(),
+                                          inwardNo: inwardNo,
                                           entryDate: dateCtrl.text.trim(),
                                           customerId: selectedCustomerId!,
                                           note: noteCtrl.text.trim(),
@@ -921,10 +1102,7 @@ Future<void> showReceiveReceiptSheet(
                               ),
                             ],
                           ),
-                        ],
-                      ),
-                    ),
-                  ),
+                  ],
                 ),
               );
             },

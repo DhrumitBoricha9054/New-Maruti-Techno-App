@@ -21,6 +21,7 @@ enum LucideGlyph {
   checkCircle2,
   check,
   alertTriangle,
+  chevronLeft,
   chevronRight,
   zap,
   slidersHorizontal,
@@ -34,6 +35,15 @@ enum LucideGlyph {
   refreshCw,
   helpCircle,
   calendar,
+  fileText,
+  history,
+  receipt,
+  users,
+  warehouse,
+  barChart2,
+  download,
+  share2,
+  minus,
 }
 
 /// Renders crisp Lucide line icons with exact 1.8px logical stroke, round caps, and round joins.
@@ -421,6 +431,13 @@ class _LucidePainter extends CustomPainter {
         canvas.drawLine(const Offset(12, 9), const Offset(12, 13), paint);
         canvas.drawLine(const Offset(12, 17), const Offset(12.01, 17), paint);
 
+      case LucideGlyph.chevronLeft:
+        final chevL = Path()
+          ..moveTo(15, 18)
+          ..lineTo(9, 12)
+          ..lineTo(15, 6);
+        canvas.drawPath(chevL, paint);
+
       case LucideGlyph.chevronRight:
         final chev = Path()
           ..moveTo(9, 18)
@@ -597,6 +614,146 @@ class _LucidePainter extends CustomPainter {
           paint,
         );
         canvas.drawLine(const Offset(3, 10), const Offset(21, 10), paint);
+
+      case LucideGlyph.fileText:
+        final doc = Path()
+          ..moveTo(14, 2)
+          ..lineTo(6, 2)
+          ..arcToPoint(const Offset(4, 4), radius: const Radius.circular(2), clockwise: false)
+          ..lineTo(4, 20)
+          ..arcToPoint(const Offset(6, 22), radius: const Radius.circular(2), clockwise: false)
+          ..lineTo(18, 22)
+          ..arcToPoint(const Offset(20, 20), radius: const Radius.circular(2), clockwise: false)
+          ..lineTo(20, 8)
+          ..close();
+        canvas.drawPath(doc, paint);
+        canvas.drawPath(
+          Path()
+            ..moveTo(14, 2)
+            ..lineTo(14, 8)
+            ..lineTo(20, 8),
+          paint,
+        );
+        canvas.drawLine(const Offset(8, 13), const Offset(16, 13), paint);
+        canvas.drawLine(const Offset(8, 17), const Offset(16, 17), paint);
+
+      case LucideGlyph.history:
+        canvas.drawArc(
+          const Rect.fromLTWH(3, 3, 18, 18),
+          -math.pi * 0.75,
+          1.6 * math.pi,
+          false,
+          paint,
+        );
+        canvas.drawPath(
+          Path()
+            ..moveTo(3, 3)
+            ..lineTo(3, 8)
+            ..lineTo(8, 8),
+          paint,
+        );
+        canvas.drawPath(
+          Path()
+            ..moveTo(12, 7)
+            ..lineTo(12, 12)
+            ..lineTo(16, 14),
+          paint,
+        );
+
+      case LucideGlyph.receipt:
+        canvas.drawPath(
+          Path()
+            ..moveTo(4, 2)
+            ..lineTo(20, 2)
+            ..lineTo(20, 22)
+            ..lineTo(17, 20)
+            ..lineTo(14, 22)
+            ..lineTo(12, 20)
+            ..lineTo(10, 22)
+            ..lineTo(7, 20)
+            ..lineTo(4, 22)
+            ..close(),
+          paint,
+        );
+        canvas.drawLine(const Offset(8, 8), const Offset(16, 8), paint);
+        canvas.drawLine(const Offset(8, 12), const Offset(16, 12), paint);
+        canvas.drawLine(const Offset(8, 16), const Offset(13, 16), paint);
+
+      case LucideGlyph.users:
+        canvas.drawCircle(const Offset(9, 7), 4, paint);
+        canvas.drawArc(
+          const Rect.fromLTWH(2, 15, 14, 12),
+          math.pi,
+          math.pi,
+          false,
+          paint,
+        );
+        canvas.drawArc(
+          const Rect.fromLTWH(13, 3.2, 5, 7.6),
+          -math.pi * 0.35,
+          math.pi * 0.7,
+          false,
+          paint,
+        );
+        canvas.drawArc(
+          const Rect.fromLTWH(16, 15.3, 6, 10),
+          math.pi * 1.15,
+          math.pi * 0.5,
+          false,
+          paint,
+        );
+
+      case LucideGlyph.warehouse:
+        canvas.drawPath(
+          Path()
+            ..moveTo(22, 8.35)
+            ..lineTo(22, 20)
+            ..arcToPoint(const Offset(20, 22), radius: const Radius.circular(2))
+            ..lineTo(4, 22)
+            ..arcToPoint(const Offset(2, 20), radius: const Radius.circular(2))
+            ..lineTo(2, 8.35)
+            ..lineTo(12, 3)
+            ..close(),
+          paint,
+        );
+        canvas.drawLine(const Offset(6, 18), const Offset(18, 18), paint);
+        canvas.drawLine(const Offset(6, 14), const Offset(18, 14), paint);
+        canvas.drawRect(const Rect.fromLTWH(6, 10, 12, 12), paint);
+
+      case LucideGlyph.barChart2:
+        canvas.drawLine(const Offset(18, 20), const Offset(18, 10), paint);
+        canvas.drawLine(const Offset(12, 20), const Offset(12, 4), paint);
+        canvas.drawLine(const Offset(6, 20), const Offset(6, 14), paint);
+
+      case LucideGlyph.download:
+        canvas.drawPath(
+          Path()
+            ..moveTo(21, 15)
+            ..lineTo(21, 19)
+            ..arcToPoint(const Offset(19, 21), radius: const Radius.circular(2))
+            ..lineTo(5, 21)
+            ..arcToPoint(const Offset(3, 19), radius: const Radius.circular(2))
+            ..lineTo(3, 15),
+          paint,
+        );
+        canvas.drawPath(
+          Path()
+            ..moveTo(7, 10)
+            ..lineTo(12, 15)
+            ..lineTo(17, 10),
+          paint,
+        );
+        canvas.drawLine(const Offset(12, 15), const Offset(12, 3), paint);
+
+      case LucideGlyph.share2:
+        canvas.drawCircle(const Offset(18, 5), 3, paint);
+        canvas.drawCircle(const Offset(6, 12), 3, paint);
+        canvas.drawCircle(const Offset(18, 19), 3, paint);
+        canvas.drawLine(const Offset(8.59, 13.51), const Offset(15.42, 17.49), paint);
+        canvas.drawLine(const Offset(15.41, 6.51), const Offset(8.59, 10.49), paint);
+
+      case LucideGlyph.minus:
+        canvas.drawLine(const Offset(5, 12), const Offset(19, 12), paint);
     }
 
     canvas.restore();

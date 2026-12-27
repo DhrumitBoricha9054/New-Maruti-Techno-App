@@ -10,9 +10,12 @@ class CatalogRepositoryImpl implements CatalogRepository {
   final CatalogRemoteDataSource _remoteDataSource;
 
   @override
-  Future<Result<List<CatalogItem>>> getItems({String? search}) async {
+  Future<Result<List<CatalogItem>>> getItems({
+    String? search,
+    ItemType? type,
+  }) async {
     try {
-      final models = await _remoteDataSource.getItems(search: search);
+      final models = await _remoteDataSource.getItems(search: search, type: type);
       return Success(models.map((m) => m.toEntity()).toList());
     } catch (e) {
       return FailureResult(mapExceptionToFailure(e));
@@ -22,14 +25,24 @@ class CatalogRepositoryImpl implements CatalogRepository {
   @override
   Future<Result<CatalogItem>> createItem({
     required String name,
+    ItemType itemType = ItemType.customer,
     required double weight,
     required String description,
+    String process = '',
+    String surfaceArea = '',
+    String micron = '',
+    String unitFormat = 'PCS',
   }) async {
     try {
       final model = await _remoteDataSource.createItem(
         name: name,
+        itemType: itemType,
         weight: weight,
         description: description,
+        process: process,
+        surfaceArea: surfaceArea,
+        micron: micron,
+        unitFormat: unitFormat,
       );
       return Success(model.toEntity());
     } catch (e) {
@@ -41,15 +54,25 @@ class CatalogRepositoryImpl implements CatalogRepository {
   Future<Result<CatalogItem>> updateItem({
     required int id,
     required String name,
+    ItemType itemType = ItemType.customer,
     required double weight,
     required String description,
+    String process = '',
+    String surfaceArea = '',
+    String micron = '',
+    String unitFormat = 'PCS',
   }) async {
     try {
       final model = await _remoteDataSource.updateItem(
         id: id,
         name: name,
+        itemType: itemType,
         weight: weight,
         description: description,
+        process: process,
+        surfaceArea: surfaceArea,
+        micron: micron,
+        unitFormat: unitFormat,
       );
       return Success(model.toEntity());
     } catch (e) {

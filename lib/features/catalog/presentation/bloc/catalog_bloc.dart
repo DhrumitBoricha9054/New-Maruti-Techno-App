@@ -4,7 +4,7 @@ import 'package:flutter_application_1/core/sound/sound_effect_service.dart';
 import 'package:flutter_application_1/features/catalog/domain/entities/catalog_item.dart';
 import 'package:flutter_application_1/features/catalog/domain/usecases/manage_catalog_items.dart';
 
-enum CatalogFilter { all, withWeight, zeroWeight }
+enum CatalogFilter { all, customer, supplier }
 
 sealed class CatalogEvent extends Equatable {
   const CatalogEvent();
@@ -36,33 +36,72 @@ final class CatalogFilterChanged extends CatalogEvent {
 final class CatalogItemCreated extends CatalogEvent {
   const CatalogItemCreated({
     required this.name,
+    this.itemType = ItemType.customer,
     this.weight = 0.0,
     this.description = '',
+    this.process = '',
+    this.surfaceArea = '',
+    this.micron = '',
+    this.unitFormat = 'PCS',
   });
 
   final String name;
+  final ItemType itemType;
   final double weight;
   final String description;
+  final String process;
+  final String surfaceArea;
+  final String micron;
+  final String unitFormat;
 
   @override
-  List<Object?> get props => [name, weight, description];
+  List<Object?> get props => [
+        name,
+        itemType,
+        weight,
+        description,
+        process,
+        surfaceArea,
+        micron,
+        unitFormat,
+      ];
 }
 
 final class CatalogItemUpdated extends CatalogEvent {
   const CatalogItemUpdated({
     required this.id,
     required this.name,
+    this.itemType = ItemType.customer,
     this.weight = 0.0,
     this.description = '',
+    this.process = '',
+    this.surfaceArea = '',
+    this.micron = '',
+    this.unitFormat = 'PCS',
   });
 
   final int id;
   final String name;
+  final ItemType itemType;
   final double weight;
   final String description;
+  final String process;
+  final String surfaceArea;
+  final String micron;
+  final String unitFormat;
 
   @override
-  List<Object?> get props => [id, name, weight, description];
+  List<Object?> get props => [
+        id,
+        name,
+        itemType,
+        weight,
+        description,
+        process,
+        surfaceArea,
+        micron,
+        unitFormat,
+      ];
 }
 
 final class CatalogItemDeleted extends CatalogEvent {
@@ -101,13 +140,15 @@ class CatalogState extends Equatable {
     return items.where((item) {
       final matchesFilter = switch (filter) {
         CatalogFilter.all => true,
-        CatalogFilter.withWeight => item.weight > 0,
-        CatalogFilter.zeroWeight => item.weight <= 0,
+        CatalogFilter.customer => item.itemType == ItemType.customer,
+        CatalogFilter.supplier => item.itemType == ItemType.supplier,
       };
       if (!matchesFilter) return false;
       if (q.isEmpty) return true;
       return item.name.toLowerCase().contains(q) ||
           item.description.toLowerCase().contains(q) ||
+          item.process.toLowerCase().contains(q) ||
+          item.unitFormat.toLowerCase().contains(q) ||
           item.id.toString().contains(q);
     }).toList();
   }
@@ -218,8 +259,13 @@ class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
     final result = await _createItem(
       CreateCatalogItemParams(
         name: event.name,
+        itemType: event.itemType,
         weight: event.weight,
         description: event.description,
+        process: event.process,
+        surfaceArea: event.surfaceArea,
+        micron: event.micron,
+        unitFormat: event.unitFormat,
       ),
     );
     await result.fold(
@@ -253,8 +299,13 @@ class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
       UpdateCatalogItemParams(
         id: event.id,
         name: event.name,
+        itemType: event.itemType,
         weight: event.weight,
         description: event.description,
+        process: event.process,
+        surfaceArea: event.surfaceArea,
+        micron: event.micron,
+        unitFormat: event.unitFormat,
       ),
     );
     await result.fold(

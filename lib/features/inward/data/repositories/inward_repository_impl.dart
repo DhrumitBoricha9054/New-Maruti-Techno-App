@@ -13,11 +13,17 @@ class InwardRepositoryImpl implements InwardRepository {
   Future<Result<List<InwardReceipt>>> getReceipts({
     String? search,
     InwardStatus? status,
+    String? from,
+    String? to,
+    int? customerId,
   }) async {
     try {
       final models = await _remoteDataSource.getReceipts(
         search: search,
         status: status,
+        from: from,
+        to: to,
+        customerId: customerId,
       );
       return Success(models.map((m) => m.toEntity()).toList());
     } catch (e) {

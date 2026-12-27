@@ -101,6 +101,14 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
   @override
   Future<void> clearSession() async {
+    try {
+      final token = await _tokenStorage.readToken();
+      if (token != null && token.trim().isNotEmpty) {
+        await _apiClient.post('/api/auth/logout');
+      }
+    } catch (_) {
+      // Best-effort audit log; always clear local credentials cleanly.
+    }
     await _tokenStorage.clearToken();
   }
 

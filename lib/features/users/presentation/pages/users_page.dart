@@ -12,6 +12,7 @@ import 'package:flutter_application_1/core/widgets/status_pill.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_card.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_dark_header.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_search_bar.dart';
+import 'package:flutter_application_1/core/widgets/warehouse_sheet.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_skeleton.dart';
 import 'package:flutter_application_1/features/auth/domain/entities/user_session.dart';
 import 'package:flutter_application_1/features/users/domain/entities/app_user.dart';
@@ -293,73 +294,64 @@ class _UsersPageState extends State<UsersPage> {
 
   void _openUserActions(AppUser user) {
     final usersBloc = context.read<UsersBloc>();
-    showModalBottomSheet<void>(
+    showWarehouseBottomSheet<void>(
       context: context,
-      backgroundColor: Colors.transparent,
       builder: (sheetContext) {
-        return SafeArea(
-          child: Container(
-            margin: const EdgeInsets.all(12),
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(24),
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            WarehouseSheetHeader(
+              title: user.fullName,
+              subtitle: '@${user.username} · ${user.role}',
+              onClose: () => Navigator.of(sheetContext).maybePop(),
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(user.fullName, style: AppTypography.sectionTitle),
-                Text('@${user.username} · ${user.role}',
-                    style: AppTypography.meta),
-                const SizedBox(height: 16),
-                PrimaryActionButton(
-                  label: 'Edit Role & Page Access',
-                  onPressed: () {
-                    Navigator.of(sheetContext).pop();
-                    _showUserFormSheet(context, existing: user);
-                  },
-                ),
-                const SizedBox(height: 10),
-                SecondaryActionButton(
-                  label: user.isActive ? 'Deactivate User' : 'Activate User',
-                  onPressed: () {
-                    Navigator.of(sheetContext).pop();
-                    usersBloc.add(
-                          UserStatusToggled(
-                            id: user.id,
-                            isActive: !user.isActive,
-                          ),
-                        );
-                  },
-                ),
-                const SizedBox(height: 10),
-                SecondaryActionButton(
-                  label: 'Reset Password',
-                  onPressed: () {
-                    Navigator.of(sheetContext).pop();
-                    _showResetPasswordDialog(user);
-                  },
-                ),
-                const SizedBox(height: 10),
-                SecondaryActionButton(
-                  label: 'Delete User',
-                  onPressed: () async {
-                    Navigator.of(sheetContext).pop();
-                    final ok = await showWarehouseConfirmDialog(
-                      context,
-                      title: 'Delete @${user.username}?',
-                      subtitle: 'Cannot delete yourself or last remaining admin.',
-                      confirmLabel: 'Delete',
-                    );
-                    if (ok && mounted) {
-                      usersBloc.add(UserDeleted(user.id));
-                    }
-                  },
-                ),
-              ],
+            const SizedBox(height: 16),
+            PrimaryActionButton(
+              label: 'Edit Role & Page Access',
+              onPressed: () {
+                Navigator.of(sheetContext).pop();
+                _showUserFormSheet(context, existing: user);
+              },
             ),
-          ),
+            const SizedBox(height: 10),
+            SecondaryActionButton(
+              label: user.isActive ? 'Deactivate User' : 'Activate User',
+              onPressed: () {
+                Navigator.of(sheetContext).pop();
+                usersBloc.add(
+                  UserStatusToggled(
+                    id: user.id,
+                    isActive: !user.isActive,
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 10),
+            SecondaryActionButton(
+              label: 'Reset Password',
+              onPressed: () {
+                Navigator.of(sheetContext).pop();
+                _showResetPasswordDialog(user);
+              },
+            ),
+            const SizedBox(height: 10),
+            SecondaryActionButton(
+              label: 'Delete User',
+              onPressed: () async {
+                Navigator.of(sheetContext).pop();
+                final ok = await showWarehouseConfirmDialog(
+                  context,
+                  title: 'Delete @${user.username}?',
+                  subtitle: 'Cannot delete yourself or last remaining admin.',
+                  confirmLabel: 'Delete',
+                );
+                if (ok && mounted) {
+                  usersBloc.add(UserDeleted(user.id));
+                }
+              },
+            ),
+          ],
         );
       },
     );
@@ -368,68 +360,57 @@ class _UsersPageState extends State<UsersPage> {
   Future<void> _showResetPasswordDialog(AppUser user) async {
     final usersBloc = context.read<UsersBloc>();
     final passCtrl = TextEditingController();
-    await showModalBottomSheet<void>(
+    await showWarehouseBottomSheet<void>(
       context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
+      hasUnsavedChanges: () => passCtrl.text.isNotEmpty,
       builder: (sheetContext) {
-        return SafeArea(
-          child: Padding(
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.of(sheetContext).viewInsets.bottom,
-            ),
-            child: Container(
-              margin: const EdgeInsets.all(12),
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(24),
+        return SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              WarehouseSheetHeader(
+                title: 'Reset Password',
+                subtitle: '@${user.username}',
+                onClose: () => Navigator.of(sheetContext).maybePop(),
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
+              const SizedBox(height: 12),
+              TextField(
+                controller: passCtrl,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  filled: true,
+                  fillColor: AppColors.background,
+                  hintText: 'New password (min 6 chars)',
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
                 children: [
-                  Text('Reset Password for @${user.username}',
-                      style: AppTypography.sectionTitle),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: passCtrl,
-                    obscureText: true,
-                    decoration: const InputDecoration(
-                      filled: true,
-                      fillColor: AppColors.background,
-                      hintText: 'New password (min 6 chars)',
+                  Expanded(
+                    child: SecondaryActionButton(
+                      label: 'Cancel',
+                      onPressed: () => Navigator.of(sheetContext).maybePop(),
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: SecondaryActionButton(
-                          label: 'Cancel',
-                          onPressed: () => Navigator.of(sheetContext).pop(),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: PrimaryActionButton(
-                          label: 'Update Password',
-                          onPressed: () {
-                            usersBloc.add(
-                                  UserPasswordReset(
-                                    id: user.id,
-                                    password: passCtrl.text,
-                                  ),
-                                );
-                            Navigator.of(sheetContext).pop();
-                          },
-                        ),
-                      ),
-                    ],
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: PrimaryActionButton(
+                      label: 'Update Password',
+                      onPressed: () {
+                        usersBloc.add(
+                          UserPasswordReset(
+                            id: user.id,
+                            password: passCtrl.text,
+                          ),
+                        );
+                        Navigator.of(sheetContext).pop();
+                      },
+                    ),
                   ),
                 ],
               ),
-            ),
+            ],
           ),
         );
       },
@@ -450,10 +431,14 @@ class _UsersPageState extends State<UsersPage> {
       PageAccessKey.dashboard,
       PageAccessKey.inward,
       PageAccessKey.outward,
+      PageAccessKey.pi,
+      PageAccessKey.inventory,
+      PageAccessKey.employees,
       PageAccessKey.item,
       PageAccessKey.customer,
       PageAccessKey.report,
       PageAccessKey.users,
+      PageAccessKey.history,
     ];
     final selectedPages = <String>{
       if (existing != null)
@@ -462,41 +447,41 @@ class _UsersPageState extends State<UsersPage> {
         PageAccessKey.dashboard,
         PageAccessKey.inward,
         PageAccessKey.outward,
+        PageAccessKey.pi,
+        PageAccessKey.inventory,
+        PageAccessKey.employees,
         PageAccessKey.item,
         PageAccessKey.customer,
         PageAccessKey.report,
       ],
     };
+    final initialUsername = usernameCtrl.text;
+    final initialFullName = fullNameCtrl.text;
+    final initialRole = role;
+    final initialPages = Set<String>.from(selectedPages);
 
-    await showModalBottomSheet<void>(
+    await showWarehouseBottomSheet<void>(
       context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
+      hasUnsavedChanges: () =>
+          usernameCtrl.text != initialUsername ||
+          fullNameCtrl.text != initialFullName ||
+          passwordCtrl.text.isNotEmpty ||
+          role != initialRole ||
+          selectedPages.length != initialPages.length ||
+          !selectedPages.containsAll(initialPages),
       builder: (sheetContext) {
         return StatefulBuilder(
           builder: (context, setModalState) {
-            return SafeArea(
-              child: Padding(
-                padding: EdgeInsets.only(
-                  bottom: MediaQuery.of(sheetContext).viewInsets.bottom,
-                ),
-                child: Container(
-                  margin: const EdgeInsets.all(12),
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(24),
+            return SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  WarehouseSheetHeader(
+                    title: existing == null ? 'Create User' : 'Edit User',
+                    onClose: () => Navigator.of(sheetContext).maybePop(),
                   ),
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          existing == null ? 'Create User' : 'Edit User',
-                          style: AppTypography.sectionTitle,
-                        ),
-                        const SizedBox(height: 12),
+                  const SizedBox(height: 12),
                         if (existing == null) ...[
                           TextField(
                             controller: usernameCtrl,
@@ -551,6 +536,7 @@ class _UsersPageState extends State<UsersPage> {
                                 selectedPages.addAll(allPages);
                               } else {
                                 selectedPages.remove(PageAccessKey.users);
+                                selectedPages.remove(PageAccessKey.history);
                               }
                             });
                           },
@@ -564,7 +550,9 @@ class _UsersPageState extends State<UsersPage> {
                           children: allPages
                               .where(
                                 (p) =>
-                                    role == 'admin' || p != PageAccessKey.users,
+                                    role == 'admin' ||
+                                    (p != PageAccessKey.users &&
+                                        p != PageAccessKey.history),
                               )
                               .map((p) {
                             final selected = role == 'admin' ||
@@ -595,7 +583,7 @@ class _UsersPageState extends State<UsersPage> {
                               child: SecondaryActionButton(
                                 label: 'Cancel',
                                 onPressed: () =>
-                                    Navigator.of(sheetContext).pop(),
+                                    Navigator.of(sheetContext).maybePop(),
                               ),
                             ),
                             const SizedBox(width: 10),
@@ -606,7 +594,11 @@ class _UsersPageState extends State<UsersPage> {
                                   final pagesToSubmit = role == 'admin'
                                       ? allPages
                                       : selectedPages
-                                          .where((p) => p != PageAccessKey.users)
+                                          .where(
+                                            (p) =>
+                                                p != PageAccessKey.users &&
+                                                p != PageAccessKey.history,
+                                          )
                                           .toList();
                                   if (existing == null) {
                                     usersBloc.add(
@@ -636,10 +628,7 @@ class _UsersPageState extends State<UsersPage> {
                             ),
                           ],
                         ),
-                      ],
-                    ),
-                  ),
-                ),
+                ],
               ),
             );
           },

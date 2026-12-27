@@ -18,4 +18,14 @@ class DashboardRepositoryImpl implements DashboardRepository {
       return FailureResult(mapExceptionToFailure(e));
     }
   }
+
+  @override
+  Future<Result<DashboardItemDrilldown>> getItemDrilldown(int itemId) async {
+    try {
+      final drilldown = await _remoteDataSource.getItemDrilldown(itemId);
+      return Success(drilldown);
+    } catch (e) {
+      return FailureResult(mapExceptionToFailure(e));
+    }
+  }
 }

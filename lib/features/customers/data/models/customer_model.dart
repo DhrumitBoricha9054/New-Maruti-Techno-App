@@ -5,6 +5,7 @@ class CustomerModel {
   const CustomerModel({
     required this.id,
     required this.name,
+    required this.partyType,
     required this.phone,
     required this.email,
     required this.items,
@@ -14,6 +15,7 @@ class CustomerModel {
 
   final int id;
   final String name;
+  final PartyType partyType;
   final String phone;
   final String email;
   final List<CatalogItemModel> items;
@@ -26,6 +28,7 @@ class CustomerModel {
     return CustomerModel(
       id: rawId is int ? rawId : int.tryParse(rawId?.toString() ?? '') ?? 0,
       name: (json['name'] ?? '').toString(),
+      partyType: PartyTypeX.fromApi(json['partyType']?.toString()),
       phone: (json['phone'] ?? '').toString(),
       email: (json['email'] ?? '').toString(),
       items: rawItems
@@ -41,6 +44,7 @@ class CustomerModel {
     return Customer(
       id: id,
       name: name,
+      partyType: partyType,
       phone: phone,
       email: email,
       items: items.map((m) => m.toEntity()).toList(),

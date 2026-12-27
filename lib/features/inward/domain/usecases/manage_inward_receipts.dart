@@ -26,8 +26,11 @@ class InwardEntryParams extends Equatable {
 }
 
 ValidationFailure? _validateInwardParams(InwardEntryParams params) {
+  if ((params.inwardNo ?? '').trim().isEmpty) {
+    return const ValidationFailure('Inward No is required.');
+  }
   if (params.customerId <= 0) {
-    return const ValidationFailure('Please select a customer.');
+    return const ValidationFailure('Please select a customer party.');
   }
   if (params.entryDate.trim().isEmpty) {
     return const ValidationFailure('Entry date is required.');
@@ -39,17 +42,21 @@ ValidationFailure? _validateInwardParams(InwardEntryParams params) {
     if (line.itemId <= 0) {
       return const ValidationFailure('Each line must select an assigned item.');
     }
-    if (line.qty <= 0) {
+    if (line.mode == StockMode.both) {
+      if (line.pcsQty <= 0 || line.kgQty <= 0) {
+        return const ValidationFailure(
+          'BOTH mode requires both PCS and KG greater than zero.',
+        );
+      }
+    } else if (line.qty <= 0) {
       return const ValidationFailure('Quantity must be greater than zero.');
-    }
-    if (line.mode == StockMode.pcs && line.qty != line.qty.roundToDouble()) {
-      return const ValidationFailure('PCS mode requires whole integer quantities.');
     }
   }
   return null;
 }
 
-class CreateInwardReceipt implements UseCase<InwardReceipt, InwardEntryParams> {
+class CreateInwardReceipt
+    implements UseCase<InwardReceipt, InwardEntryParams> {
   const CreateInwardReceipt(this._repository);
 
   final InwardRepository _repository;
@@ -60,9 +67,7 @@ class CreateInwardReceipt implements UseCase<InwardReceipt, InwardEntryParams> {
     if (err != null) return Future.value(FailureResult(err));
 
     return _repository.createReceipt(
-      inwardNo: params.inwardNo?.trim().isEmpty == true
-          ? null
-          : params.inwardNo?.trim(),
+      inwardNo: params.inwardNo!.trim(),
       entryDate: params.entryDate.trim(),
       customerId: params.customerId,
       note: params.note.trim(),
@@ -71,7 +76,8 @@ class CreateInwardReceipt implements UseCase<InwardReceipt, InwardEntryParams> {
   }
 }
 
-class UpdateInwardReceipt implements UseCase<InwardReceipt, InwardEntryParams> {
+class UpdateInwardReceipt
+    implements UseCase<InwardReceipt, InwardEntryParams> {
   const UpdateInwardReceipt(this._repository);
 
   final InwardRepository _repository;
@@ -88,9 +94,7 @@ class UpdateInwardReceipt implements UseCase<InwardReceipt, InwardEntryParams> {
 
     return _repository.updateReceipt(
       id: params.id!,
-      inwardNo: params.inwardNo?.trim().isEmpty == true
-          ? null
-          : params.inwardNo?.trim(),
+      inwardNo: params.inwardNo!.trim(),
       entryDate: params.entryDate.trim(),
       customerId: params.customerId,
       note: params.note.trim(),

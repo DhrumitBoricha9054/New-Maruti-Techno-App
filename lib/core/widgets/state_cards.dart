@@ -58,20 +58,20 @@ class WarehouseLoadingCard extends StatelessWidget {
   }
 }
 
-/// System empty state card with 40px circular icon tile and Clear button.
+/// System empty state card with 40px circular icon tile and optional action button.
 class WarehouseEmptyCard extends StatelessWidget {
   const WarehouseEmptyCard({
     super.key,
     required this.title,
     required this.subtitle,
-    required this.actionLabel,
-    required this.onAction,
+    this.actionLabel,
+    this.onAction,
   });
 
   final String title;
   final String subtitle;
-  final String actionLabel;
-  final VoidCallback onAction;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
@@ -111,11 +111,13 @@ class WarehouseEmptyCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          SecondaryActionButton(
-            label: actionLabel,
-            onPressed: onAction,
-          ),
+          if (actionLabel != null && onAction != null) ...[
+            const SizedBox(height: 12),
+            SecondaryActionButton(
+              label: actionLabel!,
+              onPressed: onAction!,
+            ),
+          ],
         ],
       ),
     );

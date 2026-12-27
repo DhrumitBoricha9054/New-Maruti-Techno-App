@@ -4,7 +4,12 @@ import 'package:flutter_application_1/features/outward/data/models/outward_order
 import 'package:flutter_application_1/features/outward/domain/entities/outward_order.dart';
 
 abstract interface class OutwardRemoteDataSource {
-  Future<List<OutwardOrderModel>> getOrders({String? search});
+  Future<List<OutwardOrderModel>> getOrders({
+    String? search,
+    String? from,
+    String? to,
+    int? customerId,
+  });
 
   Future<String> getNextNumber();
 
@@ -39,11 +44,22 @@ class OutwardRemoteDataSourceImpl implements OutwardRemoteDataSource {
   final ApiClient _apiClient;
 
   @override
-  Future<List<OutwardOrderModel>> getOrders({String? search}) async {
+  Future<List<OutwardOrderModel>> getOrders({
+    String? search,
+    String? from,
+    String? to,
+    int? customerId,
+  }) async {
+    final query = <String, dynamic>{};
     final trimmed = search?.trim() ?? '';
+    if (trimmed.isNotEmpty) query['search'] = trimmed;
+    if (from != null && from.trim().isNotEmpty) query['from'] = from.trim();
+    if (to != null && to.trim().isNotEmpty) query['to'] = to.trim();
+    if (customerId != null && customerId > 0) query['customerId'] = customerId;
+
     final json = await _apiClient.get(
       '/api/outward',
-      queryParameters: trimmed.isEmpty ? null : {'search': trimmed},
+      queryParameters: query.isEmpty ? null : query,
     );
     final raw = (json['entries'] as List?) ?? const [];
     return raw
@@ -67,25 +83,27 @@ class OutwardRemoteDataSourceImpl implements OutwardRemoteDataSource {
       'customerId': customerId,
       'excludeOutwardId': ?excludeOutwardId,
     };
-    final json = await _apiClient.get('/api/outward/available', queryParameters: query);
+    final json =
+        await _apiClient.get('/api/outward/available', queryParameters: query);
     final raw = (json['available'] as List?) ?? const [];
     return raw.whereType<Map>().map((row) {
-      final rawItemId = row['itemId'];
-      final rawPcs = row['pcs'];
-      final rawKg = row['kg'];
       return AvailableCustomerStock(
-        itemId: rawItemId is int
-            ? rawItemId
-            : int.tryParse(rawItemId?.toString() ?? '') ?? 0,
-        pcs: rawPcs is num
-            ? rawPcs.toInt()
-            : int.tryParse(rawPcs?.toString() ?? '') ?? 0,
-        kg: rawKg is num
-            ? rawKg.toDouble()
-            : double.tryParse(rawKg?.toString() ?? '') ?? 0.0,
+        itemId: _asInt(row['itemId']),
+        pcs: _asDouble(row['pcs']),
+        kg: _asDouble(row['kg']),
+        bothPcs: _asDouble(row['bothPcs']),
+        bothKg: _asDouble(row['bothKg']),
       );
     }).toList();
   }
+
+  static int _asInt(dynamic v) => v is int
+      ? v
+      : (v is num ? v.toInt() : int.tryParse(v?.toString() ?? '') ?? 0);
+
+  static double _asDouble(dynamic v) => v is double
+      ? v
+      : (v is num ? v.toDouble() : double.tryParse(v?.toString() ?? '') ?? 0.0);
 
   Map<String, dynamic> _buildPayload({
     String? outwardNo,
@@ -95,7 +113,8 @@ class OutwardRemoteDataSourceImpl implements OutwardRemoteDataSource {
     required List<OutwardLineInput> items,
   }) {
     return {
-      if (outwardNo != null && outwardNo.isNotEmpty) 'outwardNo': outwardNo,
+      if (outwardNo != null && outwardNo.trim().isNotEmpty)
+        'outwardNo': outwardNo.trim(),
       'entryDate': entryDate,
       'customerId': customerId,
       if (note.isNotEmpty) 'note': note,
@@ -105,9 +124,19 @@ class OutwardRemoteDataSourceImpl implements OutwardRemoteDataSource {
               'itemId': line.itemId,
               if (line.description.isNotEmpty) 'description': line.description,
               'mode': line.mode.apiValue,
-              'qty': line.mode == StockMode.pcs
-                  ? line.qty.round()
-                  : double.parse(line.qty.toStringAsFixed(3)),
+              if (line.mode == StockMode.both) ...{
+                'qty': double.parse(line.pcsQty.toStringAsFixed(3)),
+                'pcsQty': double.parse(line.pcsQty.toStringAsFixed(3)),
+                'kgQty': double.parse(line.kgQty.toStringAsFixed(3)),
+              } else
+                'qty': double.parse(line.qty.toStringAsFixed(3)),
+              if (line.netWeight != null)
+                'netWeight': double.parse(line.netWeight!.toStringAsFixed(3)),
+              if (line.grossWeight != null)
+                'grossWeight':
+                    double.parse(line.grossWeight!.toStringAsFixed(3)),
+              if (line.ctnCount != null)
+                'ctnCount': double.parse(line.ctnCount!.toStringAsFixed(3)),
             },
           )
           .toList(),

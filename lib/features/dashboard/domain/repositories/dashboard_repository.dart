@@ -3,4 +3,6 @@ import 'package:flutter_application_1/features/dashboard/domain/entities/dashboa
 
 abstract interface class DashboardRepository {
   Future<Result<DashboardSummary>> getDashboard();
+
+  Future<Result<DashboardItemDrilldown>> getItemDrilldown(int itemId);
 }

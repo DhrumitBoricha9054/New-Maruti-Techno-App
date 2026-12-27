@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_application_1/core/di/injection_container.dart';
+import 'package:flutter_application_1/core/network/sync_version_service.dart';
 import 'package:flutter_application_1/core/sound/sound_effect_service.dart';
 import 'package:flutter_application_1/core/theme/app_colors.dart';
 import 'package:flutter_application_1/core/theme/app_typography.dart';
@@ -16,10 +18,20 @@ import 'package:flutter_application_1/features/customers/presentation/bloc/custo
 import 'package:flutter_application_1/features/customers/presentation/pages/customers_page.dart';
 import 'package:flutter_application_1/features/dashboard/presentation/bloc/dashboard_bloc.dart';
 import 'package:flutter_application_1/features/dashboard/presentation/pages/home_page.dart';
+import 'package:flutter_application_1/features/employees/presentation/bloc/employees_bloc.dart';
+import 'package:flutter_application_1/features/employees/presentation/pages/employees_page.dart';
+import 'package:flutter_application_1/features/history/presentation/bloc/history_bloc.dart';
+import 'package:flutter_application_1/features/history/presentation/pages/history_page.dart';
+import 'package:flutter_application_1/features/inventory/presentation/bloc/inventory_bloc.dart';
+import 'package:flutter_application_1/features/inventory/presentation/pages/inventory_page.dart';
 import 'package:flutter_application_1/features/inward/presentation/bloc/inward_bloc.dart';
 import 'package:flutter_application_1/features/inward/presentation/pages/inward_page.dart';
 import 'package:flutter_application_1/features/outward/presentation/bloc/outward_bloc.dart';
 import 'package:flutter_application_1/features/outward/presentation/pages/outward_page.dart';
+import 'package:flutter_application_1/features/pi/presentation/bloc/pi_bloc.dart';
+import 'package:flutter_application_1/features/pi/presentation/pages/pi_page.dart';
+import 'package:flutter_application_1/features/reports/presentation/bloc/reports_bloc.dart';
+import 'package:flutter_application_1/features/reports/presentation/pages/reports_page.dart';
 import 'package:flutter_application_1/features/users/presentation/bloc/users_bloc.dart';
 import 'package:flutter_application_1/features/users/presentation/pages/users_page.dart';
 
@@ -63,7 +75,10 @@ class WarehouseShellPage extends StatelessWidget {
           create: (_) {
             final bloc = sl<CatalogBloc>();
             if (session.hasAccess(PageAccessKey.item) ||
-                session.hasAccess(PageAccessKey.customer)) {
+                session.hasAccess(PageAccessKey.customer) ||
+                session.hasAccess(PageAccessKey.pi) ||
+                session.hasAccess(PageAccessKey.inward) ||
+                session.hasAccess(PageAccessKey.outward)) {
               bloc.add(const CatalogItemsLoaded());
             }
             return bloc;
@@ -74,7 +89,9 @@ class WarehouseShellPage extends StatelessWidget {
             final bloc = sl<CustomerBloc>();
             if (session.hasAccess(PageAccessKey.customer) ||
                 session.hasAccess(PageAccessKey.inward) ||
-                session.hasAccess(PageAccessKey.outward)) {
+                session.hasAccess(PageAccessKey.outward) ||
+                session.hasAccess(PageAccessKey.pi) ||
+                session.hasAccess(PageAccessKey.report)) {
               bloc.add(const CustomersLoaded());
             }
             return bloc;
@@ -89,6 +106,35 @@ class WarehouseShellPage extends StatelessWidget {
             return bloc;
           },
         ),
+        BlocProvider(
+          create: (_) {
+            final bloc = sl<PiBloc>();
+            if (session.hasAccess(PageAccessKey.pi)) {
+              bloc.add(const PiLoaded());
+            }
+            return bloc;
+          },
+        ),
+        BlocProvider(
+          create: (_) {
+            final bloc = sl<InventoryBloc>();
+            if (session.hasAccess(PageAccessKey.inventory)) {
+              bloc.add(const InventoryLoaded());
+            }
+            return bloc;
+          },
+        ),
+        BlocProvider(
+          create: (_) {
+            final bloc = sl<EmployeesBloc>();
+            if (session.hasAccess(PageAccessKey.employees)) {
+              bloc.add(const EmployeesLoaded());
+            }
+            return bloc;
+          },
+        ),
+        BlocProvider(create: (_) => sl<ReportsBloc>()),
+        BlocProvider(create: (_) => sl<HistoryBloc>()),
       ],
       child: _WarehouseShellView(session: session),
     );
@@ -121,26 +167,90 @@ class _WarehouseShellView extends StatefulWidget {
 }
 
 class _WarehouseShellViewState extends State<_WarehouseShellView>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   int _currentIndex = 0;
   int _previousIndex = 0;
   bool _quickMenuOpen = false;
   late final AnimationController _quickMenuCtrl;
+  Timer? _syncTimer;
 
   late final List<_NavTabSpec> _tabs = _buildAllowedTabs();
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _quickMenuCtrl = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 280),
       reverseDuration: const Duration(milliseconds: 200),
     );
+    if (sl.isRegistered<SyncVersionService>()) {
+      _syncTimer = Timer.periodic(
+        const Duration(seconds: 18),
+        (_) => _checkSyncVersions(),
+      );
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _checkSyncVersions();
+    }
+  }
+
+  Future<void> _checkSyncVersions() async {
+    if (!mounted || !sl.isRegistered<SyncVersionService>()) return;
+    try {
+      final changed = await sl<SyncVersionService>().detectChangedModules();
+      if (!mounted || changed.isEmpty) return;
+      if (widget.session.hasAccess(PageAccessKey.dashboard) &&
+          (changed.contains('inward') ||
+              changed.contains('outward') ||
+              changed.contains('item') ||
+              changed.contains('customer') ||
+              changed.contains('pi') ||
+              changed.contains('employees'))) {
+        context.read<DashboardBloc>().add(const DashboardLoaded());
+      }
+      if (changed.contains('inward') &&
+          widget.session.hasAccess(PageAccessKey.inward)) {
+        context.read<InwardBloc>().add(const InwardReceiptsLoaded());
+      }
+      if (changed.contains('outward') &&
+          widget.session.hasAccess(PageAccessKey.outward)) {
+        context.read<OutwardBloc>().add(const OutwardOrdersLoaded());
+      }
+      if (changed.contains('item') &&
+          widget.session.hasAccess(PageAccessKey.item)) {
+        context.read<CatalogBloc>().add(const CatalogItemsLoaded());
+      }
+      if (changed.contains('customer') &&
+          widget.session.hasAccess(PageAccessKey.customer)) {
+        context.read<CustomerBloc>().add(const CustomersLoaded());
+      }
+      if (changed.contains('pi') &&
+          widget.session.hasAccess(PageAccessKey.pi)) {
+        context.read<PiBloc>().add(const PiLoaded());
+      }
+      if (changed.contains('inventory') &&
+          widget.session.hasAccess(PageAccessKey.inventory)) {
+        context.read<InventoryBloc>().add(const InventoryLoaded());
+      }
+      if (changed.contains('employees') &&
+          widget.session.hasAccess(PageAccessKey.employees)) {
+        context.read<EmployeesBloc>().add(const EmployeesLoaded());
+      }
+    } catch (_) {
+      // Background sync check is best-effort.
+    }
   }
 
   @override
   void dispose() {
+    _syncTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     _quickMenuCtrl.dispose();
     super.dispose();
   }
@@ -248,6 +358,83 @@ class _WarehouseShellViewState extends State<_WarehouseShellView>
     );
   }
 
+  void _openPiPage() {
+    if (!widget.session.hasAccess(PageAccessKey.pi)) return;
+    _setQuickMenuOpen(false);
+    context.read<PiBloc>().add(const PiLoaded());
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MultiBlocProvider(
+          providers: [
+            BlocProvider.value(value: context.read<PiBloc>()),
+            BlocProvider.value(value: context.read<CustomerBloc>()),
+            BlocProvider.value(value: context.read<CatalogBloc>()),
+          ],
+          child: PiPage(onDataMutated: _refreshDashboard),
+        ),
+      ),
+    );
+  }
+
+  void _openInventoryPage() {
+    if (!widget.session.hasAccess(PageAccessKey.inventory)) return;
+    _setQuickMenuOpen(false);
+    context.read<InventoryBloc>().add(const InventoryLoaded());
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => BlocProvider.value(
+          value: context.read<InventoryBloc>(),
+          child: InventoryPage(onDataMutated: _refreshDashboard),
+        ),
+      ),
+    );
+  }
+
+  void _openEmployeesPage() {
+    if (!widget.session.hasAccess(PageAccessKey.employees)) return;
+    _setQuickMenuOpen(false);
+    context.read<EmployeesBloc>().add(const EmployeesLoaded());
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => BlocProvider.value(
+          value: context.read<EmployeesBloc>(),
+          child: const EmployeesPage(),
+        ),
+      ),
+    );
+  }
+
+  void _openReportsPage() {
+    if (!widget.session.hasAccess(PageAccessKey.report)) return;
+    _setQuickMenuOpen(false);
+    context.read<ReportsBloc>().add(const ReportsLoaded());
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MultiBlocProvider(
+          providers: [
+            BlocProvider.value(value: context.read<ReportsBloc>()),
+            BlocProvider.value(value: context.read<CustomerBloc>()),
+          ],
+          child: const ReportsPage(),
+        ),
+      ),
+    );
+  }
+
+  void _openHistoryPage() {
+    if (!widget.session.isAdmin) return;
+    _setQuickMenuOpen(false);
+    context.read<HistoryBloc>().add(const HistoryLoaded());
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => BlocProvider.value(
+          value: context.read<HistoryBloc>(),
+          child: const HistoryPage(),
+        ),
+      ),
+    );
+  }
+
   void _handleFabPressed() {
     final activeKey = _tabs[_currentIndex].pageKey;
     switch (activeKey) {
@@ -300,10 +487,50 @@ class _WarehouseShellViewState extends State<_WarehouseShellView>
       if (widget.session.hasAccess(PageAccessKey.customer))
         _QuickActionSpec(
           icon: LucideGlyph.user,
-          label: 'Customers',
+          label: 'Parties',
           avatarBg: AppColors.warningTint,
           avatarFg: AppColors.warning,
           onTap: _openCustomersPage,
+        ),
+      if (widget.session.hasAccess(PageAccessKey.pi))
+        _QuickActionSpec(
+          icon: LucideGlyph.receipt,
+          label: 'Purchase (PI)',
+          avatarBg: AppColors.primaryTint,
+          avatarFg: AppColors.primary,
+          onTap: _openPiPage,
+        ),
+      if (widget.session.hasAccess(PageAccessKey.inventory))
+        _QuickActionSpec(
+          icon: LucideGlyph.warehouse,
+          label: 'Inventory',
+          avatarBg: AppColors.successTint,
+          avatarFg: AppColors.success,
+          onTap: _openInventoryPage,
+        ),
+      if (widget.session.hasAccess(PageAccessKey.employees))
+        _QuickActionSpec(
+          icon: LucideGlyph.users,
+          label: 'Employees',
+          avatarBg: AppColors.infoTint,
+          avatarFg: AppColors.info,
+          onTap: _openEmployeesPage,
+        ),
+      if (widget.session.hasAccess(PageAccessKey.report))
+        _QuickActionSpec(
+          icon: LucideGlyph.barChart2,
+          label: 'Reports',
+          avatarBg: AppColors.warningTint,
+          avatarFg: AppColors.warning,
+          onTap: _openReportsPage,
+        ),
+      if (widget.session.isAdmin)
+        _QuickActionSpec(
+          icon: LucideGlyph.history,
+          label: 'Activity History',
+          avatarBg: AppColors.divider,
+          avatarFg: AppColors.textPrimary,
+          onTap: _openHistoryPage,
         ),
       if (widget.session.isAdmin)
         _QuickActionSpec(
@@ -324,6 +551,11 @@ class _WarehouseShellViewState extends State<_WarehouseShellView>
           onNavigatePageKey: _selectPageKey,
           onOpenCustomers: _openCustomersPage,
           onOpenUsers: _openUsersPage,
+          onOpenPi: _openPiPage,
+          onOpenInventory: _openInventoryPage,
+          onOpenEmployees: _openEmployeesPage,
+          onOpenReports: _openReportsPage,
+          onOpenHistory: _openHistoryPage,
         ),
       PageAccessKey.inward => InwardPage(
           hubName: widget.session.hubName,
@@ -441,10 +673,17 @@ class _WarehouseShellViewState extends State<_WarehouseShellView>
                       Positioned(
                         right: 32,
                         bottom: 92,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: List.generate(actions.length, (i) {
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxHeight:
+                                MediaQuery.sizeOf(context).height - 150,
+                          ),
+                          child: SingleChildScrollView(
+                            physics: const BouncingScrollPhysics(),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: List.generate(actions.length, (i) {
                             final action = actions[i];
                             final reverseIdx = (actions.length - 1) - i;
                             final start =
@@ -472,7 +711,9 @@ class _WarehouseShellViewState extends State<_WarehouseShellView>
                                 ),
                               ),
                             );
-                          }),
+                              }),
+                            ),
+                          ),
                         ),
                       ),
                     ],

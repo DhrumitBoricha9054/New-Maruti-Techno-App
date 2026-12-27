@@ -11,6 +11,7 @@ import 'package:flutter_application_1/core/widgets/status_pill.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_card.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_dark_header.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_search_bar.dart';
+import 'package:flutter_application_1/core/widgets/warehouse_sheet.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_skeleton.dart';
 import 'package:flutter_application_1/features/catalog/domain/entities/catalog_item.dart';
 import 'package:flutter_application_1/features/catalog/presentation/bloc/catalog_bloc.dart';
@@ -39,58 +40,61 @@ class _CatalogPageState extends State<CatalogPage> {
   }
 
   void _openItemActions(CatalogItem item) {
-    showModalBottomSheet<void>(
+    final catalogBloc = context.read<CatalogBloc>();
+    showWarehouseBottomSheet<void>(
       context: context,
-      backgroundColor: Colors.transparent,
       builder: (sheetContext) {
-        return SafeArea(
-          child: Container(
-            margin: const EdgeInsets.all(12),
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(24),
+        final specs = [
+          if (item.process.isNotEmpty) 'Process: ${item.process}',
+          if (item.surfaceArea.isNotEmpty) 'Area: ${item.surfaceArea}',
+          if (item.micron.isNotEmpty) 'Micron: ${item.micron}',
+        ].join(' · ');
+
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            WarehouseSheetHeader(
+              title: item.name,
+              trailing: StatusPill(
+                label: item.itemType.label,
+                tone: item.isSupplier ? StatusTone.warning : StatusTone.info,
+              ),
+              onClose: () => Navigator.of(sheetContext).maybePop(),
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(item.name, style: AppTypography.sectionTitle),
-                const SizedBox(height: 4),
-                Text(
-                  'Weight: ${item.formattedWeight}${item.description.isNotEmpty ? ' · ${item.description}' : ''}',
-                  style: AppTypography.meta,
-                ),
-                const SizedBox(height: 16),
-                PrimaryActionButton(
-                  label: 'Edit Item',
-                  onPressed: () {
-                    Navigator.of(sheetContext).pop();
-                    showAddSkuSheet(context, existing: item);
-                  },
-                ),
-                const SizedBox(height: 10),
-                SecondaryActionButton(
-                  label: 'Delete Item',
-                  onPressed: () async {
-                    Navigator.of(sheetContext).pop();
-                    final ok = await showWarehouseConfirmDialog(
-                      context,
-                      title: 'Delete ${item.name}?',
-                      subtitle:
-                          'Blocked if this item is referenced by inward or outward entries.',
-                      confirmLabel: 'Delete',
-                    );
-                    if (ok && mounted) {
-                      context
-                          .read<CatalogBloc>()
-                          .add(CatalogItemDeleted(item.id));
-                    }
-                  },
-                ),
-              ],
+            const SizedBox(height: 6),
+            Text(
+              item.isSupplier
+                  ? 'Unit: ${item.unitFormat} · Stock: ${item.formattedStockQty}${item.description.isNotEmpty ? ' · ${item.description}' : ''}'
+                  : 'Weight: ${item.formattedWeight}${specs.isNotEmpty ? ' · $specs' : ''}${item.description.isNotEmpty ? ' · ${item.description}' : ''}',
+              style: AppTypography.meta,
             ),
-          ),
+            const SizedBox(height: 16),
+            PrimaryActionButton(
+              label: 'Edit Item',
+              onPressed: () {
+                Navigator.of(sheetContext).pop();
+                showAddSkuSheet(context, existing: item);
+              },
+            ),
+            const SizedBox(height: 10),
+            SecondaryActionButton(
+              label: 'Delete Item',
+              onPressed: () async {
+                Navigator.of(sheetContext).pop();
+                final ok = await showWarehouseConfirmDialog(
+                  context,
+                  title: 'Delete ${item.name}?',
+                  subtitle:
+                      'Blocked if this item is referenced by inward, outward, or purchase entries.',
+                  confirmLabel: 'Delete',
+                );
+                if (ok && mounted) {
+                  catalogBloc.add(CatalogItemDeleted(item.id));
+                }
+              },
+            ),
+          ],
         );
       },
     );
@@ -157,7 +161,7 @@ class _CatalogPageState extends State<CatalogPage> {
                     children: [
                       WarehouseSearchBar(
                         controller: _searchController,
-                        hintText: 'Search item name or description',
+                        hintText: 'Search item name, process, or unit',
                         onChanged: (q) => context
                             .read<CatalogBloc>()
                             .add(CatalogSearchChanged(q)),
@@ -173,13 +177,17 @@ class _CatalogPageState extends State<CatalogPage> {
                             .add(CatalogFilterChanged(f)),
                         items: const [
                           FilterSegmentItem(
-                              value: CatalogFilter.all, label: 'All Items'),
+                            value: CatalogFilter.all,
+                            label: 'All Items',
+                          ),
                           FilterSegmentItem(
-                              value: CatalogFilter.withWeight,
-                              label: 'Weighted'),
+                            value: CatalogFilter.customer,
+                            label: 'Customer',
+                          ),
                           FilterSegmentItem(
-                              value: CatalogFilter.zeroWeight,
-                              label: 'No Weight'),
+                            value: CatalogFilter.supplier,
+                            label: 'Supplier',
+                          ),
                         ],
                       ),
                       const SizedBox(height: AppSpacing.md),
@@ -205,12 +213,24 @@ class _CatalogPageState extends State<CatalogPage> {
                             context.read<CatalogBloc>()
                               ..add(const CatalogSearchChanged(''))
                               ..add(
-                                  const CatalogFilterChanged(CatalogFilter.all));
+                                const CatalogFilterChanged(CatalogFilter.all),
+                              );
                           },
                         )
                       else
-                        ...filtered.map(
-                          (item) => Padding(
+                        ...filtered.map((item) {
+                          final subtitleParts = <String>[
+                            if (item.isSupplier) ...[
+                              'Stock: ${item.formattedStockQty}',
+                            ] else ...[
+                              if (item.process.isNotEmpty) item.process,
+                              if (item.surfaceArea.isNotEmpty) item.surfaceArea,
+                              if (item.micron.isNotEmpty) '${item.micron} μm',
+                            ],
+                            if (item.description.isNotEmpty) item.description,
+                          ];
+
+                          return Padding(
                             padding: const EdgeInsets.only(bottom: 12),
                             child: WarehouseCard(
                               onTap: () => _openItemActions(item),
@@ -220,17 +240,17 @@ class _CatalogPageState extends State<CatalogPage> {
                                     width: 40,
                                     height: 40,
                                     decoration: BoxDecoration(
-                                      color: item.weight > 0
-                                          ? AppColors.primaryTint
-                                          : AppColors.neutralTint,
+                                      color: item.isSupplier
+                                          ? AppColors.warningTint
+                                          : AppColors.primaryTint,
                                       shape: BoxShape.circle,
                                     ),
                                     alignment: Alignment.center,
                                     child: AppLucideIcon(
                                       LucideGlyph.boxes,
-                                      color: item.weight > 0
-                                          ? AppColors.primary
-                                          : AppColors.neutral,
+                                      color: item.isSupplier
+                                          ? AppColors.warning
+                                          : AppColors.primary,
                                       size: 20,
                                     ),
                                   ),
@@ -240,15 +260,29 @@ class _CatalogPageState extends State<CatalogPage> {
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
-                                        Text(
-                                          item.name,
-                                          style: AppTypography.cardTitle,
+                                        Row(
+                                          children: [
+                                            Flexible(
+                                              child: Text(
+                                                item.name,
+                                                style: AppTypography.cardTitle,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 6),
+                                            StatusPill(
+                                              label: item.itemType.label,
+                                              tone: item.isSupplier
+                                                  ? StatusTone.warning
+                                                  : StatusTone.neutral,
+                                            ),
+                                          ],
                                         ),
-                                        const SizedBox(height: 2),
+                                        const SizedBox(height: 3),
                                         Text(
-                                          item.description.isEmpty
+                                          subtitleParts.isEmpty
                                               ? 'Item #${item.id}'
-                                              : item.description,
+                                              : subtitleParts.join(' · '),
                                           style: AppTypography.meta,
                                           maxLines: 2,
                                           overflow: TextOverflow.ellipsis,
@@ -258,16 +292,18 @@ class _CatalogPageState extends State<CatalogPage> {
                                   ),
                                   const SizedBox(width: 8),
                                   StatusPill(
-                                    label: item.formattedWeight,
-                                    tone: item.weight > 0
+                                    label: item.isSupplier
+                                        ? item.unitFormat
+                                        : item.formattedWeight,
+                                    tone: item.isSupplier || item.weight > 0
                                         ? StatusTone.info
                                         : StatusTone.neutral,
                                   ),
                                 ],
                               ),
                             ),
-                          ),
-                        ),
+                          );
+                        }),
                     ],
                   ),
                 ),
@@ -286,115 +322,238 @@ Future<void> showAddSkuSheet(
   CatalogItem? existing,
 }) async {
   final catalogBloc = context.read<CatalogBloc>();
+  ItemType itemType = existing?.itemType ?? ItemType.customer;
+  String unitFormat = kSupplierUnitFormats.contains(existing?.unitFormat)
+      ? existing!.unitFormat
+      : 'PCS';
+
   final nameController = TextEditingController(text: existing?.name ?? '');
   final weightController = TextEditingController(
     text: existing != null && existing.weight > 0
         ? existing.weight.toStringAsFixed(3)
         : '',
   );
+  final processController = TextEditingController(text: existing?.process ?? '');
+  final surfaceAreaController =
+      TextEditingController(text: existing?.surfaceArea ?? '');
+  final micronController = TextEditingController(text: existing?.micron ?? '');
   final descController =
       TextEditingController(text: existing?.description ?? '');
 
-  await showModalBottomSheet<void>(
+  final initialName = nameController.text;
+  final initialWeight = weightController.text;
+  final initialProcess = processController.text;
+  final initialArea = surfaceAreaController.text;
+  final initialMicron = micronController.text;
+  final initialDesc = descController.text;
+  final initialType = itemType;
+  final initialUnit = unitFormat;
+
+  await showWarehouseBottomSheet<void>(
     context: context,
-    backgroundColor: Colors.transparent,
-    isScrollControlled: true,
+    hasUnsavedChanges: () =>
+        nameController.text != initialName ||
+        weightController.text != initialWeight ||
+        processController.text != initialProcess ||
+        surfaceAreaController.text != initialArea ||
+        micronController.text != initialMicron ||
+        descController.text != initialDesc ||
+        itemType != initialType ||
+        unitFormat != initialUnit,
     builder: (sheetContext) {
-      return SafeArea(
-        child: Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(sheetContext).viewInsets.bottom,
-          ),
-          child: Container(
-            margin: const EdgeInsets.all(12),
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(24),
-            ),
+      return StatefulBuilder(
+        builder: (modalContext, setModalState) {
+          return SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  existing == null ? 'Add Catalog Item' : 'Edit Catalog Item',
-                  style: AppTypography.sectionTitle,
+                WarehouseSheetHeader(
+                  title: existing == null
+                      ? 'Add Catalog Item'
+                      : 'Edit Catalog Item',
+                  onClose: () => Navigator.of(sheetContext).maybePop(),
                 ),
-                const SizedBox(height: 14),
-                TextField(
-                  controller: nameController,
-                  decoration: const InputDecoration(
-                    filled: true,
-                    fillColor: AppColors.background,
-                    hintText: 'Item name (e.g. LED Housing)',
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: weightController,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(
-                    filled: true,
-                    fillColor: AppColors.background,
-                    hintText: 'Weight in kg (optional, e.g. 0.231)',
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: descController,
-                  maxLines: 2,
-                  decoration: const InputDecoration(
-                    filled: true,
-                    fillColor: AppColors.background,
-                    hintText: 'Description (optional)',
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: SecondaryActionButton(
-                        label: 'Cancel',
-                        onPressed: () => Navigator.of(sheetContext).pop(),
+                const SizedBox(height: 12),
+                      SegmentedFilterBar<ItemType>(
+                        selected: itemType,
+                        onSelected: (type) =>
+                            setModalState(() => itemType = type),
+                        items: const [
+                          FilterSegmentItem(
+                            value: ItemType.customer,
+                            label: 'Customer Item',
+                          ),
+                          FilterSegmentItem(
+                            value: ItemType.supplier,
+                            label: 'Supplier (PI)',
+                          ),
+                        ],
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: PrimaryActionButton(
-                        label: existing == null ? 'Create Item' : 'Save Item',
-                        onPressed: () {
-                          final weight =
-                              double.tryParse(weightController.text.trim()) ??
-                                  0.0;
-                          if (existing == null) {
-                            catalogBloc.add(
-                              CatalogItemCreated(
-                                name: nameController.text,
-                                weight: weight,
-                                description: descController.text,
-                              ),
-                            );
-                          } else {
-                            catalogBloc.add(
-                              CatalogItemUpdated(
-                                id: existing.id,
-                                name: nameController.text,
-                                weight: weight,
-                                description: descController.text,
-                              ),
-                            );
-                          }
-                          Navigator.of(sheetContext).pop();
-                        },
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: nameController,
+                        style: AppTypography.searchInput,
+                        decoration: const InputDecoration(
+                          filled: true,
+                          fillColor: AppColors.background,
+                          isDense: true,
+                          hintText: 'Item name (e.g. LED Housing)',
+                        ),
                       ),
-                    ),
-                  ],
-                ),
+                      const SizedBox(height: 10),
+                      if (itemType == ItemType.customer) ...[
+                        TextField(
+                          controller: weightController,
+                          style: AppTypography.searchInput,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          decoration: const InputDecoration(
+                            filled: true,
+                            fillColor: AppColors.background,
+                            isDense: true,
+                            hintText: 'Weight in kg (optional, e.g. 0.231)',
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: processController,
+                                style: AppTypography.searchInput,
+                                decoration: const InputDecoration(
+                                  filled: true,
+                                  fillColor: AppColors.background,
+                                  isDense: true,
+                                  hintText: 'Process (e.g. Zinc)',
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: TextField(
+                                controller: micronController,
+                                style: AppTypography.searchInput,
+                                decoration: const InputDecoration(
+                                  filled: true,
+                                  fillColor: AppColors.background,
+                                  isDense: true,
+                                  hintText: 'Micron (e.g. 8-12)',
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        TextField(
+                          controller: surfaceAreaController,
+                          style: AppTypography.searchInput,
+                          decoration: const InputDecoration(
+                            filled: true,
+                            fillColor: AppColors.background,
+                            isDense: true,
+                            hintText: 'Surface Area (e.g. 120 dm2)',
+                          ),
+                        ),
+                      ] else ...[
+                        DropdownButtonFormField<String>(
+                          initialValue: unitFormat,
+                          style: AppTypography.searchInput.copyWith(
+                            color: AppColors.textPrimary,
+                          ),
+                          decoration: const InputDecoration(
+                            filled: true,
+                            fillColor: AppColors.background,
+                            isDense: true,
+                            labelText: 'Unit Format',
+                          ),
+                          items: kSupplierUnitFormats
+                              .map(
+                                (u) => DropdownMenuItem(
+                                  value: u,
+                                  child: Text(u),
+                                ),
+                              )
+                              .toList(),
+                          onChanged: (val) {
+                            if (val != null) {
+                              setModalState(() => unitFormat = val);
+                            }
+                          },
+                        ),
+                      ],
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: descController,
+                        maxLines: 2,
+                        style: AppTypography.searchInput,
+                        decoration: const InputDecoration(
+                          filled: true,
+                          fillColor: AppColors.background,
+                          isDense: true,
+                          hintText: 'Description (optional)',
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: SecondaryActionButton(
+                              label: 'Cancel',
+                              onPressed: () =>
+                                  Navigator.of(sheetContext).maybePop(),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: PrimaryActionButton(
+                              label:
+                                  existing == null ? 'Create Item' : 'Save Item',
+                              onPressed: () {
+                                final weight = double.tryParse(
+                                      weightController.text.trim(),
+                                    ) ??
+                                    0.0;
+                                if (existing == null) {
+                                  catalogBloc.add(
+                                    CatalogItemCreated(
+                                      name: nameController.text,
+                                      itemType: itemType,
+                                      weight: weight,
+                                      description: descController.text,
+                                      process: processController.text,
+                                      surfaceArea: surfaceAreaController.text,
+                                      micron: micronController.text,
+                                      unitFormat: unitFormat,
+                                    ),
+                                  );
+                                } else {
+                                  catalogBloc.add(
+                                    CatalogItemUpdated(
+                                      id: existing.id,
+                                      name: nameController.text,
+                                      itemType: itemType,
+                                      weight: weight,
+                                      description: descController.text,
+                                      process: processController.text,
+                                      surfaceArea: surfaceAreaController.text,
+                                      micron: micronController.text,
+                                      unitFormat: unitFormat,
+                                    ),
+                                  );
+                                }
+                                Navigator.of(sheetContext).pop();
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
               ],
             ),
-          ),
-        ),
+          );
+        },
       );
     },
   );

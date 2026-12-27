@@ -5,10 +5,14 @@ abstract final class PageAccessKey {
   static const String dashboard = 'dashboard';
   static const String inward = 'inward';
   static const String outward = 'outward';
+  static const String pi = 'pi';
+  static const String inventory = 'inventory';
+  static const String employees = 'employees';
   static const String item = 'item';
   static const String customer = 'customer';
   static const String report = 'report';
   static const String users = 'users';
+  static const String history = 'history';
 }
 
 /// Authenticated warehouse operator session entity.
@@ -38,7 +42,9 @@ class UserSession extends Equatable {
   bool get isAdmin => role.toLowerCase() == 'admin';
 
   bool hasAccess(String pageKey) {
-    if (pageKey == PageAccessKey.users) return isAdmin;
+    if (pageKey == PageAccessKey.users || pageKey == PageAccessKey.history) {
+      return isAdmin;
+    }
     return isAdmin || pageAccess.contains(pageKey);
   }
 

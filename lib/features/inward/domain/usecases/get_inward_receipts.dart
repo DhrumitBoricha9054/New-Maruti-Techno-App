@@ -4,13 +4,22 @@ import 'package:flutter_application_1/features/inward/domain/entities/inward_rec
 import 'package:flutter_application_1/features/inward/domain/repositories/inward_repository.dart';
 
 class GetInwardReceiptsParams extends Equatable {
-  const GetInwardReceiptsParams({this.search, this.status});
+  const GetInwardReceiptsParams({
+    this.search,
+    this.status,
+    this.from,
+    this.to,
+    this.customerId,
+  });
 
   final String? search;
   final InwardStatus? status;
+  final String? from;
+  final String? to;
+  final int? customerId;
 
   @override
-  List<Object?> get props => [search, status];
+  List<Object?> get props => [search, status, from, to, customerId];
 }
 
 class GetInwardReceipts
@@ -26,6 +35,9 @@ class GetInwardReceipts
     return _repository.getReceipts(
       search: params.search,
       status: params.status,
+      from: params.from,
+      to: params.to,
+      customerId: params.customerId,
     );
   }
 }

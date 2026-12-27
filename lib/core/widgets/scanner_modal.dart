@@ -5,6 +5,7 @@ import 'package:flutter_application_1/core/theme/app_typography.dart';
 import 'package:flutter_application_1/core/utils/app_motion.dart';
 import 'package:flutter_application_1/core/widgets/app_buttons.dart';
 import 'package:flutter_application_1/core/widgets/lucide_icon.dart';
+import 'package:flutter_application_1/core/widgets/warehouse_sheet.dart';
 
 /// Interactive barcode/QR scanner simulation sheet for search/header scanner button.
 Future<String?> showQuickScannerSheet(
@@ -12,10 +13,8 @@ Future<String?> showQuickScannerSheet(
   required String title,
   required List<({String code, String label})> quickCodes,
 }) {
-  return showModalBottomSheet<String>(
+  return showWarehouseBottomSheet<String>(
     context: context,
-    backgroundColor: Colors.transparent,
-    isScrollControlled: true,
     builder: (sheetContext) {
       final motion = AppMotion.enabled(sheetContext);
 
@@ -37,29 +36,16 @@ Future<String?> showQuickScannerSheet(
             .moveY(begin: -38, end: 38, duration: 1100.ms);
       }
 
-      return SafeArea(
-        child: Container(
-          margin: const EdgeInsets.all(12),
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(24),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Text(title, style: AppTypography.sectionTitle),
-                  const Spacer(),
-                  IconButton(
-                    onPressed: () => Navigator.of(sheetContext).pop(),
-                    icon: const AppLucideIcon(LucideGlyph.x, size: 18),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
+      return SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            WarehouseSheetHeader(
+              title: title,
+              onClose: () => Navigator.of(sheetContext).maybePop(),
+            ),
+            const SizedBox(height: 12),
               Container(
                 height: 130,
                 width: double.infinity,
@@ -138,10 +124,9 @@ Future<String?> showQuickScannerSheet(
               const SizedBox(height: 6),
               SecondaryActionButton(
                 label: 'Close Scanner',
-                onPressed: () => Navigator.of(sheetContext).pop(),
+                onPressed: () => Navigator.of(sheetContext).maybePop(),
               ),
-            ],
-          ),
+          ],
         ),
       );
     },

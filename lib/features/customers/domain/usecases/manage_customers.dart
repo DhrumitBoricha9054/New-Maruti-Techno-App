@@ -19,6 +19,7 @@ class CustomerParams extends Equatable {
   const CustomerParams({
     this.id,
     required this.name,
+    this.partyType = PartyType.customer,
     this.phone = '',
     this.email = '',
     this.itemIds = const [],
@@ -26,12 +27,13 @@ class CustomerParams extends Equatable {
 
   final int? id;
   final String name;
+  final PartyType partyType;
   final String phone;
   final String email;
   final List<int> itemIds;
 
   @override
-  List<Object?> get props => [id, name, phone, email, itemIds];
+  List<Object?> get props => [id, name, partyType, phone, email, itemIds];
 }
 
 class CreateCustomer implements UseCase<Customer, CustomerParams> {
@@ -44,11 +46,12 @@ class CreateCustomer implements UseCase<Customer, CustomerParams> {
     final trimmedName = params.name.trim();
     if (trimmedName.isEmpty) {
       return Future.value(
-        const FailureResult(ValidationFailure('Customer name is required.')),
+        const FailureResult(ValidationFailure('Party name is required.')),
       );
     }
     return _repository.createCustomer(
       name: trimmedName,
+      partyType: params.partyType,
       phone: params.phone.trim(),
       email: params.email.trim(),
       itemIds: params.itemIds,
@@ -67,12 +70,13 @@ class UpdateCustomer implements UseCase<Customer, CustomerParams> {
     final trimmedName = params.name.trim();
     if (id == null || trimmedName.isEmpty) {
       return Future.value(
-        const FailureResult(ValidationFailure('Customer ID and name are required.')),
+        const FailureResult(ValidationFailure('Party ID and name are required.')),
       );
     }
     return _repository.updateCustomer(
       id: id,
       name: trimmedName,
+      partyType: params.partyType,
       phone: params.phone.trim(),
       email: params.email.trim(),
       itemIds: params.itemIds,

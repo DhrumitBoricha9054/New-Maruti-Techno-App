@@ -6,6 +6,9 @@ abstract interface class InwardRemoteDataSource {
   Future<List<InwardReceiptModel>> getReceipts({
     String? search,
     InwardStatus? status,
+    String? from,
+    String? to,
+    int? customerId,
   });
 
   Future<String> getNextNumber();
@@ -39,6 +42,9 @@ class InwardRemoteDataSourceImpl implements InwardRemoteDataSource {
   Future<List<InwardReceiptModel>> getReceipts({
     String? search,
     InwardStatus? status,
+    String? from,
+    String? to,
+    int? customerId,
   }) async {
     final query = <String, dynamic>{};
     if (search != null && search.trim().isNotEmpty) {
@@ -46,6 +52,15 @@ class InwardRemoteDataSourceImpl implements InwardRemoteDataSource {
     }
     if (status != null) {
       query['status'] = status.name;
+    }
+    if (from != null && from.trim().isNotEmpty) {
+      query['from'] = from.trim();
+    }
+    if (to != null && to.trim().isNotEmpty) {
+      query['to'] = to.trim();
+    }
+    if (customerId != null && customerId > 0) {
+      query['customerId'] = customerId;
     }
     final json = await _apiClient.get(
       '/api/inward',
@@ -60,8 +75,7 @@ class InwardRemoteDataSourceImpl implements InwardRemoteDataSource {
 
   @override
   Future<String> getNextNumber() async {
-    final json = await _apiClient.get('/api/inward/next-number');
-    return (json['inwardNo'] ?? '').toString();
+    return '';
   }
 
   Map<String, dynamic> _buildPayload({
@@ -72,7 +86,8 @@ class InwardRemoteDataSourceImpl implements InwardRemoteDataSource {
     required List<InwardLineInput> items,
   }) {
     return {
-      if (inwardNo != null && inwardNo.isNotEmpty) 'inwardNo': inwardNo,
+      if (inwardNo != null && inwardNo.trim().isNotEmpty)
+        'inwardNo': inwardNo.trim(),
       'entryDate': entryDate,
       'customerId': customerId,
       if (note.isNotEmpty) 'note': note,
@@ -83,9 +98,19 @@ class InwardRemoteDataSourceImpl implements InwardRemoteDataSource {
               'itemId': line.itemId,
               if (line.description.isNotEmpty) 'description': line.description,
               'mode': line.mode.apiValue,
-              'qty': line.mode == StockMode.pcs
-                  ? line.qty.round()
-                  : double.parse(line.qty.toStringAsFixed(3)),
+              if (line.mode == StockMode.both) ...{
+                'qty': double.parse(line.pcsQty.toStringAsFixed(3)),
+                'pcsQty': double.parse(line.pcsQty.toStringAsFixed(3)),
+                'kgQty': double.parse(line.kgQty.toStringAsFixed(3)),
+              } else
+                'qty': double.parse(line.qty.toStringAsFixed(3)),
+              if (line.netWeight != null)
+                'netWeight': double.parse(line.netWeight!.toStringAsFixed(3)),
+              if (line.grossWeight != null)
+                'grossWeight':
+                    double.parse(line.grossWeight!.toStringAsFixed(3)),
+              if (line.ctnCount != null)
+                'ctnCount': double.parse(line.ctnCount!.toStringAsFixed(3)),
             },
           )
           .toList(),

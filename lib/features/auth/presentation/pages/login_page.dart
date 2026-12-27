@@ -9,6 +9,7 @@ import 'package:flutter_application_1/core/widgets/app_buttons.dart';
 import 'package:flutter_application_1/core/widgets/lucide_icon.dart';
 import 'package:flutter_application_1/core/widgets/orbital_brand_logo.dart';
 import 'package:flutter_application_1/core/widgets/use_animation_icon.dart';
+import 'package:flutter_application_1/core/widgets/warehouse_sheet.dart';
 import 'package:flutter_application_1/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:flutter_application_1/features/auth/presentation/bloc/auth_event.dart';
 import 'package:flutter_application_1/features/auth/presentation/bloc/auth_state.dart';
@@ -64,36 +65,28 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   void _showForgotPasswordSheet() {
-    showModalBottomSheet<void>(
+    showWarehouseBottomSheet<void>(
       context: context,
-      backgroundColor: Colors.transparent,
       builder: (sheetContext) {
-        return SafeArea(
-          child: Container(
-            margin: const EdgeInsets.all(12),
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(24),
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            WarehouseSheetHeader(
+              title: 'Password Reset',
+              onClose: () => Navigator.of(sheetContext).maybePop(),
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Password Reset', style: AppTypography.sectionTitle),
-                const SizedBox(height: 6),
-                Text(
-                  'Contact your New Maruti Techno administrator to reset your account password from User Management.',
-                  style: AppTypography.bodyMuted,
-                ),
-                const SizedBox(height: 16),
-                PrimaryActionButton(
-                  label: 'Got it',
-                  onPressed: () => Navigator.of(sheetContext).pop(),
-                ),
-              ],
+            const SizedBox(height: 6),
+            Text(
+              'Contact your New Maruti Techno administrator to reset your account password from User Management.',
+              style: AppTypography.bodyMuted,
             ),
-          ),
+            const SizedBox(height: 16),
+            PrimaryActionButton(
+              label: 'Got it',
+              onPressed: () => Navigator.of(sheetContext).pop(),
+            ),
+          ],
         );
       },
     );

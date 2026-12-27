@@ -4,6 +4,8 @@ import 'package:flutter_application_1/core/sound/sound_effect_service.dart';
 import 'package:flutter_application_1/features/customers/domain/entities/customer.dart';
 import 'package:flutter_application_1/features/customers/domain/usecases/manage_customers.dart';
 
+enum PartyFilter { all, customer, supplier }
+
 sealed class CustomerEvent extends Equatable {
   const CustomerEvent();
 
@@ -23,27 +25,38 @@ final class CustomerSearchChanged extends CustomerEvent {
   List<Object?> get props => [query];
 }
 
+final class CustomerFilterChanged extends CustomerEvent {
+  const CustomerFilterChanged(this.filter);
+  final PartyFilter filter;
+
+  @override
+  List<Object?> get props => [filter];
+}
+
 final class CustomerCreated extends CustomerEvent {
   const CustomerCreated({
     required this.name,
+    this.partyType = PartyType.customer,
     this.phone = '',
     this.email = '',
     this.itemIds = const [],
   });
 
   final String name;
+  final PartyType partyType;
   final String phone;
   final String email;
   final List<int> itemIds;
 
   @override
-  List<Object?> get props => [name, phone, email, itemIds];
+  List<Object?> get props => [name, partyType, phone, email, itemIds];
 }
 
 final class CustomerUpdated extends CustomerEvent {
   const CustomerUpdated({
     required this.id,
     required this.name,
+    this.partyType = PartyType.customer,
     this.phone = '',
     this.email = '',
     this.itemIds = const [],
@@ -51,12 +64,13 @@ final class CustomerUpdated extends CustomerEvent {
 
   final int id;
   final String name;
+  final PartyType partyType;
   final String phone;
   final String email;
   final List<int> itemIds;
 
   @override
-  List<Object?> get props => [id, name, phone, email, itemIds];
+  List<Object?> get props => [id, name, partyType, phone, email, itemIds];
 }
 
 final class CustomerDeleted extends CustomerEvent {
@@ -73,6 +87,7 @@ class CustomerState extends Equatable {
   const CustomerState({
     this.status = CustomerLoadStatus.initial,
     this.customers = const [],
+    this.filter = PartyFilter.all,
     this.searchQuery = '',
     this.bannerTitle,
     this.bannerTick = 0,
@@ -82,16 +97,29 @@ class CustomerState extends Equatable {
 
   final CustomerLoadStatus status;
   final List<Customer> customers;
+  final PartyFilter filter;
   final String searchQuery;
   final String? bannerTitle;
   final int bannerTick;
   final String? errorMessage;
   final int errorTick;
 
+  List<Customer> get customerParties =>
+      customers.where((c) => c.partyType == PartyType.customer).toList();
+
+  List<Customer> get supplierParties =>
+      customers.where((c) => c.partyType == PartyType.supplier).toList();
+
   List<Customer> get filteredCustomers {
     final q = searchQuery.trim().toLowerCase();
-    if (q.isEmpty) return customers;
     return customers.where((c) {
+      final matchesFilter = switch (filter) {
+        PartyFilter.all => true,
+        PartyFilter.customer => c.partyType == PartyType.customer,
+        PartyFilter.supplier => c.partyType == PartyType.supplier,
+      };
+      if (!matchesFilter) return false;
+      if (q.isEmpty) return true;
       return c.name.toLowerCase().contains(q) ||
           c.phone.toLowerCase().contains(q) ||
           c.email.toLowerCase().contains(q);
@@ -101,6 +129,7 @@ class CustomerState extends Equatable {
   CustomerState copyWith({
     CustomerLoadStatus? status,
     List<Customer>? customers,
+    PartyFilter? filter,
     String? searchQuery,
     String? bannerTitle,
     int? bannerTick,
@@ -111,6 +140,7 @@ class CustomerState extends Equatable {
     return CustomerState(
       status: status ?? this.status,
       customers: customers ?? this.customers,
+      filter: filter ?? this.filter,
       searchQuery: searchQuery ?? this.searchQuery,
       bannerTitle: bannerTitle ?? this.bannerTitle,
       bannerTick: bannerTick ?? this.bannerTick,
@@ -123,6 +153,7 @@ class CustomerState extends Equatable {
   List<Object?> get props => [
         status,
         customers,
+        filter,
         searchQuery,
         bannerTitle,
         bannerTick,
@@ -141,6 +172,7 @@ class CustomerBloc extends Bloc<CustomerEvent, CustomerState> {
   }) : super(const CustomerState()) {
     on<CustomersLoaded>(_onLoaded);
     on<CustomerSearchChanged>(_onSearchChanged);
+    on<CustomerFilterChanged>(_onFilterChanged);
     on<CustomerCreated>(_onCreated);
     on<CustomerUpdated>(_onUpdated);
     on<CustomerDeleted>(_onDeleted);
@@ -184,6 +216,13 @@ class CustomerBloc extends Bloc<CustomerEvent, CustomerState> {
     emit(state.copyWith(searchQuery: event.query));
   }
 
+  void _onFilterChanged(
+    CustomerFilterChanged event,
+    Emitter<CustomerState> emit,
+  ) {
+    emit(state.copyWith(filter: event.filter));
+  }
+
   Future<void> _onCreated(
     CustomerCreated event,
     Emitter<CustomerState> emit,
@@ -191,6 +230,7 @@ class CustomerBloc extends Bloc<CustomerEvent, CustomerState> {
     final result = await _createCustomer(
       CustomerParams(
         name: event.name,
+        partyType: event.partyType,
         phone: event.phone,
         email: event.email,
         itemIds: event.itemIds,
@@ -227,6 +267,7 @@ class CustomerBloc extends Bloc<CustomerEvent, CustomerState> {
       CustomerParams(
         id: event.id,
         name: event.name,
+        partyType: event.partyType,
         phone: event.phone,
         email: event.email,
         itemIds: event.itemIds,
@@ -279,7 +320,7 @@ class CustomerBloc extends Bloc<CustomerEvent, CustomerState> {
         emit(
           state.copyWith(
             customers: next,
-            bannerTitle: 'Customer deleted',
+            bannerTitle: 'Party deleted',
             bannerTick: state.bannerTick + 1,
           ),
         );

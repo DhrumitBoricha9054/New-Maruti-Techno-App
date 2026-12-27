@@ -5,6 +5,9 @@ abstract interface class InwardRepository {
   Future<Result<List<InwardReceipt>>> getReceipts({
     String? search,
     InwardStatus? status,
+    String? from,
+    String? to,
+    int? customerId,
   });
 
   Future<Result<String>> getNextNumber();

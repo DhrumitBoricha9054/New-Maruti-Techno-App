@@ -2,7 +2,12 @@ import 'package:flutter_application_1/core/usecase/usecase.dart';
 import 'package:flutter_application_1/features/outward/domain/entities/outward_order.dart';
 
 abstract interface class OutwardRepository {
-  Future<Result<List<OutwardOrder>>> getOrders({String? search});
+  Future<Result<List<OutwardOrder>>> getOrders({
+    String? search,
+    String? from,
+    String? to,
+    int? customerId,
+  });
 
   Future<Result<String>> getNextNumber();
 

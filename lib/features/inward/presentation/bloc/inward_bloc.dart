@@ -34,6 +34,21 @@ final class InwardFilterChanged extends InwardEvent {
   List<Object?> get props => [filter];
 }
 
+final class InwardDatePartyFilterUpdated extends InwardEvent {
+  const InwardDatePartyFilterUpdated({
+    this.fromDate = '',
+    this.toDate = '',
+    this.customerId,
+  });
+
+  final String fromDate;
+  final String toDate;
+  final int? customerId;
+
+  @override
+  List<Object?> get props => [fromDate, toDate, customerId];
+}
+
 final class InwardReceiptCreated extends InwardEvent {
   const InwardReceiptCreated({
     this.inwardNo,
@@ -90,6 +105,9 @@ class InwardState extends Equatable {
     this.receipts = const [],
     this.filter = InwardFilter.all,
     this.searchQuery = '',
+    this.fromDate = '',
+    this.toDate = '',
+    this.customerId,
     this.activeActionId,
     this.bannerTitle,
     this.bannerTick = 0,
@@ -101,11 +119,17 @@ class InwardState extends Equatable {
   final List<InwardReceipt> receipts;
   final InwardFilter filter;
   final String searchQuery;
+  final String fromDate;
+  final String toDate;
+  final int? customerId;
   final int? activeActionId;
   final String? bannerTitle;
   final int bannerTick;
   final String? errorMessage;
   final int errorTick;
+
+  bool get hasRemoteFilter =>
+      fromDate.isNotEmpty || toDate.isNotEmpty || customerId != null;
 
   List<InwardReceipt> get filteredReceipts {
     final q = searchQuery.trim().toLowerCase();
@@ -139,6 +163,10 @@ class InwardState extends Equatable {
     List<InwardReceipt>? receipts,
     InwardFilter? filter,
     String? searchQuery,
+    String? fromDate,
+    String? toDate,
+    int? customerId,
+    bool clearCustomer = false,
     int? activeActionId,
     bool clearActiveAction = false,
     String? bannerTitle,
@@ -152,6 +180,9 @@ class InwardState extends Equatable {
       receipts: receipts ?? this.receipts,
       filter: filter ?? this.filter,
       searchQuery: searchQuery ?? this.searchQuery,
+      fromDate: fromDate ?? this.fromDate,
+      toDate: toDate ?? this.toDate,
+      customerId: clearCustomer ? null : (customerId ?? this.customerId),
       activeActionId:
           clearActiveAction ? null : (activeActionId ?? this.activeActionId),
       bannerTitle: bannerTitle ?? this.bannerTitle,
@@ -167,6 +198,9 @@ class InwardState extends Equatable {
         receipts,
         filter,
         searchQuery,
+        fromDate,
+        toDate,
+        customerId,
         activeActionId,
         bannerTitle,
         bannerTick,
@@ -186,6 +220,7 @@ class InwardBloc extends Bloc<InwardEvent, InwardState> {
     on<InwardReceiptsLoaded>(_onLoaded);
     on<InwardSearchChanged>(_onSearchChanged);
     on<InwardFilterChanged>(_onFilterChanged);
+    on<InwardDatePartyFilterUpdated>(_onDatePartyFilterUpdated);
     on<InwardReceiptCreated>(_onCreateReceipt);
     on<InwardReceiptUpdated>(_onUpdateReceipt);
     on<InwardReceiptDeleted>(_onDeleteReceipt);
@@ -204,7 +239,15 @@ class InwardBloc extends Bloc<InwardEvent, InwardState> {
     if (state.receipts.isEmpty) {
       emit(state.copyWith(status: InwardLoadStatus.loading, clearError: true));
     }
-    final result = await _getReceipts();
+    final result = state.hasRemoteFilter
+        ? await _getReceipts(
+            GetInwardReceiptsParams(
+              from: state.fromDate.isEmpty ? null : state.fromDate,
+              to: state.toDate.isEmpty ? null : state.toDate,
+              customerId: state.customerId,
+            ),
+          )
+        : await _getReceipts();
     result.fold(
       onFailure: (failure) => emit(
         state.copyWith(
@@ -228,6 +271,21 @@ class InwardBloc extends Bloc<InwardEvent, InwardState> {
 
   void _onFilterChanged(InwardFilterChanged event, Emitter<InwardState> emit) {
     emit(state.copyWith(filter: event.filter));
+  }
+
+  Future<void> _onDatePartyFilterUpdated(
+    InwardDatePartyFilterUpdated event,
+    Emitter<InwardState> emit,
+  ) async {
+    emit(
+      state.copyWith(
+        fromDate: event.fromDate,
+        toDate: event.toDate,
+        customerId: event.customerId,
+        clearCustomer: event.customerId == null,
+      ),
+    );
+    await _onLoaded(const InwardReceiptsLoaded(), emit);
   }
 
   Future<void> _onCreateReceipt(

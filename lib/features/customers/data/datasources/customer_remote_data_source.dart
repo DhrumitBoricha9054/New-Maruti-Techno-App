@@ -1,13 +1,18 @@
 import 'package:flutter_application_1/core/network/api_client.dart';
 import 'package:flutter_application_1/features/customers/data/models/customer_model.dart';
+import 'package:flutter_application_1/features/customers/domain/entities/customer.dart';
 
 abstract interface class CustomerRemoteDataSource {
-  Future<List<CustomerModel>> getCustomers({String? search});
+  Future<List<CustomerModel>> getCustomers({
+    String? search,
+    PartyType? type,
+  });
 
   Future<CustomerModel> getCustomer(int id);
 
   Future<CustomerModel> createCustomer({
     required String name,
+    PartyType partyType = PartyType.customer,
     String phone = '',
     String email = '',
     List<int> itemIds = const [],
@@ -16,6 +21,7 @@ abstract interface class CustomerRemoteDataSource {
   Future<CustomerModel> updateCustomer({
     required int id,
     required String name,
+    PartyType partyType = PartyType.customer,
     String phone = '',
     String email = '',
     List<int> itemIds = const [],
@@ -30,11 +36,18 @@ class CustomerRemoteDataSourceImpl implements CustomerRemoteDataSource {
   final ApiClient _apiClient;
 
   @override
-  Future<List<CustomerModel>> getCustomers({String? search}) async {
+  Future<List<CustomerModel>> getCustomers({
+    String? search,
+    PartyType? type,
+  }) async {
+    final query = <String, dynamic>{};
     final trimmed = search?.trim() ?? '';
+    if (trimmed.isNotEmpty) query['search'] = trimmed;
+    if (type != null) query['type'] = type.apiValue;
+
     final json = await _apiClient.get(
       '/api/customers',
-      queryParameters: trimmed.isEmpty ? null : {'search': trimmed},
+      queryParameters: query.isEmpty ? null : query,
     );
     final raw = (json['customers'] as List?) ?? const [];
     return raw
@@ -54,6 +67,7 @@ class CustomerRemoteDataSourceImpl implements CustomerRemoteDataSource {
   @override
   Future<CustomerModel> createCustomer({
     required String name,
+    PartyType partyType = PartyType.customer,
     String phone = '',
     String email = '',
     List<int> itemIds = const [],
@@ -62,6 +76,7 @@ class CustomerRemoteDataSourceImpl implements CustomerRemoteDataSource {
       '/api/customers',
       data: {
         'name': name,
+        'partyType': partyType.apiValue,
         if (phone.isNotEmpty) 'phone': phone,
         if (email.isNotEmpty) 'email': email,
         'itemIds': itemIds,
@@ -76,6 +91,7 @@ class CustomerRemoteDataSourceImpl implements CustomerRemoteDataSource {
   Future<CustomerModel> updateCustomer({
     required int id,
     required String name,
+    PartyType partyType = PartyType.customer,
     String phone = '',
     String email = '',
     List<int> itemIds = const [],
@@ -84,6 +100,7 @@ class CustomerRemoteDataSourceImpl implements CustomerRemoteDataSource {
       '/api/customers/$id',
       data: {
         'name': name,
+        'partyType': partyType.apiValue,
         'phone': phone,
         'email': email,
         'itemIds': itemIds,

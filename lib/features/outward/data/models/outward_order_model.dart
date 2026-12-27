@@ -6,17 +6,23 @@ class OutwardAllocationModel {
     required this.inwardNo,
     required this.inwardDate,
     required this.qty,
+    required this.pcs,
+    required this.kg,
   });
 
   final String inwardNo;
   final String inwardDate;
   final double qty;
+  final double pcs;
+  final double kg;
 
   factory OutwardAllocationModel.fromJson(Map<String, dynamic> json) {
     return OutwardAllocationModel(
       inwardNo: (json['inwardNo'] ?? '').toString(),
       inwardDate: (json['inwardDate'] ?? '').toString(),
       qty: OutwardOrderModel._asDouble(json['qty']),
+      pcs: OutwardOrderModel._asDouble(json['pcs']),
+      kg: OutwardOrderModel._asDouble(json['kg']),
     );
   }
 
@@ -25,6 +31,8 @@ class OutwardAllocationModel {
       inwardNo: inwardNo,
       inwardDate: inwardDate,
       qty: qty,
+      pcs: pcs,
+      kg: kg,
     );
   }
 }
@@ -38,6 +46,11 @@ class OutwardLineItemModel {
     required this.description,
     required this.mode,
     required this.qty,
+    required this.pcsQty,
+    required this.kgQty,
+    this.netWeight,
+    this.grossWeight,
+    this.ctnCount,
     required this.allocations,
   });
 
@@ -48,10 +61,18 @@ class OutwardLineItemModel {
   final String description;
   final StockMode mode;
   final double qty;
+  final double pcsQty;
+  final double kgQty;
+  final double? netWeight;
+  final double? grossWeight;
+  final double? ctnCount;
   final List<OutwardAllocationModel> allocations;
 
   factory OutwardLineItemModel.fromJson(Map<String, dynamic> json) {
-    final modeStr = (json['mode'] ?? 'pcs').toString().toLowerCase();
+    final mode = StockModeX.fromApi(json['mode']?.toString());
+    final qty = OutwardOrderModel._asDouble(json['qty']);
+    final pcsQty = OutwardOrderModel._asDouble(json['pcsQty']);
+    final kgQty = OutwardOrderModel._asDouble(json['kgQty']);
     final rawAllocs = (json['allocations'] as List?) ?? const [];
     return OutwardLineItemModel(
       id: json['id'] == null ? null : OutwardOrderModel._asInt(json['id']),
@@ -59,8 +80,13 @@ class OutwardLineItemModel {
       itemName: (json['itemName'] ?? '').toString(),
       itemWeight: OutwardOrderModel._asDouble(json['itemWeight']),
       description: (json['description'] ?? '').toString(),
-      mode: modeStr == 'kg' ? StockMode.kg : StockMode.pcs,
-      qty: OutwardOrderModel._asDouble(json['qty']),
+      mode: mode,
+      qty: qty,
+      pcsQty: pcsQty > 0 ? pcsQty : (mode == StockMode.both ? qty : 0.0),
+      kgQty: kgQty,
+      netWeight: OutwardOrderModel._asNullableDouble(json['netWeight']),
+      grossWeight: OutwardOrderModel._asNullableDouble(json['grossWeight']),
+      ctnCount: OutwardOrderModel._asNullableDouble(json['ctnCount']),
       allocations: rawAllocs
           .whereType<Map>()
           .map(
@@ -79,6 +105,11 @@ class OutwardLineItemModel {
       description: description,
       mode: mode,
       qty: qty,
+      pcsQty: pcsQty,
+      kgQty: kgQty,
+      netWeight: netWeight,
+      grossWeight: grossWeight,
+      ctnCount: ctnCount,
       allocations: allocations.map((a) => a.toEntity()).toList(),
     );
   }
@@ -146,4 +177,11 @@ class OutwardOrderModel {
 
   static double _asDouble(dynamic v) =>
       v is double ? v : (v is num ? v.toDouble() : double.tryParse(v?.toString() ?? '') ?? 0.0);
+
+  static double? _asNullableDouble(dynamic v) {
+    if (v == null) return null;
+    if (v is double) return v;
+    if (v is num) return v.toDouble();
+    return double.tryParse(v.toString());
+  }
 }

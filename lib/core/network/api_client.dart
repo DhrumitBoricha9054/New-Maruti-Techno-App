@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_application_1/core/error/exceptions.dart';
 import 'package:flutter_application_1/core/network/api_config.dart';
@@ -92,6 +95,29 @@ class ApiClient {
     await _execute(() => _dio.delete<dynamic>(path));
   }
 
+  Future<Uint8List> getBytes(
+    String path, {
+    Map<String, dynamic>? queryParameters,
+  }) async {
+    try {
+      final response = await _dio.get<List<int>>(
+        path,
+        queryParameters: queryParameters,
+        options: Options(
+          responseType: ResponseType.bytes,
+          headers: const {'Accept': 'application/pdf'},
+        ),
+      );
+      final data = response.data;
+      if (data == null || data.isEmpty) {
+        throw const ServerException('Empty PDF response received.', 500);
+      }
+      return Uint8List.fromList(data);
+    } on DioException catch (e) {
+      throw _mapDioError(e);
+    }
+  }
+
   Future<Map<String, dynamic>> _execute(
     Future<Response<dynamic>> Function() request,
   ) async {
@@ -140,6 +166,16 @@ class ApiClient {
   }
 
   String _extractMessage(dynamic data, int statusCode) {
+    if (data is List<int>) {
+      try {
+        data = jsonDecode(utf8.decode(data));
+      } catch (_) {}
+    }
+    if (data is String && data.trim().startsWith('{')) {
+      try {
+        data = jsonDecode(data);
+      } catch (_) {}
+    }
     if (data is Map) {
       final base = data['error']?.toString().trim();
       final details = data['details'];

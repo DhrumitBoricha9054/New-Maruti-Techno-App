@@ -18,19 +18,39 @@ class GetCatalogItems implements UseCase<List<CatalogItem>, String?> {
 class CreateCatalogItemParams extends Equatable {
   const CreateCatalogItemParams({
     required this.name,
+    this.itemType = ItemType.customer,
     this.weight = 0.0,
     this.description = '',
+    this.process = '',
+    this.surfaceArea = '',
+    this.micron = '',
+    this.unitFormat = 'PCS',
   });
 
   final String name;
+  final ItemType itemType;
   final double weight;
   final String description;
+  final String process;
+  final String surfaceArea;
+  final String micron;
+  final String unitFormat;
 
   @override
-  List<Object?> get props => [name, weight, description];
+  List<Object?> get props => [
+        name,
+        itemType,
+        weight,
+        description,
+        process,
+        surfaceArea,
+        micron,
+        unitFormat,
+      ];
 }
 
-class CreateCatalogItem implements UseCase<CatalogItem, CreateCatalogItemParams> {
+class CreateCatalogItem
+    implements UseCase<CatalogItem, CreateCatalogItemParams> {
   const CreateCatalogItem(this._repository);
 
   final CatalogRepository _repository;
@@ -58,8 +78,15 @@ class CreateCatalogItem implements UseCase<CatalogItem, CreateCatalogItemParams>
     }
     return _repository.createItem(
       name: trimmedName,
+      itemType: params.itemType,
       weight: double.parse(params.weight.toStringAsFixed(3)),
       description: trimmedDesc,
+      process: params.process.trim(),
+      surfaceArea: params.surfaceArea.trim(),
+      micron: params.micron.trim(),
+      unitFormat: params.unitFormat.trim().isEmpty
+          ? 'PCS'
+          : params.unitFormat.trim().toUpperCase(),
     );
   }
 }
@@ -68,20 +95,41 @@ class UpdateCatalogItemParams extends Equatable {
   const UpdateCatalogItemParams({
     required this.id,
     required this.name,
+    this.itemType = ItemType.customer,
     this.weight = 0.0,
     this.description = '',
+    this.process = '',
+    this.surfaceArea = '',
+    this.micron = '',
+    this.unitFormat = 'PCS',
   });
 
   final int id;
   final String name;
+  final ItemType itemType;
   final double weight;
   final String description;
+  final String process;
+  final String surfaceArea;
+  final String micron;
+  final String unitFormat;
 
   @override
-  List<Object?> get props => [id, name, weight, description];
+  List<Object?> get props => [
+        id,
+        name,
+        itemType,
+        weight,
+        description,
+        process,
+        surfaceArea,
+        micron,
+        unitFormat,
+      ];
 }
 
-class UpdateCatalogItem implements UseCase<CatalogItem, UpdateCatalogItemParams> {
+class UpdateCatalogItem
+    implements UseCase<CatalogItem, UpdateCatalogItemParams> {
   const UpdateCatalogItem(this._repository);
 
   final CatalogRepository _repository;
@@ -110,8 +158,15 @@ class UpdateCatalogItem implements UseCase<CatalogItem, UpdateCatalogItemParams>
     return _repository.updateItem(
       id: params.id,
       name: trimmedName,
+      itemType: params.itemType,
       weight: double.parse(params.weight.toStringAsFixed(3)),
       description: trimmedDesc,
+      process: params.process.trim(),
+      surfaceArea: params.surfaceArea.trim(),
+      micron: params.micron.trim(),
+      unitFormat: params.unitFormat.trim().isEmpty
+          ? 'PCS'
+          : params.unitFormat.trim().toUpperCase(),
     );
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_application_1/core/di/injection_container.dart';
+import 'package:flutter_application_1/core/network/pdf_download_service.dart';
 import 'package:flutter_application_1/core/theme/app_colors.dart';
 import 'package:flutter_application_1/core/theme/app_spacing.dart';
 import 'package:flutter_application_1/core/theme/app_typography.dart';
@@ -14,7 +15,8 @@ import 'package:flutter_application_1/core/widgets/status_pill.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_card.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_dark_header.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_date_field.dart';
-import 'package:flutter_application_1/core/widgets/warehouse_search_bar.dart';
+import 'package:flutter_application_1/core/widgets/warehouse_list_filter_bar.dart';
+import 'package:flutter_application_1/core/widgets/warehouse_sheet.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_skeleton.dart';
 import 'package:flutter_application_1/features/catalog/domain/entities/catalog_item.dart';
 import 'package:flutter_application_1/features/customers/domain/entities/customer.dart';
@@ -39,6 +41,7 @@ class OutwardPage extends StatefulWidget {
 
 class _OutwardPageState extends State<OutwardPage> {
   final _searchController = TextEditingController();
+  int? _downloadingPdfId;
 
   @override
   void dispose() {
@@ -46,40 +49,67 @@ class _OutwardPageState extends State<OutwardPage> {
     super.dispose();
   }
 
+  Future<void> _downloadOutwardPdf(OutwardOrder order, {bool share = false}) async {
+    setState(() => _downloadingPdfId = order.id);
+    final result = await sl<PdfDownloadService>().openRemotePdf(
+      path: '/api/outward/${order.id}/pdf',
+      fileName: '${order.outwardNo}.pdf',
+      share: share,
+    );
+    if (!mounted) return;
+    setState(() => _downloadingPdfId = null);
+    result.fold(
+      onFailure: (f) => showWarehouseAlertBanner(
+        context,
+        title: 'PDF Error',
+        subtitle: f.message,
+      ),
+      onSuccess: (_) {},
+    );
+  }
+
   void _openOrderDetail(OutwardOrder order) {
-    showModalBottomSheet<void>(
+    final outwardBloc = context.read<OutwardBloc>();
+    showWarehouseBottomSheet<void>(
       context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
       builder: (sheetContext) {
-        return SafeArea(
-          child: Container(
-            margin: const EdgeInsets.all(12),
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(24),
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    order.outwardNo,
-                    style: AppTypography.recordId.copyWith(fontSize: 12),
-                  ),
-                  Text(order.customerName, style: AppTypography.sectionTitle),
-                  Text(
+        return SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              WarehouseSheetHeader(
+                title: '${order.outwardNo} · ${order.customerName}',
+                subtitle:
                     'Date: ${order.entryDate}${order.note.isNotEmpty ? ' · ${order.note}' : ''}',
-                    style: AppTypography.meta,
+                trailing: IconButton(
+                  tooltip: 'Download Challan PDF',
+                  onPressed: () {
+                    Navigator.of(sheetContext).pop();
+                    _downloadOutwardPdf(order);
+                  },
+                  icon: const AppLucideIcon(
+                    LucideGlyph.fileText,
+                    size: 20,
+                    color: AppColors.primary,
                   ),
+                ),
+                onClose: () => Navigator.of(sheetContext).maybePop(),
+              ),
                   const SizedBox(height: 16),
                   Text('Dispatched Items & Batch Allocations',
                       style: AppTypography.fieldLabel),
                   const SizedBox(height: 8),
-                  ...order.items.map(
-                    (line) => Container(
+                  ...order.items.map((line) {
+                    final extras = <String>[
+                      if (line.netWeight != null)
+                        'Net ${line.netWeight!.toStringAsFixed(3)}kg',
+                      if (line.grossWeight != null)
+                        'Gross ${line.grossWeight!.toStringAsFixed(3)}kg',
+                      if (line.ctnCount != null)
+                        'CTN ${StockModeX.formatDecimal(line.ctnCount!)}',
+                    ];
+                    return Container(
                       margin: const EdgeInsets.only(bottom: 10),
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
@@ -98,13 +128,21 @@ class _OutwardPageState extends State<OutwardPage> {
                                 ),
                               ),
                               Text(
-                                '${line.mode.formatQty(line.qty)} ${line.mode.label}',
-                                style: AppTypography.cardQuantity,
+                                line.formattedQty,
+                                style: AppTypography.cardQuantity.copyWith(
+                                  fontSize:
+                                      line.mode == StockMode.both ? 12.5 : 16,
+                                ),
                               ),
                             ],
                           ),
                           if (line.description.isNotEmpty)
                             Text(line.description, style: AppTypography.meta),
+                          if (extras.isNotEmpty)
+                            Text(
+                              extras.join(' · '),
+                              style: AppTypography.meta,
+                            ),
                           if (line.allocations.isNotEmpty) ...[
                             const SizedBox(height: 6),
                             Wrap(
@@ -122,7 +160,7 @@ class _OutwardPageState extends State<OutwardPage> {
                                         borderRadius: BorderRadius.circular(8),
                                       ),
                                       child: Text(
-                                        '${alloc.inwardNo} (${alloc.inwardDate}): ${line.mode.formatQty(alloc.qty)} ${line.mode.label}',
+                                        '${alloc.inwardNo} (${alloc.inwardDate}): ${alloc.formattedForMode(line.mode)}',
                                         style: AppTypography.badge
                                             .copyWith(color: AppColors.info),
                                       ),
@@ -133,11 +171,22 @@ class _OutwardPageState extends State<OutwardPage> {
                           ],
                         ],
                       ),
-                    ),
-                  ),
+                    );
+                  }),
                   const SizedBox(height: 12),
                   Row(
                     children: [
+                      Expanded(
+                        child: SecondaryActionButton(
+                          label: 'PDF Challan',
+                          icon: LucideGlyph.download,
+                          onPressed: () {
+                            Navigator.of(sheetContext).pop();
+                            _downloadOutwardPdf(order);
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: SecondaryActionButton(
                           label: 'Delete',
@@ -151,9 +200,7 @@ class _OutwardPageState extends State<OutwardPage> {
                               confirmLabel: 'Delete',
                             );
                             if (ok && mounted) {
-                              context
-                                  .read<OutwardBloc>()
-                                  .add(OutwardOrderDeleted(order.id));
+                              outwardBloc.add(OutwardOrderDeleted(order.id));
                             }
                           },
                         ),
@@ -170,9 +217,7 @@ class _OutwardPageState extends State<OutwardPage> {
                       ),
                     ],
                   ),
-                ],
-              ),
-            ),
+            ],
           ),
         );
       },
@@ -217,10 +262,10 @@ class _OutwardPageState extends State<OutwardPage> {
             children: [
               WarehouseTabHeader(
                 title: 'Outward dispatch',
-                subtitle:
-                    '${state.orders.length} dispatches · ${widget.hubName}',
-                onLogoTap: () =>
-                    context.read<OutwardBloc>().add(const OutwardOrdersLoaded()),
+                subtitle: '${state.orders.length} dispatches · ${widget.hubName}',
+                onLogoTap: () => context
+                    .read<OutwardBloc>()
+                    .add(const OutwardOrdersLoaded()),
               ),
               Expanded(
                 child: RefreshIndicator(
@@ -241,15 +286,34 @@ class _OutwardPageState extends State<OutwardPage> {
                       20,
                     ),
                     children: [
-                      WarehouseSearchBar(
-                        controller: _searchController,
-                        hintText: 'Search outward no, customer or item',
-                        onChanged: (q) => context
+                      WarehouseDatePartyFilterBar(
+                        searchController: _searchController,
+                        searchHint: 'Search outward no, party or item',
+                        onSearchChanged: (q) => context
                             .read<OutwardBloc>()
                             .add(OutwardSearchChanged(q)),
-                        onClear: () => context
+                        onSearchClear: () => context
                             .read<OutwardBloc>()
                             .add(const OutwardSearchChanged('')),
+                        fromDate: state.fromDate,
+                        toDate: state.toDate,
+                        selectedPartyId: state.customerId,
+                        partyFilterLabel: 'All Customer Parties',
+                        parties: context
+                            .watch<CustomerBloc>()
+                            .state
+                            .customerParties
+                            .map((c) => (id: c.id, name: c.name))
+                            .toList(),
+                        onApplyFilters: (from, to, customerId) {
+                          context.read<OutwardBloc>().add(
+                                OutwardDatePartyFilterUpdated(
+                                  fromDate: from,
+                                  toDate: to,
+                                  customerId: customerId,
+                                ),
+                              );
+                        },
                       ),
                       const SizedBox(height: AppSpacing.md),
                       SegmentedFilterBar<OutwardModeFilter>(
@@ -270,6 +334,10 @@ class _OutwardPageState extends State<OutwardPage> {
                             value: OutwardModeFilter.kg,
                             label: 'KG',
                           ),
+                          const FilterSegmentItem(
+                            value: OutwardModeFilter.both,
+                            label: 'BOTH',
+                          ),
                         ],
                       ),
                       const SizedBox(height: AppSpacing.md),
@@ -288,7 +356,7 @@ class _OutwardPageState extends State<OutwardPage> {
                       else if (filtered.isEmpty)
                         WarehouseEmptyCard(
                           title: 'No outward entries found',
-                          subtitle: 'Try another outward no or customer.',
+                          subtitle: 'Try another outward no or party.',
                           actionLabel: 'Clear search',
                           onAction: () {
                             _searchController.clear();
@@ -303,8 +371,7 @@ class _OutwardPageState extends State<OutwardPage> {
                           final summaryLine = order.items.isEmpty
                               ? order.note
                               : order.items
-                                  .map((l) =>
-                                      '${l.itemName}: ${l.mode.formatQty(l.qty)} ${l.mode.label}')
+                                  .map((l) => '${l.itemName}: ${l.formattedQty}')
                                   .join(' · ');
                           final allocCount = order.items.fold<int>(
                             0,
@@ -357,7 +424,27 @@ class _OutwardPageState extends State<OutwardPage> {
                                       ],
                                     ),
                                   ),
-                                  const SizedBox(width: 8),
+                                  const SizedBox(width: 4),
+                                  IconButton(
+                                    tooltip: 'Download Challan PDF',
+                                    onPressed: _downloadingPdfId == order.id
+                                        ? null
+                                        : () => _downloadOutwardPdf(order),
+                                    icon: _downloadingPdfId == order.id
+                                        ? const SizedBox(
+                                            width: 16,
+                                            height: 16,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: AppColors.primary,
+                                            ),
+                                          )
+                                        : const AppLucideIcon(
+                                            LucideGlyph.fileText,
+                                            size: 18,
+                                            color: AppColors.primary,
+                                          ),
+                                  ),
                                   Column(
                                     crossAxisAlignment: CrossAxisAlignment.end,
                                     children: [
@@ -395,17 +482,37 @@ class _EditableOutwardLine {
     this.itemId,
     this.mode = StockMode.pcs,
     String qtyText = '',
+    String pcsQtyText = '',
+    String kgQtyText = '',
+    String netWeightText = '',
+    String grossWeightText = '',
+    String ctnCountText = '',
     String description = '',
   })  : qtyCtrl = TextEditingController(text: qtyText),
+        pcsQtyCtrl = TextEditingController(text: pcsQtyText),
+        kgQtyCtrl = TextEditingController(text: kgQtyText),
+        netWtCtrl = TextEditingController(text: netWeightText),
+        grossWtCtrl = TextEditingController(text: grossWeightText),
+        ctnCtrl = TextEditingController(text: ctnCountText),
         descCtrl = TextEditingController(text: description);
 
   int? itemId;
   StockMode mode;
   final TextEditingController qtyCtrl;
+  final TextEditingController pcsQtyCtrl;
+  final TextEditingController kgQtyCtrl;
+  final TextEditingController netWtCtrl;
+  final TextEditingController grossWtCtrl;
+  final TextEditingController ctnCtrl;
   final TextEditingController descCtrl;
 
   void dispose() {
     qtyCtrl.dispose();
+    pcsQtyCtrl.dispose();
+    kgQtyCtrl.dispose();
+    netWtCtrl.dispose();
+    grossWtCtrl.dispose();
+    ctnCtrl.dispose();
     descCtrl.dispose();
   }
 }
@@ -428,6 +535,7 @@ Future<void> showCreateDispatchSheet(
   final outwardNoCtrl = TextEditingController(text: existing?.outwardNo ?? '');
   final dateCtrl = TextEditingController(text: existing?.entryDate ?? today);
   final noteCtrl = TextEditingController(text: existing?.note ?? '');
+  String expectedInitialOutwardNo = outwardNoCtrl.text;
 
   if (existing == null) {
     sl<GetNextOutwardNumber>()(const NoParams()).then((res) {
@@ -436,6 +544,7 @@ Future<void> showCreateDispatchSheet(
         onSuccess: (nextNo) {
           if (outwardNoCtrl.text.isEmpty) {
             outwardNoCtrl.text = nextNo;
+            expectedInitialOutwardNo = nextNo;
           }
         },
       );
@@ -454,7 +563,16 @@ Future<void> showCreateDispatchSheet(
         (l) => _EditableOutwardLine(
           itemId: l.itemId,
           mode: l.mode,
-          qtyText: l.mode.formatQty(l.qty),
+          qtyText: l.mode == StockMode.both ? '' : l.mode.formatQty(l.qty),
+          pcsQtyText:
+              l.pcsQty > 0 ? StockModeX.formatDecimal(l.pcsQty) : '',
+          kgQtyText: l.kgQty > 0 ? l.kgQty.toStringAsFixed(3) : '',
+          netWeightText:
+              l.netWeight != null ? l.netWeight!.toStringAsFixed(3) : '',
+          grossWeightText:
+              l.grossWeight != null ? l.grossWeight!.toStringAsFixed(3) : '',
+          ctnCountText:
+              l.ctnCount != null ? StockModeX.formatDecimal(l.ctnCount!) : '',
           description: l.description,
         ),
       )
@@ -498,10 +616,37 @@ Future<void> showCreateDispatchSheet(
   );
   const compactPadding = EdgeInsets.symmetric(horizontal: 12, vertical: 12);
 
-  await showModalBottomSheet<void>(
+  final initialDate = dateCtrl.text;
+  final initialNote = noteCtrl.text;
+  final initialCustomerId = selectedCustomerId;
+  final initialLineCount = lines.length;
+  final initialLineSnapshots = lines
+      .map(
+        (l) =>
+            '${l.itemId}:${l.mode.name}:${l.qtyCtrl.text}:${l.pcsQtyCtrl.text}:${l.kgQtyCtrl.text}:${l.netWtCtrl.text}:${l.grossWtCtrl.text}:${l.ctnCtrl.text}:${l.descCtrl.text}',
+      )
+      .toList();
+
+  bool hasUnsavedOutwardChanges() {
+    if (outwardNoCtrl.text != expectedInitialOutwardNo ||
+        dateCtrl.text != initialDate ||
+        noteCtrl.text != initialNote ||
+        selectedCustomerId != initialCustomerId ||
+        lines.length != initialLineCount) {
+      return true;
+    }
+    for (var i = 0; i < lines.length; i++) {
+      final l = lines[i];
+      final snap =
+          '${l.itemId}:${l.mode.name}:${l.qtyCtrl.text}:${l.pcsQtyCtrl.text}:${l.kgQtyCtrl.text}:${l.netWtCtrl.text}:${l.grossWtCtrl.text}:${l.ctnCtrl.text}:${l.descCtrl.text}';
+      if (snap != initialLineSnapshots[i]) return true;
+    }
+    return false;
+  }
+
+  await showWarehouseBottomSheet<void>(
     context: context,
-    backgroundColor: Colors.transparent,
-    isScrollControlled: true,
+    hasUnsavedChanges: hasUnsavedOutwardChanges,
     builder: (sheetContext) {
       return StatefulBuilder(
         builder: (modalContext, setModalState) {
@@ -515,11 +660,13 @@ Future<void> showCreateDispatchSheet(
           return BlocBuilder<CustomerBloc, CustomerState>(
             bloc: customerBloc,
             builder: (modalContext, customerState) {
-              final customers = customerState.customers;
-              final selectedCustomer = customers.cast<Customer?>().firstWhere(
-                    (c) => c?.id == selectedCustomerId,
-                    orElse: () => null,
-                  );
+              // Strictly customer parties only per API rule.
+              final customerParties = customerState.customerParties;
+              final selectedCustomer =
+                  customerParties.cast<Customer?>().firstWhere(
+                        (c) => c?.id == selectedCustomerId,
+                        orElse: () => null,
+                      );
 
               final customerItemsMap = <int, CatalogItem>{
                 if (selectedCustomer != null)
@@ -532,30 +679,18 @@ Future<void> showCreateDispatchSheet(
 
               final inStockIds = availableStock.map((s) => s.itemId).toList();
 
-              return SafeArea(
-                child: Padding(
-                  padding: EdgeInsets.only(
-                    bottom: MediaQuery.of(sheetContext).viewInsets.bottom,
-                  ),
-                  child: Container(
-                    margin: const EdgeInsets.all(12),
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(24),
+              return SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    WarehouseSheetHeader(
+                      title: existing == null
+                          ? 'New Outward Dispatch'
+                          : 'Edit ${existing.outwardNo}',
+                      onClose: () => Navigator.of(sheetContext).maybePop(),
                     ),
-                    child: SingleChildScrollView(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            existing == null
-                                ? 'New Outward Dispatch'
-                                : 'Edit ${existing.outwardNo}',
-                            style: AppTypography.sectionTitle,
-                          ),
-                          const SizedBox(height: 12),
+                    const SizedBox(height: 12),
                           Row(
                             children: [
                               Expanded(
@@ -595,13 +730,13 @@ Future<void> showCreateDispatchSheet(
                               fillColor: AppColors.background,
                               isDense: true,
                               contentPadding: compactPadding,
-                              hintText: 'Select Customer',
+                              hintText: 'Select Customer Party',
                               hintStyle: TextStyle(
                                 fontSize: 12.5,
                                 color: AppColors.textTertiary,
                               ),
                             ),
-                            items: customers
+                            items: customerParties
                                 .map(
                                   (c) => DropdownMenuItem(
                                     value: c.id,
@@ -734,10 +869,18 @@ Future<void> showCreateDispatchSheet(
                                             final name =
                                                 customerItemsMap[id]?.name ??
                                                     'Item #$id';
+                                            final summary = [
+                                              if (s.pcs > 0)
+                                                '${StockModeX.formatDecimal(s.pcs)}p',
+                                              if (s.kg > 0)
+                                                '${s.kg.toStringAsFixed(3)}kg',
+                                              if (s.bothPcs > 0 || s.bothKg > 0)
+                                                'B:${StockModeX.formatDecimal(s.bothPcs)}p/${s.bothKg.toStringAsFixed(2)}kg',
+                                            ].join(' · ');
                                             return DropdownMenuItem(
                                               value: id,
                                               child: Text(
-                                                '$name (${s.pcs}p / ${s.kg.toStringAsFixed(3)}kg)',
+                                                '$name ($summary)',
                                                 style: fieldStyle,
                                                 overflow: TextOverflow.ellipsis,
                                               ),
@@ -750,10 +893,17 @@ Future<void> showCreateDispatchSheet(
                                               if (val != null) {
                                                 final s = stockByItem[val];
                                                 if (s != null) {
-                                                  if (s.pcs > 0 && s.kg <= 0) {
+                                                  if (s.bothPcs > 0 &&
+                                                      s.pcs <= 0 &&
+                                                      s.kg <= 0) {
+                                                    line.mode = StockMode.both;
+                                                  } else if (s.pcs > 0 &&
+                                                      s.kg <= 0 &&
+                                                      s.bothPcs <= 0) {
                                                     line.mode = StockMode.pcs;
                                                   } else if (s.kg > 0 &&
-                                                      s.pcs <= 0) {
+                                                      s.pcs <= 0 &&
+                                                      s.bothKg <= 0) {
                                                     line.mode = StockMode.kg;
                                                   }
                                                 }
@@ -780,7 +930,7 @@ Future<void> showCreateDispatchSheet(
                                   if (stock != null) ...[
                                     const SizedBox(height: 6),
                                     Text(
-                                      'In stock: ${stock.pcs} pcs / ${stock.kg.toStringAsFixed(3)} kg',
+                                      'Stock: ${StockModeX.formatDecimal(stock.pcs)} pcs · ${stock.kg.toStringAsFixed(3)} kg · Both: ${StockModeX.formatDecimal(stock.bothPcs)} pcs / ${stock.bothKg.toStringAsFixed(3)} kg',
                                       style: AppTypography.recordId,
                                     ),
                                   ],
@@ -797,7 +947,8 @@ Future<void> showCreateDispatchSheet(
                                             filled: true,
                                             fillColor: AppColors.surface,
                                             isDense: true,
-                                            contentPadding: EdgeInsets.symmetric(
+                                            contentPadding:
+                                                EdgeInsets.symmetric(
                                               horizontal: 10,
                                               vertical: 12,
                                             ),
@@ -811,6 +962,11 @@ Future<void> showCreateDispatchSheet(
                                               value: StockMode.kg,
                                               child: Text('KG', style: fieldStyle),
                                             ),
+                                            DropdownMenuItem(
+                                              value: StockMode.both,
+                                              child:
+                                                  Text('BOTH', style: fieldStyle),
+                                            ),
                                           ],
                                           onChanged: (m) {
                                             if (m != null) {
@@ -823,24 +979,134 @@ Future<void> showCreateDispatchSheet(
                                         ),
                                       ),
                                       const SizedBox(width: 8),
+                                      if (line.mode == StockMode.both) ...[
+                                        Expanded(
+                                          child: TextField(
+                                            controller: line.pcsQtyCtrl,
+                                            style: fieldStyle,
+                                            keyboardType: const TextInputType
+                                                .numberWithOptions(
+                                              decimal: true,
+                                            ),
+                                            decoration: const InputDecoration(
+                                              filled: true,
+                                              fillColor: AppColors.surface,
+                                              isDense: true,
+                                              contentPadding: compactPadding,
+                                              hintText: 'PCS qty',
+                                              hintStyle: TextStyle(
+                                                fontSize: 12,
+                                                color: AppColors.textTertiary,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Expanded(
+                                          child: TextField(
+                                            controller: line.kgQtyCtrl,
+                                            style: fieldStyle,
+                                            keyboardType: const TextInputType
+                                                .numberWithOptions(
+                                              decimal: true,
+                                            ),
+                                            decoration: const InputDecoration(
+                                              filled: true,
+                                              fillColor: AppColors.surface,
+                                              isDense: true,
+                                              contentPadding: compactPadding,
+                                              hintText: 'KG qty',
+                                              hintStyle: TextStyle(
+                                                fontSize: 12,
+                                                color: AppColors.textTertiary,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ] else
+                                        Expanded(
+                                          child: TextField(
+                                            controller: line.qtyCtrl,
+                                            style: fieldStyle,
+                                            keyboardType: const TextInputType
+                                                .numberWithOptions(
+                                              decimal: true,
+                                            ),
+                                            decoration: InputDecoration(
+                                              filled: true,
+                                              fillColor: AppColors.surface,
+                                              isDense: true,
+                                              contentPadding: compactPadding,
+                                              hintText:
+                                                  line.mode == StockMode.pcs
+                                                      ? 'PCS qty'
+                                                      : 'Weight (kg)',
+                                              hintStyle: const TextStyle(
+                                                fontSize: 12.5,
+                                                color: AppColors.textTertiary,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Row(
+                                    children: [
                                       Expanded(
                                         child: TextField(
-                                          controller: line.qtyCtrl,
+                                          controller: line.netWtCtrl,
                                           style: fieldStyle,
-                                          keyboardType: TextInputType
-                                              .numberWithOptions(
-                                            decimal: line.mode == StockMode.kg,
-                                          ),
-                                          decoration: InputDecoration(
+                                          keyboardType: const TextInputType
+                                              .numberWithOptions(decimal: true),
+                                          decoration: const InputDecoration(
                                             filled: true,
                                             fillColor: AppColors.surface,
                                             isDense: true,
                                             contentPadding: compactPadding,
-                                            hintText: line.mode == StockMode.pcs
-                                                ? 'Whole qty'
-                                                : 'Weight (kg)',
-                                            hintStyle: const TextStyle(
-                                              fontSize: 12.5,
+                                            hintText: 'Net Wt',
+                                            hintStyle: TextStyle(
+                                              fontSize: 12,
+                                              color: AppColors.textTertiary,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Expanded(
+                                        child: TextField(
+                                          controller: line.grossWtCtrl,
+                                          style: fieldStyle,
+                                          keyboardType: const TextInputType
+                                              .numberWithOptions(decimal: true),
+                                          decoration: const InputDecoration(
+                                            filled: true,
+                                            fillColor: AppColors.surface,
+                                            isDense: true,
+                                            contentPadding: compactPadding,
+                                            hintText: 'Gross Wt',
+                                            hintStyle: TextStyle(
+                                              fontSize: 12,
+                                              color: AppColors.textTertiary,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Expanded(
+                                        child: TextField(
+                                          controller: line.ctnCtrl,
+                                          style: fieldStyle,
+                                          keyboardType: const TextInputType
+                                              .numberWithOptions(decimal: true),
+                                          decoration: const InputDecoration(
+                                            filled: true,
+                                            fillColor: AppColors.surface,
+                                            isDense: true,
+                                            contentPadding: compactPadding,
+                                            hintText: 'CTN',
+                                            hintStyle: TextStyle(
+                                              fontSize: 12,
                                               color: AppColors.textTertiary,
                                             ),
                                           ),
@@ -885,7 +1151,7 @@ Future<void> showCreateDispatchSheet(
                                 child: SecondaryActionButton(
                                   label: 'Cancel',
                                   onPressed: () =>
-                                      Navigator.of(sheetContext).pop(),
+                                      Navigator.of(sheetContext).maybePop(),
                                 ),
                               ),
                               const SizedBox(width: 10),
@@ -900,7 +1166,7 @@ Future<void> showCreateDispatchSheet(
                                         selectedCustomerId! <= 0) {
                                       setModalState(() {
                                         validationError =
-                                            'Please select a customer.';
+                                            'Please select a customer party.';
                                       });
                                       return;
                                     }
@@ -911,42 +1177,62 @@ Future<void> showCreateDispatchSheet(
                                       });
                                       return;
                                     }
-                                    final inputs = lines
-                                        .map(
-                                          (l) => OutwardLineInput(
-                                            itemId: l.itemId ?? 0,
-                                            description: l.descCtrl.text.trim(),
-                                            mode: l.mode,
-                                            qty: double.tryParse(
-                                                    l.qtyCtrl.text.trim()) ??
-                                                0,
-                                          ),
-                                        )
-                                        .toList();
-                                    for (final input in inputs) {
-                                      if (input.itemId <= 0) {
+
+                                    final inputs = <OutwardLineInput>[];
+                                    for (final l in lines) {
+                                      final itemId = l.itemId ?? 0;
+                                      if (itemId <= 0) {
                                         setModalState(() {
                                           validationError =
                                               'Please select an available item for each line.';
                                         });
                                         return;
                                       }
-                                      if (input.qty <= 0) {
+                                      final pcsVal = double.tryParse(
+                                              l.pcsQtyCtrl.text.trim()) ??
+                                          0.0;
+                                      final kgVal = double.tryParse(
+                                              l.kgQtyCtrl.text.trim()) ??
+                                          0.0;
+                                      final qtyVal = double.tryParse(
+                                              l.qtyCtrl.text.trim()) ??
+                                          0.0;
+                                      if (l.mode == StockMode.both) {
+                                        if (pcsVal <= 0 || kgVal <= 0) {
+                                          setModalState(() {
+                                            validationError =
+                                                'BOTH mode requires both PCS and KG > 0.';
+                                          });
+                                          return;
+                                        }
+                                      } else if (qtyVal <= 0) {
                                         setModalState(() {
                                           validationError =
                                               'Quantity must be greater than zero.';
                                         });
                                         return;
                                       }
-                                      if (input.mode == StockMode.pcs &&
-                                          input.qty !=
-                                              input.qty.roundToDouble()) {
-                                        setModalState(() {
-                                          validationError =
-                                              'PCS mode requires whole integer quantities.';
-                                        });
-                                        return;
-                                      }
+                                      inputs.add(
+                                        OutwardLineInput(
+                                          itemId: itemId,
+                                          description: l.descCtrl.text.trim(),
+                                          mode: l.mode,
+                                          qty: l.mode == StockMode.both
+                                              ? pcsVal
+                                              : qtyVal,
+                                          pcsQty: pcsVal,
+                                          kgQty: kgVal,
+                                          netWeight: double.tryParse(
+                                            l.netWtCtrl.text.trim(),
+                                          ),
+                                          grossWeight: double.tryParse(
+                                            l.grossWtCtrl.text.trim(),
+                                          ),
+                                          ctnCount: double.tryParse(
+                                            l.ctnCtrl.text.trim(),
+                                          ),
+                                        ),
+                                      );
                                     }
 
                                     if (existing == null) {
@@ -977,10 +1263,7 @@ Future<void> showCreateDispatchSheet(
                               ),
                             ],
                           ),
-                        ],
-                      ),
-                    ),
-                  ),
+                  ],
                 ),
               );
             },

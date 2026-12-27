@@ -5,7 +5,7 @@ import 'package:flutter_application_1/core/utils/stock_mode.dart';
 import 'package:flutter_application_1/features/outward/domain/entities/outward_order.dart';
 import 'package:flutter_application_1/features/outward/domain/usecases/manage_outward_orders.dart';
 
-enum OutwardModeFilter { all, pcs, kg }
+enum OutwardModeFilter { all, pcs, kg, both }
 
 sealed class OutwardEvent extends Equatable {
   const OutwardEvent();
@@ -32,6 +32,21 @@ final class OutwardModeFilterChanged extends OutwardEvent {
 
   @override
   List<Object?> get props => [filter];
+}
+
+final class OutwardDatePartyFilterUpdated extends OutwardEvent {
+  const OutwardDatePartyFilterUpdated({
+    this.fromDate = '',
+    this.toDate = '',
+    this.customerId,
+  });
+
+  final String fromDate;
+  final String toDate;
+  final int? customerId;
+
+  @override
+  List<Object?> get props => [fromDate, toDate, customerId];
 }
 
 final class OutwardOrderCreated extends OutwardEvent {
@@ -90,6 +105,9 @@ class OutwardState extends Equatable {
     this.orders = const [],
     this.filter = OutwardModeFilter.all,
     this.searchQuery = '',
+    this.fromDate = '',
+    this.toDate = '',
+    this.customerId,
     this.activeActionId,
     this.bannerTitle,
     this.bannerTick = 0,
@@ -101,11 +119,17 @@ class OutwardState extends Equatable {
   final List<OutwardOrder> orders;
   final OutwardModeFilter filter;
   final String searchQuery;
+  final String fromDate;
+  final String toDate;
+  final int? customerId;
   final int? activeActionId;
   final String? bannerTitle;
   final int bannerTick;
   final String? errorMessage;
   final int errorTick;
+
+  bool get hasRemoteFilter =>
+      fromDate.isNotEmpty || toDate.isNotEmpty || customerId != null;
 
   List<OutwardOrder> get filteredOrders {
     final q = searchQuery.trim().toLowerCase();
@@ -114,6 +138,7 @@ class OutwardState extends Equatable {
         OutwardModeFilter.all => true,
         OutwardModeFilter.pcs => o.items.any((l) => l.mode == StockMode.pcs),
         OutwardModeFilter.kg => o.items.any((l) => l.mode == StockMode.kg),
+        OutwardModeFilter.both => o.items.any((l) => l.mode == StockMode.both),
       };
       if (!matchesFilter) return false;
       if (q.isEmpty) return true;
@@ -129,6 +154,10 @@ class OutwardState extends Equatable {
     List<OutwardOrder>? orders,
     OutwardModeFilter? filter,
     String? searchQuery,
+    String? fromDate,
+    String? toDate,
+    int? customerId,
+    bool clearCustomer = false,
     int? activeActionId,
     bool clearActiveAction = false,
     String? bannerTitle,
@@ -142,6 +171,9 @@ class OutwardState extends Equatable {
       orders: orders ?? this.orders,
       filter: filter ?? this.filter,
       searchQuery: searchQuery ?? this.searchQuery,
+      fromDate: fromDate ?? this.fromDate,
+      toDate: toDate ?? this.toDate,
+      customerId: clearCustomer ? null : (customerId ?? this.customerId),
       activeActionId:
           clearActiveAction ? null : (activeActionId ?? this.activeActionId),
       bannerTitle: bannerTitle ?? this.bannerTitle,
@@ -157,6 +189,9 @@ class OutwardState extends Equatable {
         orders,
         filter,
         searchQuery,
+        fromDate,
+        toDate,
+        customerId,
         activeActionId,
         bannerTitle,
         bannerTick,
@@ -176,6 +211,7 @@ class OutwardBloc extends Bloc<OutwardEvent, OutwardState> {
     on<OutwardOrdersLoaded>(_onLoaded);
     on<OutwardSearchChanged>(_onSearchChanged);
     on<OutwardModeFilterChanged>(_onFilterChanged);
+    on<OutwardDatePartyFilterUpdated>(_onDatePartyFilterUpdated);
     on<OutwardOrderCreated>(_onOrderCreated);
     on<OutwardOrderUpdated>(_onOrderUpdated);
     on<OutwardOrderDeleted>(_onOrderDeleted);
@@ -194,7 +230,13 @@ class OutwardBloc extends Bloc<OutwardEvent, OutwardState> {
     if (state.orders.isEmpty) {
       emit(state.copyWith(status: OutwardLoadStatus.loading, clearError: true));
     }
-    final result = await _getOrders();
+    final result = state.hasRemoteFilter
+        ? await _getOrders.fetchFiltered(
+            from: state.fromDate.isEmpty ? null : state.fromDate,
+            to: state.toDate.isEmpty ? null : state.toDate,
+            customerId: state.customerId,
+          )
+        : await _getOrders();
     result.fold(
       onFailure: (failure) => emit(
         state.copyWith(
@@ -212,7 +254,10 @@ class OutwardBloc extends Bloc<OutwardEvent, OutwardState> {
     );
   }
 
-  void _onSearchChanged(OutwardSearchChanged event, Emitter<OutwardState> emit) {
+  void _onSearchChanged(
+    OutwardSearchChanged event,
+    Emitter<OutwardState> emit,
+  ) {
     emit(state.copyWith(searchQuery: event.query));
   }
 
@@ -221,6 +266,21 @@ class OutwardBloc extends Bloc<OutwardEvent, OutwardState> {
     Emitter<OutwardState> emit,
   ) {
     emit(state.copyWith(filter: event.filter));
+  }
+
+  Future<void> _onDatePartyFilterUpdated(
+    OutwardDatePartyFilterUpdated event,
+    Emitter<OutwardState> emit,
+  ) async {
+    emit(
+      state.copyWith(
+        fromDate: event.fromDate,
+        toDate: event.toDate,
+        customerId: event.customerId,
+        clearCustomer: event.customerId == null,
+      ),
+    );
+    await _onLoaded(const OutwardOrdersLoaded(), emit);
   }
 
   Future<void> _onOrderCreated(

@@ -9,8 +9,15 @@ class InwardLineItemModel {
     required this.description,
     required this.mode,
     required this.qty,
+    required this.pcsQty,
+    required this.kgQty,
     required this.remainingQty,
+    required this.remainingPcs,
+    required this.remainingKg,
     required this.usedQty,
+    this.netWeight,
+    this.grossWeight,
+    this.ctnCount,
   });
 
   final int? id;
@@ -20,21 +27,39 @@ class InwardLineItemModel {
   final String description;
   final StockMode mode;
   final double qty;
+  final double pcsQty;
+  final double kgQty;
   final double remainingQty;
+  final double remainingPcs;
+  final double remainingKg;
   final double usedQty;
+  final double? netWeight;
+  final double? grossWeight;
+  final double? ctnCount;
 
   factory InwardLineItemModel.fromJson(Map<String, dynamic> json) {
-    final modeStr = (json['mode'] ?? 'pcs').toString().toLowerCase();
+    final mode = StockModeX.fromApi(json['mode']?.toString());
+    final qty = _asDouble(json['qty']);
+    final pcsQty = _asDouble(json['pcsQty']);
+    final kgQty = _asDouble(json['kgQty']);
+    final remQty = _asDouble(json['remainingQty']);
     return InwardLineItemModel(
       id: json['id'] == null ? null : _asInt(json['id']),
       itemId: _asInt(json['itemId']),
       itemName: (json['itemName'] ?? '').toString(),
       itemWeight: _asDouble(json['itemWeight']),
       description: (json['description'] ?? '').toString(),
-      mode: modeStr == 'kg' ? StockMode.kg : StockMode.pcs,
-      qty: _asDouble(json['qty']),
-      remainingQty: _asDouble(json['remainingQty']),
+      mode: mode,
+      qty: qty,
+      pcsQty: pcsQty > 0 ? pcsQty : (mode == StockMode.both ? qty : 0.0),
+      kgQty: kgQty,
+      remainingQty: remQty,
+      remainingPcs: _asDouble(json['remainingPcs']),
+      remainingKg: _asDouble(json['remainingKg']),
       usedQty: _asDouble(json['usedQty']),
+      netWeight: _asNullableDouble(json['netWeight']),
+      grossWeight: _asNullableDouble(json['grossWeight']),
+      ctnCount: _asNullableDouble(json['ctnCount']),
     );
   }
 
@@ -47,8 +72,15 @@ class InwardLineItemModel {
       description: description,
       mode: mode,
       qty: qty,
+      pcsQty: pcsQty,
+      kgQty: kgQty,
       remainingQty: remainingQty,
+      remainingPcs: remainingPcs,
+      remainingKg: remainingKg,
       usedQty: usedQty,
+      netWeight: netWeight,
+      grossWeight: grossWeight,
+      ctnCount: ctnCount,
     );
   }
 
@@ -57,6 +89,13 @@ class InwardLineItemModel {
 
   static double _asDouble(dynamic v) =>
       v is double ? v : (v is num ? v.toDouble() : double.tryParse(v?.toString() ?? '') ?? 0.0);
+
+  static double? _asNullableDouble(dynamic v) {
+    if (v == null) return null;
+    if (v is double) return v;
+    if (v is num) return v.toDouble();
+    return double.tryParse(v.toString());
+  }
 }
 
 class InwardReceiptModel {

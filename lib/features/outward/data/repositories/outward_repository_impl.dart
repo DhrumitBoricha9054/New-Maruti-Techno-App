@@ -10,9 +10,19 @@ class OutwardRepositoryImpl implements OutwardRepository {
   final OutwardRemoteDataSource _remoteDataSource;
 
   @override
-  Future<Result<List<OutwardOrder>>> getOrders({String? search}) async {
+  Future<Result<List<OutwardOrder>>> getOrders({
+    String? search,
+    String? from,
+    String? to,
+    int? customerId,
+  }) async {
     try {
-      final models = await _remoteDataSource.getOrders(search: search);
+      final models = await _remoteDataSource.getOrders(
+        search: search,
+        from: from,
+        to: to,
+        customerId: customerId,
+      );
       return Success(models.map((m) => m.toEntity()).toList());
     } catch (e) {
       return FailureResult(mapExceptionToFailure(e));
