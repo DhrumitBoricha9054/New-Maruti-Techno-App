@@ -15,6 +15,20 @@ class GetCatalogItems implements UseCase<List<CatalogItem>, String?> {
   }
 }
 
+class GetPlatingProcesses
+    implements UseCase<List<PlatingProcessOption>, NoParams> {
+  const GetPlatingProcesses(this._repository);
+
+  final CatalogRepository _repository;
+
+  @override
+  Future<Result<List<PlatingProcessOption>>> call([
+    NoParams params = const NoParams(),
+  ]) {
+    return _repository.getPlatingProcesses();
+  }
+}
+
 class CreateCatalogItemParams extends Equatable {
   const CreateCatalogItemParams({
     required this.name,

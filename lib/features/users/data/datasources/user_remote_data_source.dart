@@ -9,6 +9,7 @@ abstract interface class UserRemoteDataSource {
     required String fullName,
     required String password,
     required String role,
+    String platform = 'both',
     bool isActive = true,
     List<String>? pageAccess,
   });
@@ -17,6 +18,7 @@ abstract interface class UserRemoteDataSource {
     required int id,
     required String fullName,
     required String role,
+    String? platform,
     required bool isActive,
     required List<String> pageAccess,
   });
@@ -59,6 +61,7 @@ class UserRemoteDataSourceImpl implements UserRemoteDataSource {
     required String fullName,
     required String password,
     required String role,
+    String platform = 'both',
     bool isActive = true,
     List<String>? pageAccess,
   }) async {
@@ -69,6 +72,7 @@ class UserRemoteDataSourceImpl implements UserRemoteDataSource {
         'fullName': fullName,
         'password': password,
         'role': role,
+        'platform': platform,
         'isActive': isActive,
         'pageAccess': ?pageAccess,
       },
@@ -83,6 +87,7 @@ class UserRemoteDataSourceImpl implements UserRemoteDataSource {
     required int id,
     required String fullName,
     required String role,
+    String? platform,
     required bool isActive,
     required List<String> pageAccess,
   }) async {
@@ -91,6 +96,7 @@ class UserRemoteDataSourceImpl implements UserRemoteDataSource {
       data: {
         'fullName': fullName,
         'role': role,
+        'platform': ?platform,
         'isActive': isActive,
         'pageAccess': pageAccess,
       },

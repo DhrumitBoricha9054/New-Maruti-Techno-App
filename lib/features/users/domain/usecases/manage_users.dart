@@ -31,6 +31,7 @@ class CreateUserParams extends Equatable {
     required this.fullName,
     required this.password,
     required this.role,
+    this.platform = 'both',
     this.isActive = true,
     this.pageAccess,
   });
@@ -39,11 +40,20 @@ class CreateUserParams extends Equatable {
   final String fullName;
   final String password;
   final String role;
+  final String platform;
   final bool isActive;
   final List<String>? pageAccess;
 
   @override
-  List<Object?> get props => [username, fullName, password, role, isActive, pageAccess];
+  List<Object?> get props => [
+        username,
+        fullName,
+        password,
+        role,
+        platform,
+        isActive,
+        pageAccess,
+      ];
 }
 
 class CreateUser implements UseCase<AppUser, CreateUserParams> {
@@ -82,6 +92,7 @@ class CreateUser implements UseCase<AppUser, CreateUserParams> {
       fullName: fullName,
       password: params.password,
       role: params.role,
+      platform: params.platform,
       isActive: params.isActive,
       pageAccess: params.pageAccess,
     );
@@ -93,6 +104,7 @@ class UpdateUserParams extends Equatable {
     required this.id,
     required this.fullName,
     required this.role,
+    this.platform,
     required this.isActive,
     required this.pageAccess,
   });
@@ -100,11 +112,13 @@ class UpdateUserParams extends Equatable {
   final int id;
   final String fullName;
   final String role;
+  final String? platform;
   final bool isActive;
   final List<String> pageAccess;
 
   @override
-  List<Object?> get props => [id, fullName, role, isActive, pageAccess];
+  List<Object?> get props =>
+      [id, fullName, role, platform, isActive, pageAccess];
 }
 
 class UpdateUser implements UseCase<AppUser, UpdateUserParams> {
@@ -123,6 +137,7 @@ class UpdateUser implements UseCase<AppUser, UpdateUserParams> {
       id: params.id,
       fullName: params.fullName.trim(),
       role: params.role,
+      platform: params.platform,
       isActive: params.isActive,
       pageAccess: params.pageAccess,
     );

@@ -16,6 +16,8 @@ import 'package:flutter_application_1/core/widgets/warehouse_dark_header.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_search_bar.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_sheet.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_skeleton.dart';
+import 'package:flutter_application_1/features/auth/domain/entities/user_session.dart';
+import 'package:flutter_application_1/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:flutter_application_1/features/catalog/domain/entities/catalog_item.dart';
 import 'package:flutter_application_1/features/inventory/domain/entities/inventory_item.dart';
 import 'package:flutter_application_1/features/inventory/domain/usecases/manage_inventory.dart';
@@ -51,7 +53,7 @@ class _InventoryPageState extends State<InventoryPage> {
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 18),
       builder: (sheetContext) {
         return FutureBuilder(
-          future: sl<GetInventoryHistory>()(item.id),
+          future: sl<GetInventoryHistoryDetail>()(item.id),
           builder: (context, snapshot) {
             return ConstrainedBox(
               constraints: BoxConstraints(
@@ -79,8 +81,10 @@ class _InventoryPageState extends State<InventoryPage> {
                       else
                         snapshot.data!.fold(
                           onFailure: (f) => Text(f.message, style: AppTypography.meta),
-                          onSuccess: (entries) {
-                            if (entries.isEmpty) {
+                          onSuccess: (detail) {
+                            final entries = detail.history;
+                            final batches = detail.batches;
+                            if (entries.isEmpty && batches.isEmpty) {
                               return Padding(
                                 padding: const EdgeInsets.symmetric(vertical: 20),
                                 child: Text(
@@ -91,74 +95,153 @@ class _InventoryPageState extends State<InventoryPage> {
                             }
                             return Flexible(
                               child: SingleChildScrollView(
-                                child: SingleChildScrollView(
-                                  scrollDirection: Axis.horizontal,
-                                  child: DataTable(
-                                    columnSpacing: 14,
-                                    horizontalMargin: 8,
-                                    headingRowHeight: 34,
-                                    dataRowMinHeight: 36,
-                                    dataRowMaxHeight: 52,
-                                    headingTextStyle:
-                                        AppTypography.meta.copyWith(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.textPrimary,
-                                    ),
-                                    dataTextStyle: AppTypography.meta.copyWith(
-                                      fontSize: 11,
-                                      color: AppColors.textPrimary,
-                                    ),
-                                    columns: const [
-                                      DataColumn(label: Text('Action')),
-                                      DataColumn(label: Text('Change')),
-                                      DataColumn(label: Text('Balance')),
-                                      DataColumn(label: Text('Ref / Note')),
-                                      DataColumn(label: Text('User')),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    if (batches.isNotEmpty) ...[
+                                      Text(
+                                        'PI Purchase Batches (${batches.length})',
+                                        style: AppTypography.fieldLabel,
+                                      ),
+                                      const SizedBox(height: 6),
+                                      ...batches.map(
+                                        (b) => Container(
+                                          margin: const EdgeInsets.only(bottom: 6),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 8,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: AppColors.background,
+                                            borderRadius:
+                                                BorderRadius.circular(10),
+                                          ),
+                                          child: Row(
+                                            children: [
+                                              Expanded(
+                                                child: Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    Text(
+                                                      [
+                                                        if (b.challanNo
+                                                            .isNotEmpty)
+                                                          b.challanNo
+                                                        else
+                                                          'Batch #${b.id}',
+                                                        if (b.entryDate
+                                                            .isNotEmpty)
+                                                          b.entryDate,
+                                                      ].join(' · '),
+                                                      style: AppTypography
+                                                          .cardTitle,
+                                                    ),
+                                                    if (b.supplierName
+                                                            .isNotEmpty ||
+                                                        b.rate > 0)
+                                                      Text(
+                                                        [
+                                                          if (b.supplierName
+                                                              .isNotEmpty)
+                                                            b.supplierName,
+                                                          if (b.rate > 0)
+                                                            '₹${b.rate.toStringAsFixed(2)}/${b.unitFormat}',
+                                                        ].join(' · '),
+                                                        style:
+                                                            AppTypography.meta,
+                                                      ),
+                                                  ],
+                                                ),
+                                              ),
+                                              StatusPill(
+                                                label:
+                                                    '${StockModeX.formatDecimal(b.remainingQty)} / ${StockModeX.formatDecimal(b.initialQty)} ${b.unitFormat}',
+                                                tone: b.remainingQty > 0
+                                                    ? StatusTone.success
+                                                    : StatusTone.neutral,
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 10),
                                     ],
-                                    rows: entries.map((e) {
-                                      final sign = e.qtyChange >= 0 ? '+' : '';
-                                      return DataRow(
-                                        cells: [
-                                          DataCell(Text(e.actionLabel)),
-                                          DataCell(
-                                            Text(
-                                              '$sign${StockModeX.formatDecimal(e.qtyChange)}',
-                                              style: TextStyle(
-                                                fontWeight: FontWeight.w700,
-                                                color: e.qtyChange >= 0
-                                                    ? AppColors.success
-                                                    : AppColors.critical,
-                                              ),
-                                            ),
+                                    if (entries.isNotEmpty)
+                                      SingleChildScrollView(
+                                        scrollDirection: Axis.horizontal,
+                                        child: DataTable(
+                                          columnSpacing: 14,
+                                          horizontalMargin: 8,
+                                          headingRowHeight: 34,
+                                          dataRowMinHeight: 36,
+                                          dataRowMaxHeight: 52,
+                                          headingTextStyle:
+                                              AppTypography.meta.copyWith(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                            color: AppColors.textPrimary,
                                           ),
-                                          DataCell(
-                                            Text(
-                                              StockModeX.formatDecimal(
-                                                e.balanceAfter,
-                                              ),
-                                            ),
+                                          dataTextStyle:
+                                              AppTypography.meta.copyWith(
+                                            fontSize: 11,
+                                            color: AppColors.textPrimary,
                                           ),
-                                          DataCell(
-                                            Text(
-                                              [
-                                                if (e.refLabel.isNotEmpty)
-                                                  e.refLabel,
-                                                if (e.note.isNotEmpty) e.note,
-                                              ].join(' · '),
-                                            ),
-                                          ),
-                                          DataCell(
-                                            Text(
-                                              e.fullName.isEmpty
-                                                  ? '-'
-                                                  : e.fullName,
-                                            ),
-                                          ),
-                                        ],
-                                      );
-                                    }).toList(),
-                                  ),
+                                          columns: const [
+                                            DataColumn(label: Text('Action')),
+                                            DataColumn(label: Text('Change')),
+                                            DataColumn(label: Text('Balance')),
+                                            DataColumn(label: Text('Ref / Note')),
+                                            DataColumn(label: Text('User')),
+                                          ],
+                                          rows: entries.map((e) {
+                                            final sign =
+                                                e.qtyChange >= 0 ? '+' : '';
+                                            return DataRow(
+                                              cells: [
+                                                DataCell(Text(e.actionLabel)),
+                                                DataCell(
+                                                  Text(
+                                                    '$sign${StockModeX.formatDecimal(e.qtyChange)}',
+                                                    style: TextStyle(
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                      color: e.qtyChange >= 0
+                                                          ? AppColors.success
+                                                          : AppColors.critical,
+                                                    ),
+                                                  ),
+                                                ),
+                                                DataCell(
+                                                  Text(
+                                                    StockModeX.formatDecimal(
+                                                      e.balanceAfter,
+                                                    ),
+                                                  ),
+                                                ),
+                                                DataCell(
+                                                  Text(
+                                                    [
+                                                      if (e.refLabel.isNotEmpty)
+                                                        e.refLabel,
+                                                      if (e.note.isNotEmpty)
+                                                        e.note,
+                                                    ].join(' · '),
+                                                  ),
+                                                ),
+                                                DataCell(
+                                                  Text(
+                                                    e.fullName.isEmpty
+                                                        ? '-'
+                                                        : e.fullName,
+                                                  ),
+                                                ),
+                                              ],
+                                            );
+                                          }).toList(),
+                                        ),
+                                      ),
+                                  ],
                                 ),
                               ),
                             );
@@ -175,7 +258,13 @@ class _InventoryPageState extends State<InventoryPage> {
 
   Future<void> _openAdjustSheet(InventoryStockItem item) async {
     final bloc = context.read<InventoryBloc>();
-    String direction = 'add';
+    UserSession? session;
+    try {
+      session = context.read<AuthBloc>().state.session;
+    } catch (_) {}
+    final canAddStock =
+        session == null || session.hasAccess(PageAccessKey.inventory);
+    String direction = canAddStock ? 'add' : 'minus';
     final qtyCtrl = TextEditingController();
     final noteCtrl = TextEditingController();
 
@@ -197,20 +286,26 @@ class _InventoryPageState extends State<InventoryPage> {
                     onClose: () => Navigator.of(sheetContext).maybePop(),
                   ),
                   const SizedBox(height: 12),
-                  SegmentedFilterBar<String>(
-                    selected: direction,
-                    onSelected: (v) => setModalState(() => direction = v),
-                    items: const [
-                      FilterSegmentItem(
-                        value: 'add',
-                        label: 'Add Stock (+)',
-                      ),
-                      FilterSegmentItem(
-                        value: 'minus',
-                        label: 'Deduct (-)',
-                      ),
-                    ],
-                  ),
+                  if (canAddStock)
+                    SegmentedFilterBar<String>(
+                      selected: direction,
+                      onSelected: (v) => setModalState(() => direction = v),
+                      items: const [
+                        FilterSegmentItem(
+                          value: 'add',
+                          label: 'Add Stock (+)',
+                        ),
+                        FilterSegmentItem(
+                          value: 'minus',
+                          label: 'Deduct (-)',
+                        ),
+                      ],
+                    )
+                  else
+                    const StatusPill(
+                      label: 'Outward Stock Deduct Shortcut (-)',
+                      tone: StatusTone.warning,
+                    ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: qtyCtrl,

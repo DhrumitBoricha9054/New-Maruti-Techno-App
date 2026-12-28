@@ -40,6 +40,16 @@ class OutwardRepositoryImpl implements OutwardRepository {
   }
 
   @override
+  Future<Result<List<int>>> getOpenCustomerIds() async {
+    try {
+      final ids = await _remoteDataSource.getOpenCustomerIds();
+      return Success(ids);
+    } catch (e) {
+      return FailureResult(mapExceptionToFailure(e));
+    }
+  }
+
+  @override
   Future<Result<List<AvailableCustomerStock>>> getAvailableStock({
     required int customerId,
     int? excludeOutwardId,

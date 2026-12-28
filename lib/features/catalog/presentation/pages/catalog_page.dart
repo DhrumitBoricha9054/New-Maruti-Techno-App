@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_application_1/core/di/injection_container.dart';
 import 'package:flutter_application_1/core/theme/app_colors.dart';
 import 'package:flutter_application_1/core/theme/app_spacing.dart';
 import 'package:flutter_application_1/core/theme/app_typography.dart';
+import 'package:flutter_application_1/core/usecase/usecase.dart';
+import 'package:flutter_application_1/core/utils/stock_mode.dart';
 import 'package:flutter_application_1/core/widgets/app_buttons.dart';
 import 'package:flutter_application_1/core/widgets/lucide_icon.dart';
 import 'package:flutter_application_1/core/widgets/segmented_filter_bar.dart';
@@ -14,6 +17,7 @@ import 'package:flutter_application_1/core/widgets/warehouse_search_bar.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_sheet.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_skeleton.dart';
 import 'package:flutter_application_1/features/catalog/domain/entities/catalog_item.dart';
+import 'package:flutter_application_1/features/catalog/domain/usecases/manage_catalog_items.dart';
 import 'package:flutter_application_1/features/catalog/presentation/bloc/catalog_bloc.dart';
 
 class CatalogPage extends StatefulWidget {
@@ -57,7 +61,7 @@ class _CatalogPageState extends State<CatalogPage> {
             WarehouseSheetHeader(
               title: item.name,
               trailing: StatusPill(
-                label: item.itemType.label,
+                label: item.isSystem ? 'System' : item.itemType.label,
                 tone: item.isSupplier ? StatusTone.warning : StatusTone.info,
               ),
               onClose: () => Navigator.of(sheetContext).maybePop(),
@@ -66,34 +70,42 @@ class _CatalogPageState extends State<CatalogPage> {
             Text(
               item.isSupplier
                   ? 'Unit: ${item.unitFormat} · Stock: ${item.formattedStockQty}${item.description.isNotEmpty ? ' · ${item.description}' : ''}'
-                  : 'Weight: ${item.formattedWeight}${specs.isNotEmpty ? ' · $specs' : ''}${item.description.isNotEmpty ? ' · ${item.description}' : ''}',
+                  : 'Weight: ${item.formattedWeight} · Coating: ${item.formattedCoatingValue}${specs.isNotEmpty ? ' · $specs' : ''}${item.description.isNotEmpty ? ' · ${item.description}' : ''}',
               style: AppTypography.meta,
             ),
-            const SizedBox(height: 16),
-            PrimaryActionButton(
-              label: 'Edit Item',
-              onPressed: () {
-                Navigator.of(sheetContext).pop();
-                showAddSkuSheet(context, existing: item);
-              },
-            ),
-            const SizedBox(height: 10),
-            SecondaryActionButton(
-              label: 'Delete Item',
-              onPressed: () async {
-                Navigator.of(sheetContext).pop();
-                final ok = await showWarehouseConfirmDialog(
-                  context,
-                  title: 'Delete ${item.name}?',
-                  subtitle:
-                      'Blocked if this item is referenced by inward, outward, or purchase entries.',
-                  confirmLabel: 'Delete',
-                );
-                if (ok && mounted) {
-                  catalogBloc.add(CatalogItemDeleted(item.id));
-                }
-              },
-            ),
+            if (item.isSystem) ...[
+              const SizedBox(height: 14),
+              Text(
+                'System plating items stay in KG and cannot be edited or deleted.',
+                style: AppTypography.meta,
+              ),
+            ] else ...[
+              const SizedBox(height: 16),
+              PrimaryActionButton(
+                label: 'Edit Item',
+                onPressed: () {
+                  Navigator.of(sheetContext).pop();
+                  showAddSkuSheet(context, existing: item);
+                },
+              ),
+              const SizedBox(height: 10),
+              SecondaryActionButton(
+                label: 'Delete Item',
+                onPressed: () async {
+                  Navigator.of(sheetContext).pop();
+                  final ok = await showWarehouseConfirmDialog(
+                    context,
+                    title: 'Delete ${item.name}?',
+                    subtitle:
+                        'Blocked if this item is referenced by inward, outward, or purchase entries.',
+                    confirmLabel: 'Delete',
+                  );
+                  if (ok && mounted) {
+                    catalogBloc.add(CatalogItemDeleted(item.id));
+                  }
+                },
+              ),
+            ],
           ],
         );
       },
@@ -222,10 +234,13 @@ class _CatalogPageState extends State<CatalogPage> {
                           final subtitleParts = <String>[
                             if (item.isSupplier) ...[
                               'Stock: ${item.formattedStockQty}',
+                              if (item.isSystem) 'System (KG)',
                             ] else ...[
                               if (item.process.isNotEmpty) item.process,
-                              if (item.surfaceArea.isNotEmpty) item.surfaceArea,
+                              if (item.surfaceArea.isNotEmpty)
+                                '${item.surfaceArea} mm²',
                               if (item.micron.isNotEmpty) '${item.micron} μm',
+                              'Coating: ${item.formattedCoatingValue}',
                             ],
                             if (item.description.isNotEmpty) item.description,
                           ];
@@ -330,19 +345,23 @@ Future<void> showAddSkuSheet(
   final nameController = TextEditingController(text: existing?.name ?? '');
   final weightController = TextEditingController(
     text: existing != null && existing.weight > 0
-        ? existing.weight.toStringAsFixed(3)
+        ? StockModeX.formatDecimal(existing.weight)
         : '',
   );
-  final processController = TextEditingController(text: existing?.process ?? '');
+  String selectedProcess = existing?.process ?? '';
   final surfaceAreaController =
       TextEditingController(text: existing?.surfaceArea ?? '');
   final micronController = TextEditingController(text: existing?.micron ?? '');
   final descController =
       TextEditingController(text: existing?.description ?? '');
 
+  List<PlatingProcessOption> processes = List.of(kDefaultPlatingProcesses);
+  bool fetchedProcesses = false;
+  String? validationError;
+
   final initialName = nameController.text;
   final initialWeight = weightController.text;
-  final initialProcess = processController.text;
+  final initialProcess = selectedProcess;
   final initialArea = surfaceAreaController.text;
   final initialMicron = micronController.text;
   final initialDesc = descController.text;
@@ -354,7 +373,7 @@ Future<void> showAddSkuSheet(
     hasUnsavedChanges: () =>
         nameController.text != initialName ||
         weightController.text != initialWeight ||
-        processController.text != initialProcess ||
+        selectedProcess != initialProcess ||
         surfaceAreaController.text != initialArea ||
         micronController.text != initialMicron ||
         descController.text != initialDesc ||
@@ -363,6 +382,32 @@ Future<void> showAddSkuSheet(
     builder: (sheetContext) {
       return StatefulBuilder(
         builder: (modalContext, setModalState) {
+          if (!fetchedProcesses && sl.isRegistered<GetPlatingProcesses>()) {
+            fetchedProcesses = true;
+            sl<GetPlatingProcesses>()(const NoParams()).then((res) {
+              res.fold(
+                onFailure: (_) {},
+                onSuccess: (loaded) {
+                  if (loaded.isNotEmpty && modalContext.mounted) {
+                    setModalState(() => processes = loaded);
+                  }
+                },
+              );
+            });
+          }
+
+          final dropdownProcesses = <PlatingProcessOption>[
+            ...processes,
+            if (selectedProcess.isNotEmpty &&
+                !processes.any((p) => p.value == selectedProcess))
+              PlatingProcessOption(
+                value: selectedProcess,
+                label: selectedProcess,
+              ),
+          ];
+          final dropdownValue =
+              selectedProcess.isNotEmpty ? selectedProcess : null;
+
           return SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -377,8 +422,10 @@ Future<void> showAddSkuSheet(
                 const SizedBox(height: 12),
                       SegmentedFilterBar<ItemType>(
                         selected: itemType,
-                        onSelected: (type) =>
-                            setModalState(() => itemType = type),
+                        onSelected: (type) => setModalState(() {
+                          itemType = type;
+                          validationError = null;
+                        }),
                         items: const [
                           FilterSegmentItem(
                             value: ItemType.customer,
@@ -413,21 +460,60 @@ Future<void> showAddSkuSheet(
                             filled: true,
                             fillColor: AppColors.background,
                             isDense: true,
-                            hintText: 'Weight in kg (optional, e.g. 0.231)',
+                            labelText: 'Weight (gm) (optional)',
+                            hintText: 'e.g. 100',
+                            suffixText: 'gm',
                           ),
+                        ),
+                        const SizedBox(height: 10),
+                        DropdownButtonFormField<String>(
+                          initialValue: dropdownValue,
+                          isExpanded: true,
+                          style: AppTypography.searchInput.copyWith(
+                            color: AppColors.textPrimary,
+                          ),
+                          decoration: const InputDecoration(
+                            filled: true,
+                            fillColor: AppColors.background,
+                            isDense: true,
+                            labelText: 'Plating Process *',
+                            hintText: 'Select plating process',
+                          ),
+                          items: dropdownProcesses
+                              .map(
+                                (p) => DropdownMenuItem<String>(
+                                  value: p.value,
+                                  child: Text(
+                                    p.label,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              )
+                              .toList(),
+                          onChanged: (val) {
+                            setModalState(() {
+                              selectedProcess = val ?? '';
+                              validationError = null;
+                            });
+                          },
                         ),
                         const SizedBox(height: 10),
                         Row(
                           children: [
                             Expanded(
                               child: TextField(
-                                controller: processController,
+                                controller: surfaceAreaController,
                                 style: AppTypography.searchInput,
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                  decimal: true,
+                                ),
                                 decoration: const InputDecoration(
                                   filled: true,
                                   fillColor: AppColors.background,
                                   isDense: true,
-                                  hintText: 'Process (e.g. Zinc)',
+                                  labelText: 'Surface Area (mm²)',
+                                  hintText: 'Optional',
                                 ),
                               ),
                             ),
@@ -436,26 +522,20 @@ Future<void> showAddSkuSheet(
                               child: TextField(
                                 controller: micronController,
                                 style: AppTypography.searchInput,
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                  decimal: true,
+                                ),
                                 decoration: const InputDecoration(
                                   filled: true,
                                   fillColor: AppColors.background,
                                   isDense: true,
-                                  hintText: 'Micron (e.g. 8-12)',
+                                  labelText: 'Micron',
+                                  hintText: 'Optional',
                                 ),
                               ),
                             ),
                           ],
-                        ),
-                        const SizedBox(height: 10),
-                        TextField(
-                          controller: surfaceAreaController,
-                          style: AppTypography.searchInput,
-                          decoration: const InputDecoration(
-                            filled: true,
-                            fillColor: AppColors.background,
-                            isDense: true,
-                            hintText: 'Surface Area (e.g. 120 dm2)',
-                          ),
                         ),
                       ] else ...[
                         DropdownButtonFormField<String>(
@@ -496,6 +576,16 @@ Future<void> showAddSkuSheet(
                           hintText: 'Description (optional)',
                         ),
                       ),
+                      if (validationError != null) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          validationError!,
+                          style: AppTypography.meta.copyWith(
+                            color: AppColors.critical,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 16),
                       Row(
                         children: [
@@ -512,6 +602,20 @@ Future<void> showAddSkuSheet(
                               label:
                                   existing == null ? 'Create Item' : 'Save Item',
                               onPressed: () {
+                                if (nameController.text.trim().isEmpty) {
+                                  setModalState(() {
+                                    validationError = 'Item name is required.';
+                                  });
+                                  return;
+                                }
+                                if (itemType == ItemType.customer &&
+                                    selectedProcess.trim().isEmpty) {
+                                  setModalState(() {
+                                    validationError =
+                                        'Please select a plating process.';
+                                  });
+                                  return;
+                                }
                                 final weight = double.tryParse(
                                       weightController.text.trim(),
                                     ) ??
@@ -523,7 +627,7 @@ Future<void> showAddSkuSheet(
                                       itemType: itemType,
                                       weight: weight,
                                       description: descController.text,
-                                      process: processController.text,
+                                      process: selectedProcess,
                                       surfaceArea: surfaceAreaController.text,
                                       micron: micronController.text,
                                       unitFormat: unitFormat,
@@ -537,7 +641,7 @@ Future<void> showAddSkuSheet(
                                       itemType: itemType,
                                       weight: weight,
                                       description: descController.text,
-                                      process: processController.text,
+                                      process: selectedProcess,
                                       surfaceArea: surfaceAreaController.text,
                                       micron: micronController.text,
                                       unitFormat: unitFormat,

@@ -2,7 +2,7 @@ import 'package:flutter_application_1/core/error/failures.dart';
 import 'package:flutter_application_1/core/network/api_client.dart';
 import 'package:flutter_application_1/core/usecase/usecase.dart';
 
-enum ReportType { monthly, customers, items, pi, statement }
+enum ReportType { monthly, customers, items, pi, statement, matrix }
 
 extension ReportTypeX on ReportType {
   String get apiValue => name;
@@ -13,6 +13,7 @@ extension ReportTypeX on ReportType {
         ReportType.items => 'Items',
         ReportType.pi => 'PI',
         ReportType.statement => 'Statement',
+        ReportType.matrix => 'Matrix',
       };
 }
 
@@ -22,12 +23,16 @@ class ReportPayload {
     this.inwardEntries = const [],
     this.outwardEntries = const [],
     this.totals = const {},
+    this.matrixItems = const [],
+    this.isMatrixDetail = false,
   });
 
   final List<Map<String, dynamic>> rows;
   final List<Map<String, dynamic>> inwardEntries;
   final List<Map<String, dynamic>> outwardEntries;
   final Map<String, dynamic> totals;
+  final List<Map<String, dynamic>> matrixItems;
+  final bool isMatrixDetail;
 }
 
 abstract interface class ReportsRemoteDataSource {
@@ -71,8 +76,17 @@ class ReportsRemoteDataSourceImpl implements ReportsRemoteDataSource {
       query['search'] = search.trim();
     }
 
+    final String endpoint;
+    if (type == ReportType.matrix) {
+      endpoint = (customerId != null && customerId > 0)
+          ? '/api/reports/matrix/customer/$customerId'
+          : '/api/reports/matrix/customers';
+    } else {
+      endpoint = '/api/reports/${type.apiValue}';
+    }
+
     final json = await _apiClient.get(
-      '/api/reports/${type.apiValue}',
+      endpoint,
       queryParameters: query.isEmpty ? null : query,
     );
 
@@ -87,11 +101,14 @@ class ReportsRemoteDataSourceImpl implements ReportsRemoteDataSource {
     final rows = parseList(
       json['rows'] ??
           json['data'] ??
+          json['matrix'] ??
+          json['dates'] ??
           json['months'] ??
           json['customers'] ??
           json['items'] ??
           json['suppliers'],
     );
+    final matrixItems = parseList(json['items'] ?? json['columns']);
     final totals = json['totals'] is Map
         ? Map<String, dynamic>.from(json['totals'] as Map)
         : const <String, dynamic>{};
@@ -101,6 +118,9 @@ class ReportsRemoteDataSourceImpl implements ReportsRemoteDataSource {
       inwardEntries: parseList(json['inwardEntries']),
       outwardEntries: parseList(json['outwardEntries']),
       totals: totals,
+      matrixItems: matrixItems,
+      isMatrixDetail:
+          type == ReportType.matrix && customerId != null && customerId > 0,
     );
   }
 }

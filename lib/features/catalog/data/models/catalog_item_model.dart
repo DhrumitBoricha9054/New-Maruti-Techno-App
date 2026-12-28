@@ -10,8 +10,10 @@ class CatalogItemModel {
     required this.process,
     required this.surfaceArea,
     required this.micron,
+    this.coatingValue,
     required this.unitFormat,
     required this.stockQty,
+    this.isSystem = false,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -24,8 +26,10 @@ class CatalogItemModel {
   final String process;
   final String surfaceArea;
   final String micron;
+  final double? coatingValue;
   final String unitFormat;
   final double stockQty;
+  final bool isSystem;
   final String createdAt;
   final String updatedAt;
 
@@ -33,6 +37,8 @@ class CatalogItemModel {
     final rawId = json['id'];
     final rawWeight = json['weight'];
     final rawStock = json['stockQty'];
+    final rawCoating = json['coatingValue'];
+    final rawSystem = json['isSystem'];
     final unitStr = (json['unitFormat'] ?? 'PCS').toString().trim();
     return CatalogItemModel(
       id: rawId is int ? rawId : int.tryParse(rawId?.toString() ?? '') ?? 0,
@@ -45,10 +51,16 @@ class CatalogItemModel {
       process: (json['process'] ?? '').toString(),
       surfaceArea: (json['surfaceArea'] ?? '').toString(),
       micron: (json['micron'] ?? '').toString(),
+      coatingValue: rawCoating == null
+          ? null
+          : (rawCoating is num
+              ? rawCoating.toDouble()
+              : double.tryParse(rawCoating.toString())),
       unitFormat: unitStr.isEmpty ? 'PCS' : unitStr.toUpperCase(),
       stockQty: rawStock is num
           ? rawStock.toDouble()
           : double.tryParse(rawStock?.toString() ?? '') ?? 0.0,
+      isSystem: rawSystem == true || rawSystem == 1 || rawSystem == '1',
       createdAt: (json['createdAt'] ?? '').toString(),
       updatedAt: (json['updatedAt'] ?? '').toString(),
     );
@@ -64,8 +76,10 @@ class CatalogItemModel {
       'process': process,
       'surfaceArea': surfaceArea,
       'micron': micron,
+      'coatingValue': coatingValue,
       'unitFormat': unitFormat,
       'stockQty': stockQty,
+      'isSystem': isSystem,
       'createdAt': createdAt,
       'updatedAt': updatedAt,
     };
@@ -81,8 +95,10 @@ class CatalogItemModel {
       process: process,
       surfaceArea: surfaceArea,
       micron: micron,
+      coatingValue: coatingValue,
       unitFormat: unitFormat,
       stockQty: stockQty,
+      isSystem: isSystem,
       createdAt: createdAt,
       updatedAt: updatedAt,
     );

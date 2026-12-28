@@ -16,6 +16,8 @@ abstract interface class InventoryRemoteDataSource {
   });
 
   Future<List<InventoryHistoryEntryModel>> getHistory(int itemId);
+
+  Future<InventoryStockHistoryDetailModel> getHistoryDetail(int itemId);
 }
 
 class InventoryRemoteDataSourceImpl implements InventoryRemoteDataSource {
@@ -66,14 +68,32 @@ class InventoryRemoteDataSourceImpl implements InventoryRemoteDataSource {
 
   @override
   Future<List<InventoryHistoryEntryModel>> getHistory(int itemId) async {
+    final detail = await getHistoryDetail(itemId);
+    return detail.history;
+  }
+
+  @override
+  Future<InventoryStockHistoryDetailModel> getHistoryDetail(int itemId) async {
     final json = await _apiClient.get('/api/inventory/$itemId/history');
-    final raw = (json['history'] as List?) ?? const [];
-    return raw
-        .whereType<Map>()
-        .map(
-          (e) =>
-              InventoryHistoryEntryModel.fromJson(Map<String, dynamic>.from(e)),
-        )
-        .toList();
+    final rawHistory = (json['history'] as List?) ?? const [];
+    final rawBatches = (json['batches'] as List?) ?? const [];
+    return InventoryStockHistoryDetailModel(
+      history: rawHistory
+          .whereType<Map>()
+          .map(
+            (e) => InventoryHistoryEntryModel.fromJson(
+              Map<String, dynamic>.from(e),
+            ),
+          )
+          .toList(),
+      batches: rawBatches
+          .whereType<Map>()
+          .map(
+            (e) => InventoryStockBatchModel.fromJson(
+              Map<String, dynamic>.from(e),
+            ),
+          )
+          .toList(),
+    );
   }
 }

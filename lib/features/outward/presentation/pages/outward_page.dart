@@ -68,6 +68,25 @@ class _OutwardPageState extends State<OutwardPage> {
     );
   }
 
+  Future<void> _shareOutwardLink(OutwardOrder order) async {
+    setState(() => _downloadingPdfId = order.id);
+    final result = await sl<PdfDownloadService>().createAndSharePdfLink(
+      pdfType: 'outward',
+      outwardId: order.id,
+      shareSubject: '${order.outwardNo} Challan (${order.customerName})',
+    );
+    if (!mounted) return;
+    setState(() => _downloadingPdfId = null);
+    result.fold(
+      onFailure: (f) => showWarehouseAlertBanner(
+        context,
+        title: 'Share Error',
+        subtitle: f.message,
+      ),
+      onSuccess: (_) {},
+    );
+  }
+
   void _openOrderDetail(OutwardOrder order) {
     final outwardBloc = context.read<OutwardBloc>();
     showWarehouseBottomSheet<void>(
@@ -82,17 +101,34 @@ class _OutwardPageState extends State<OutwardPage> {
                 title: '${order.outwardNo} · ${order.customerName}',
                 subtitle:
                     'Date: ${order.entryDate}${order.note.isNotEmpty ? ' · ${order.note}' : ''}',
-                trailing: IconButton(
-                  tooltip: 'Download Challan PDF',
-                  onPressed: () {
-                    Navigator.of(sheetContext).pop();
-                    _downloadOutwardPdf(order);
-                  },
-                  icon: const AppLucideIcon(
-                    LucideGlyph.fileText,
-                    size: 20,
-                    color: AppColors.primary,
-                  ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: 'Share WhatsApp PDF Link',
+                      onPressed: () {
+                        Navigator.of(sheetContext).pop();
+                        _shareOutwardLink(order);
+                      },
+                      icon: const AppLucideIcon(
+                        LucideGlyph.share2,
+                        size: 20,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Download Challan PDF',
+                      onPressed: () {
+                        Navigator.of(sheetContext).pop();
+                        _downloadOutwardPdf(order);
+                      },
+                      icon: const AppLucideIcon(
+                        LucideGlyph.fileText,
+                        size: 20,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ],
                 ),
                 onClose: () => Navigator.of(sheetContext).maybePop(),
               ),
@@ -173,6 +209,53 @@ class _OutwardPageState extends State<OutwardPage> {
                       ),
                     );
                   }),
+                  if (order.metalConsumptions.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      'Plating Metal Usage (Internal)',
+                      style: AppTypography.fieldLabel,
+                    ),
+                    const SizedBox(height: 8),
+                    ...order.metalConsumptions.map(
+                      (m) => Container(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: m.isShortage
+                              ? AppColors.warningTint
+                              : AppColors.background,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    m.process.isNotEmpty
+                                        ? '${m.itemName} (${m.process})'
+                                        : m.itemName,
+                                    style: AppTypography.cardTitle,
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '${m.qtyKg.toStringAsFixed(6)} ${m.unitFormat} · ₹${m.costAmount.toStringAsFixed(2)} (@ ₹${m.rate.toStringAsFixed(2)}/kg)',
+                                    style: AppTypography.meta,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (m.isShortage)
+                              const StatusPill(
+                                label: 'Shortage',
+                                tone: StatusTone.warning,
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   Row(
                     children: [
@@ -488,6 +571,7 @@ class _EditableOutwardLine {
     String grossWeightText = '',
     String ctnCountText = '',
     String description = '',
+    this.pcsManuallyEdited = false,
   })  : qtyCtrl = TextEditingController(text: qtyText),
         pcsQtyCtrl = TextEditingController(text: pcsQtyText),
         kgQtyCtrl = TextEditingController(text: kgQtyText),
@@ -505,6 +589,7 @@ class _EditableOutwardLine {
   final TextEditingController grossWtCtrl;
   final TextEditingController ctnCtrl;
   final TextEditingController descCtrl;
+  bool pcsManuallyEdited;
 
   void dispose() {
     qtyCtrl.dispose();
@@ -554,6 +639,8 @@ Future<void> showCreateDispatchSheet(
   int? selectedCustomerId = existing?.customerId;
   bool loadingStock = false;
   List<AvailableCustomerStock> availableStock = const [];
+  List<int> openCustomerIds = const [];
+  bool fetchedOpenCustomers = false;
   String? stockError;
   String? validationError;
 
@@ -574,11 +661,33 @@ Future<void> showCreateDispatchSheet(
           ctnCountText:
               l.ctnCount != null ? StockModeX.formatDecimal(l.ctnCount!) : '',
           description: l.description,
+          pcsManuallyEdited: true,
         ),
       )
     else
       _EditableOutwardLine(),
   ];
+
+  void tryAutoCalcPcs(
+    _EditableOutwardLine line,
+    Map<int, CatalogItem> customerItemsMap,
+  ) {
+    if (line.pcsManuallyEdited || line.itemId == null) return;
+    final pickedItem = customerItemsMap[line.itemId];
+    if (pickedItem == null || pickedItem.weight <= 0) return;
+    final netKg = double.tryParse(line.netWtCtrl.text.trim()) ?? 0;
+    final calcPcs = StockModeX.autoCalcPcsFromNetWeightKg(
+      netWeightKg: netKg,
+      itemWeightGm: pickedItem.weight,
+    );
+    if (calcPcs == null) return;
+    final formatted = StockModeX.formatDecimal(calcPcs);
+    if (line.mode == StockMode.both) {
+      line.pcsQtyCtrl.text = formatted;
+    } else if (line.mode == StockMode.pcs) {
+      line.qtyCtrl.text = formatted;
+    }
+  }
 
   Future<void> fetchAvailable(
     int customerId,
@@ -656,12 +765,32 @@ Future<void> showCreateDispatchSheet(
               () => fetchAvailable(selectedCustomerId!, setModalState),
             );
           }
+          if (!fetchedOpenCustomers) {
+            fetchedOpenCustomers = true;
+            sl<GetOpenOutwardCustomerIds>()(const NoParams()).then((res) {
+              res.fold(
+                onFailure: (_) {},
+                onSuccess: (ids) {
+                  if (modalContext.mounted) {
+                    setModalState(() => openCustomerIds = ids);
+                  }
+                },
+              );
+            });
+          }
 
           return BlocBuilder<CustomerBloc, CustomerState>(
             bloc: customerBloc,
             builder: (modalContext, customerState) {
-              // Strictly customer parties only per API rule.
-              final customerParties = customerState.customerParties;
+              // Strictly customer parties only per API rule; prioritize open-stock customers.
+              final openSet = openCustomerIds.toSet();
+              final customerParties = [...customerState.customerParties]
+                ..sort((a, b) {
+                  final aOpen = openSet.contains(a.id) ? 0 : 1;
+                  final bOpen = openSet.contains(b.id) ? 0 : 1;
+                  if (aOpen != bOpen) return aOpen.compareTo(bOpen);
+                  return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+                });
               final selectedCustomer =
                   customerParties.cast<Customer?>().firstWhere(
                         (c) => c?.id == selectedCustomerId,
@@ -741,7 +870,9 @@ Future<void> showCreateDispatchSheet(
                                   (c) => DropdownMenuItem(
                                     value: c.id,
                                     child: Text(
-                                      c.name,
+                                      openSet.contains(c.id)
+                                          ? '${c.name} · Open Stock'
+                                          : c.name,
                                       style: fieldStyle,
                                       overflow: TextOverflow.ellipsis,
                                     ),
@@ -866,21 +997,27 @@ Future<void> showCreateDispatchSheet(
                                           ),
                                           items: inStockIds.map((id) {
                                             final s = stockByItem[id]!;
+                                            final item = customerItemsMap[id];
                                             final name =
-                                                customerItemsMap[id]?.name ??
-                                                    'Item #$id';
+                                                item?.name ?? 'Item #$id';
+                                            final wtHint =
+                                                item != null && item.weight > 0
+                                                    ? ' · ${item.weight.toStringAsFixed(3)} gm/pc'
+                                                    : '';
                                             final summary = [
                                               if (s.pcs > 0)
                                                 '${StockModeX.formatDecimal(s.pcs)}p',
                                               if (s.kg > 0)
                                                 '${s.kg.toStringAsFixed(3)}kg',
+                                              if (s.netWeight > 0)
+                                                'Net ${s.netWeight.toStringAsFixed(3)}kg',
                                               if (s.bothPcs > 0 || s.bothKg > 0)
                                                 'B:${StockModeX.formatDecimal(s.bothPcs)}p/${s.bothKg.toStringAsFixed(2)}kg',
                                             ].join(' · ');
                                             return DropdownMenuItem(
                                               value: id,
                                               child: Text(
-                                                '$name ($summary)',
+                                                '$name$wtHint ($summary)',
                                                 style: fieldStyle,
                                                 overflow: TextOverflow.ellipsis,
                                               ),
@@ -908,6 +1045,10 @@ Future<void> showCreateDispatchSheet(
                                                   }
                                                 }
                                               }
+                                              tryAutoCalcPcs(
+                                                line,
+                                                customerItemsMap,
+                                              );
                                             });
                                           },
                                         ),
@@ -930,7 +1071,7 @@ Future<void> showCreateDispatchSheet(
                                   if (stock != null) ...[
                                     const SizedBox(height: 6),
                                     Text(
-                                      'Stock: ${StockModeX.formatDecimal(stock.pcs)} pcs · ${stock.kg.toStringAsFixed(3)} kg · Both: ${StockModeX.formatDecimal(stock.bothPcs)} pcs / ${stock.bothKg.toStringAsFixed(3)} kg',
+                                      'Stock: ${StockModeX.formatDecimal(stock.pcs)} pcs · ${stock.kg.toStringAsFixed(3)} kg${stock.netWeight > 0 ? ' · Net ${stock.netWeight.toStringAsFixed(3)} kg' : ''} · Both: ${StockModeX.formatDecimal(stock.bothPcs)} pcs / ${stock.bothKg.toStringAsFixed(3)} kg',
                                       style: AppTypography.recordId,
                                     ),
                                   ],
@@ -973,6 +1114,10 @@ Future<void> showCreateDispatchSheet(
                                               setModalState(() {
                                                 line.mode = m;
                                                 validationError = null;
+                                                tryAutoCalcPcs(
+                                                  line,
+                                                  customerItemsMap,
+                                                );
                                               });
                                             }
                                           },
@@ -988,6 +1133,10 @@ Future<void> showCreateDispatchSheet(
                                                 .numberWithOptions(
                                               decimal: true,
                                             ),
+                                            onChanged: (val) {
+                                              line.pcsManuallyEdited =
+                                                  val.trim().isNotEmpty;
+                                            },
                                             decoration: const InputDecoration(
                                               filled: true,
                                               fillColor: AppColors.surface,
@@ -1032,6 +1181,12 @@ Future<void> showCreateDispatchSheet(
                                                 .numberWithOptions(
                                               decimal: true,
                                             ),
+                                            onChanged: line.mode == StockMode.pcs
+                                                ? (val) {
+                                                    line.pcsManuallyEdited =
+                                                        val.trim().isNotEmpty;
+                                                  }
+                                                : null,
                                             decoration: InputDecoration(
                                               filled: true,
                                               fillColor: AppColors.surface,
@@ -1059,12 +1214,16 @@ Future<void> showCreateDispatchSheet(
                                           style: fieldStyle,
                                           keyboardType: const TextInputType
                                               .numberWithOptions(decimal: true),
+                                          onChanged: (_) => tryAutoCalcPcs(
+                                            line,
+                                            customerItemsMap,
+                                          ),
                                           decoration: const InputDecoration(
                                             filled: true,
                                             fillColor: AppColors.surface,
                                             isDense: true,
                                             contentPadding: compactPadding,
-                                            hintText: 'Net Wt',
+                                            hintText: 'Net Wt (kg)',
                                             hintStyle: TextStyle(
                                               fontSize: 12,
                                               color: AppColors.textTertiary,
@@ -1084,7 +1243,7 @@ Future<void> showCreateDispatchSheet(
                                             fillColor: AppColors.surface,
                                             isDense: true,
                                             contentPadding: compactPadding,
-                                            hintText: 'Gross Wt',
+                                            hintText: 'Gross Wt (kg)',
                                             hintStyle: TextStyle(
                                               fontSize: 12,
                                               color: AppColors.textTertiary,

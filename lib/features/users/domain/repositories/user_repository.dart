@@ -9,6 +9,7 @@ abstract interface class UserRepository {
     required String fullName,
     required String password,
     required String role,
+    String platform = 'both',
     bool isActive = true,
     List<String>? pageAccess,
   });
@@ -17,6 +18,7 @@ abstract interface class UserRepository {
     required int id,
     required String fullName,
     required String role,
+    String? platform,
     required bool isActive,
     required List<String> pageAccess,
   });

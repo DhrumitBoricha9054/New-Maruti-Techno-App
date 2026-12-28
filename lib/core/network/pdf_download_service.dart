@@ -13,9 +13,10 @@ class PdfDownloadService {
 
   final ApiClient _apiClient;
 
-  Future<Result<File>> fetchPdf({
+  Future<Result<File>> fetchFile({
     required String path,
     required String fileName,
+    String defaultExtension = '.pdf',
     Map<String, dynamic>? queryParameters,
   }) async {
     try {
@@ -25,7 +26,9 @@ class PdfDownloadService {
       );
       final dir = await getTemporaryDirectory();
       final sanitized = fileName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
-      final finalName = sanitized.endsWith('.pdf') ? sanitized : '$sanitized.pdf';
+      final hasExt = sanitized.contains('.') &&
+          !sanitized.endsWith('.');
+      final finalName = hasExt ? sanitized : '$sanitized$defaultExtension';
       final file = File('${dir.path}${Platform.pathSeparator}$finalName');
       await file.writeAsBytes(bytes, flush: true);
       return Success(file);
@@ -34,15 +37,30 @@ class PdfDownloadService {
     }
   }
 
-  Future<Result<String>> openRemotePdf({
+  Future<Result<File>> fetchPdf({
     required String path,
     required String fileName,
     Map<String, dynamic>? queryParameters,
-    bool share = false,
-  }) async {
-    final res = await fetchPdf(
+  }) {
+    return fetchFile(
       path: path,
       fileName: fileName,
+      defaultExtension: '.pdf',
+      queryParameters: queryParameters,
+    );
+  }
+
+  Future<Result<String>> openRemoteFile({
+    required String path,
+    required String fileName,
+    String defaultExtension = '.pdf',
+    Map<String, dynamic>? queryParameters,
+    bool share = false,
+  }) async {
+    final res = await fetchFile(
+      path: path,
+      fileName: fileName,
+      defaultExtension: defaultExtension,
       queryParameters: queryParameters,
     );
     return res.fold(
@@ -69,9 +87,76 @@ class PdfDownloadService {
           }
           return Success(file.path);
         } catch (e) {
-          return FailureResult(CacheFailure('Unable to open PDF: $e'));
+          return FailureResult(CacheFailure('Unable to open file: $e'));
         }
       },
     );
+  }
+
+  Future<Result<String>> openRemotePdf({
+    required String path,
+    required String fileName,
+    Map<String, dynamic>? queryParameters,
+    bool share = false,
+  }) {
+    return openRemoteFile(
+      path: path,
+      fileName: fileName,
+      defaultExtension: '.pdf',
+      queryParameters: queryParameters,
+      share: share,
+    );
+  }
+
+  /// Creates an opaque permanent `/s/<token>` PDF share link via
+  /// `POST /api/share/pdf` and opens the native share sheet for WhatsApp/apps.
+  Future<Result<String>> createAndSharePdfLink({
+    required String pdfType,
+    int? outwardId,
+    int? piId,
+    int? employeeId,
+    int? customerId,
+    Map<String, dynamic>? extra,
+    String? shareSubject,
+  }) async {
+    try {
+      final body = <String, dynamic>{
+        'pdfType': pdfType,
+        'outwardId': ?outwardId,
+        'piId': ?piId,
+        'employeeId': ?employeeId,
+        'customerId': ?customerId,
+        ...?extra,
+      };
+      final json = await _apiClient.post('/api/share/pdf', data: body);
+      final rawUrl =
+          (json['url'] ?? json['shareUrl'] ?? json['path'] ?? '').toString().trim();
+      final token = (json['token'] ?? '').toString().trim();
+
+      String resolvedUrl = rawUrl.isNotEmpty
+          ? rawUrl
+          : (token.isNotEmpty ? '/s/$token' : '');
+      if (resolvedUrl.isEmpty) {
+        return const FailureResult(
+          ServerFailure('Server did not return a share link.'),
+        );
+      }
+      if (resolvedUrl.startsWith('/')) {
+        final base = _apiClient.baseUrl.replaceFirst(RegExp(r'/+$'), '');
+        resolvedUrl = '$base$resolvedUrl';
+      }
+
+      await SharePlus.instance.share(
+        ShareParams(
+          text: shareSubject != null && shareSubject.trim().isNotEmpty
+              ? '$shareSubject\n$resolvedUrl'
+              : resolvedUrl,
+          subject: shareSubject,
+        ),
+      );
+      return Success(resolvedUrl);
+    } catch (e) {
+      return FailureResult(mapExceptionToFailure(e));
+    }
   }
 }

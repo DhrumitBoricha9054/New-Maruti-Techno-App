@@ -8,6 +8,7 @@ class UserSessionModel {
     required this.firstName,
     required this.initials,
     required this.role,
+    this.platform = UserPlatform.both,
     required this.pageAccess,
     this.hubName = 'New Maruti Techno',
     this.isActive = true,
@@ -19,6 +20,7 @@ class UserSessionModel {
   final String firstName;
   final String initials;
   final String role;
+  final String platform;
   final List<String> pageAccess;
   final String hubName;
   final bool isActive;
@@ -54,6 +56,7 @@ class UserSessionModel {
       firstName: firstName,
       initials: initials.isEmpty ? 'OP' : initials,
       role: (json['role'] ?? 'operator').toString(),
+      platform: UserPlatform.normalize(json['platform']?.toString()),
       pageAccess: pageAccess,
       hubName: (json['hubName'] ?? hubName).toString(),
       isActive: json['isActive'] is bool ? json['isActive'] as bool : true,
@@ -66,6 +69,7 @@ class UserSessionModel {
       'username': username,
       'fullName': fullName,
       'role': role,
+      'platform': platform,
       'pageAccess': pageAccess,
       'hubName': hubName,
       'isActive': isActive,
@@ -80,6 +84,7 @@ class UserSessionModel {
       firstName: firstName,
       initials: initials,
       role: role,
+      platform: platform,
       pageAccess: pageAccess,
       hubName: hubName,
       isActive: isActive,

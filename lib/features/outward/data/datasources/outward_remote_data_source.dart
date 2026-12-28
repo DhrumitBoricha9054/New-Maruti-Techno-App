@@ -13,6 +13,8 @@ abstract interface class OutwardRemoteDataSource {
 
   Future<String> getNextNumber();
 
+  Future<List<int>> getOpenCustomerIds();
+
   Future<List<AvailableCustomerStock>> getAvailableStock({
     required int customerId,
     int? excludeOutwardId,
@@ -75,6 +77,13 @@ class OutwardRemoteDataSourceImpl implements OutwardRemoteDataSource {
   }
 
   @override
+  Future<List<int>> getOpenCustomerIds() async {
+    final json = await _apiClient.get('/api/outward/open-customers');
+    final raw = (json['customerIds'] as List?) ?? const [];
+    return raw.map(_asInt).where((id) => id > 0).toList();
+  }
+
+  @override
   Future<List<AvailableCustomerStock>> getAvailableStock({
     required int customerId,
     int? excludeOutwardId,
@@ -91,6 +100,7 @@ class OutwardRemoteDataSourceImpl implements OutwardRemoteDataSource {
         itemId: _asInt(row['itemId']),
         pcs: _asDouble(row['pcs']),
         kg: _asDouble(row['kg']),
+        netWeight: _asDouble(row['netWeight']),
         bothPcs: _asDouble(row['bothPcs']),
         bothKg: _asDouble(row['bothKg']),
       );

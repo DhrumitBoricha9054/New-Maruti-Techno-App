@@ -27,7 +27,8 @@ class ApiClient {
       InterceptorsWrapper(
         onRequest: (options, handler) async {
           final isPublic = options.path == '/api/health' ||
-              options.path == '/api/auth/login';
+              options.path == '/api/auth/login' ||
+              options.path == '/api/auth/mobile/login';
           if (!isPublic) {
             try {
               final token = await _tokenStorage.readToken();
@@ -43,7 +44,9 @@ class ApiClient {
         onError: (error, handler) async {
           final status = error.response?.statusCode;
           final path = error.requestOptions.path;
-          if (status == 401 && path != '/api/auth/login') {
+          if (status == 401 &&
+              path != '/api/auth/login' &&
+              path != '/api/auth/mobile/login') {
             try {
               await _tokenStorage.clearToken();
             } catch (_) {}
@@ -60,6 +63,8 @@ class ApiClient {
 
   /// Callback invoked when any authenticated API call returns 401 Unauthorized.
   void Function()? onUnauthorized;
+
+  String get baseUrl => _dio.options.baseUrl;
 
   Future<Map<String, dynamic>> get(
     String path, {

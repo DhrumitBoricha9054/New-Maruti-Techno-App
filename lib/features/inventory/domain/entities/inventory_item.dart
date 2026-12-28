@@ -78,3 +78,53 @@ class InventoryHistoryEntry extends Equatable {
         createdAt,
       ];
 }
+
+class InventoryStockBatch extends Equatable {
+  const InventoryStockBatch({
+    required this.id,
+    this.piId,
+    this.challanNo = '',
+    this.entryDate = '',
+    this.supplierName = '',
+    this.initialQty = 0.0,
+    this.remainingQty = 0.0,
+    this.rate = 0.0,
+    this.unitFormat = 'KG',
+  });
+
+  final int id;
+  final int? piId;
+  final String challanNo;
+  final String entryDate;
+  final String supplierName;
+  final double initialQty;
+  final double remainingQty;
+  final double rate;
+  final String unitFormat;
+
+  @override
+  List<Object?> get props => [
+        id,
+        piId,
+        challanNo,
+        entryDate,
+        supplierName,
+        initialQty,
+        remainingQty,
+        rate,
+        unitFormat,
+      ];
+}
+
+class InventoryStockHistoryDetail extends Equatable {
+  const InventoryStockHistoryDetail({
+    required this.history,
+    this.batches = const [],
+  });
+
+  final List<InventoryHistoryEntry> history;
+  final List<InventoryStockBatch> batches;
+
+  @override
+  List<Object?> get props => [history, batches];
+}

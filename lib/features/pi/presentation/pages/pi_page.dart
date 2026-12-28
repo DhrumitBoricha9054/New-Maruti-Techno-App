@@ -64,6 +64,25 @@ class _PiPageState extends State<PiPage> {
     );
   }
 
+  Future<void> _sharePiLink(PurchaseOrder order) async {
+    setState(() => _downloadingPdfId = order.id);
+    final res = await sl<PdfDownloadService>().createAndSharePdfLink(
+      pdfType: 'pi',
+      piId: order.id,
+      shareSubject: 'PI ${order.challanNo} (${order.supplierName})',
+    );
+    if (!mounted) return;
+    setState(() => _downloadingPdfId = null);
+    res.fold(
+      onFailure: (f) => showWarehouseAlertBanner(
+        context,
+        title: 'Share Error',
+        subtitle: f.message,
+      ),
+      onSuccess: (_) {},
+    );
+  }
+
   void _openDetail(PurchaseOrder order) {
     final piBloc = context.read<PiBloc>();
     showWarehouseBottomSheet<void>(
@@ -78,17 +97,34 @@ class _PiPageState extends State<PiPage> {
                 title: '${order.challanNo} · ${order.supplierName}',
                 subtitle:
                     'Date: ${order.entryDate}${order.note.isNotEmpty ? ' · ${order.note}' : ''}',
-                trailing: IconButton(
-                  tooltip: 'Download Purchase PDF',
-                  onPressed: () {
-                    Navigator.of(sheetContext).pop();
-                    _downloadPdf(order);
-                  },
-                  icon: const AppLucideIcon(
-                    LucideGlyph.fileText,
-                    size: 20,
-                    color: AppColors.primary,
-                  ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: 'Share WhatsApp PDF Link',
+                      onPressed: () {
+                        Navigator.of(sheetContext).pop();
+                        _sharePiLink(order);
+                      },
+                      icon: const AppLucideIcon(
+                        LucideGlyph.share2,
+                        size: 20,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Download Purchase PDF',
+                      onPressed: () {
+                        Navigator.of(sheetContext).pop();
+                        _downloadPdf(order);
+                      },
+                      icon: const AppLucideIcon(
+                        LucideGlyph.fileText,
+                        size: 20,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ],
                 ),
                 onClose: () => Navigator.of(sheetContext).maybePop(),
               ),

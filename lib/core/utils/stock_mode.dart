@@ -33,4 +33,15 @@ extension StockModeX on StockMode {
     final fixed = value.toStringAsFixed(3);
     return fixed.replaceFirst(RegExp(r'\.?0+$'), '');
   }
+
+  /// Auto-calculates PCS quantity from a net weight entered in **kg** and an
+  /// item's unit weight stored in **gm** (`round3((netWeightKg * 1000) / itemWeightGm)`).
+  static double? autoCalcPcsFromNetWeightKg({
+    required double netWeightKg,
+    required double itemWeightGm,
+  }) {
+    if (netWeightKg <= 0 || itemWeightGm <= 0) return null;
+    final raw = (netWeightKg * 1000) / itemWeightGm;
+    return double.parse(raw.toStringAsFixed(3));
+  }
 }

@@ -377,7 +377,10 @@ class _WarehouseShellViewState extends State<_WarehouseShellView>
   }
 
   void _openInventoryPage() {
-    if (!widget.session.hasAccess(PageAccessKey.inventory)) return;
+    if (!widget.session.hasAccess(PageAccessKey.inventory) &&
+        !widget.session.hasAccess(PageAccessKey.outward)) {
+      return;
+    }
     _setQuickMenuOpen(false);
     context.read<InventoryBloc>().add(const InventoryLoaded());
     Navigator.of(context).push(
@@ -500,10 +503,13 @@ class _WarehouseShellViewState extends State<_WarehouseShellView>
           avatarFg: AppColors.primary,
           onTap: _openPiPage,
         ),
-      if (widget.session.hasAccess(PageAccessKey.inventory))
+      if (widget.session.hasAccess(PageAccessKey.inventory) ||
+          widget.session.hasAccess(PageAccessKey.outward))
         _QuickActionSpec(
           icon: LucideGlyph.warehouse,
-          label: 'Inventory',
+          label: widget.session.hasAccess(PageAccessKey.inventory)
+              ? 'Inventory'
+              : 'Stock (-)',
           avatarBg: AppColors.successTint,
           avatarFg: AppColors.success,
           onTap: _openInventoryPage,

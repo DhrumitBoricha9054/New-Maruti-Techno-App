@@ -86,8 +86,9 @@ class OutwardLineItem extends Equatable {
 class AvailableCustomerStock extends Equatable {
   const AvailableCustomerStock({
     required this.itemId,
-    required this.pcs,
-    required this.kg,
+    this.pcs = 0.0,
+    this.kg = 0.0,
+    this.netWeight = 0.0,
     this.bothPcs = 0.0,
     this.bothKg = 0.0,
   });
@@ -95,13 +96,69 @@ class AvailableCustomerStock extends Equatable {
   final int itemId;
   final double pcs;
   final double kg;
+  final double netWeight;
   final double bothPcs;
   final double bothKg;
 
-  bool get hasStock => pcs > 0 || kg > 0 || bothPcs > 0 || bothKg > 0;
+  bool get hasStock =>
+      pcs > 0 || kg > 0 || netWeight > 0 || bothPcs > 0 || bothKg > 0;
 
   @override
-  List<Object?> get props => [itemId, pcs, kg, bothPcs, bothKg];
+  List<Object?> get props => [itemId, pcs, kg, netWeight, bothPcs, bothKg];
+}
+
+/// Internal-only plating chemical consumption calculated on Outward save.
+/// Never exposed on external Outward PDFs.
+class OutwardMetalConsumption extends Equatable {
+  const OutwardMetalConsumption({
+    this.id,
+    this.outwardId,
+    this.outwardItemId,
+    required this.customerItemId,
+    required this.supplierItemId,
+    required this.itemName,
+    this.unitFormat = 'KG',
+    this.process = '',
+    this.pcsDispatched = 0.0,
+    this.coatingValueUsed = 0.0,
+    required this.qtyKg,
+    this.rate = 0.0,
+    this.costAmount = 0.0,
+    this.isShortage = false,
+  });
+
+  final int? id;
+  final int? outwardId;
+  final int? outwardItemId;
+  final int customerItemId;
+  final int supplierItemId;
+  final String itemName;
+  final String unitFormat;
+  final String process;
+  final double pcsDispatched;
+  final double coatingValueUsed;
+  final double qtyKg;
+  final double rate;
+  final double costAmount;
+  final bool isShortage;
+
+  @override
+  List<Object?> get props => [
+        id,
+        outwardId,
+        outwardItemId,
+        customerItemId,
+        supplierItemId,
+        itemName,
+        unitFormat,
+        process,
+        pcsDispatched,
+        coatingValueUsed,
+        qtyKg,
+        rate,
+        costAmount,
+        isShortage,
+      ];
 }
 
 class OutwardOrder extends Equatable {
@@ -113,6 +170,7 @@ class OutwardOrder extends Equatable {
     required this.customerName,
     this.note = '',
     required this.items,
+    this.metalConsumptions = const [],
     this.createdAt = '',
     this.updatedAt = '',
   });
@@ -124,6 +182,7 @@ class OutwardOrder extends Equatable {
   final String customerName;
   final String note;
   final List<OutwardLineItem> items;
+  final List<OutwardMetalConsumption> metalConsumptions;
   final String createdAt;
   final String updatedAt;
 
@@ -136,6 +195,7 @@ class OutwardOrder extends Equatable {
         customerName,
         note,
         items,
+        metalConsumptions,
         createdAt,
         updatedAt,
       ];

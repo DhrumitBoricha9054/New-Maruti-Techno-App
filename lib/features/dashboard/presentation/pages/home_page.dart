@@ -194,7 +194,8 @@ class HomePage extends StatelessWidget {
           const SizedBox(height: AppSpacing.md),
           _InventoryAlertBanner(
             alerts: summary.inventoryAlerts,
-            onTap: session.hasAccess(PageAccessKey.inventory)
+            onTap: (session.hasAccess(PageAccessKey.inventory) ||
+                    session.hasAccess(PageAccessKey.outward))
                 ? onOpenInventory
                 : null,
           ),
@@ -497,12 +498,17 @@ class _HeaderRow extends StatelessWidget {
                         ),
                         const SizedBox(height: 8),
                       ],
-                      if (session.hasAccess(PageAccessKey.inventory) &&
+                      if ((session.hasAccess(PageAccessKey.inventory) ||
+                              session.hasAccess(PageAccessKey.outward)) &&
                           onOpenInventory != null) ...[
                         _SheetNavTile(
                           icon: LucideGlyph.warehouse,
-                          title: 'Inventory & Stock History',
-                          subtitle: 'Supplier stock levels & adjustments',
+                          title: session.hasAccess(PageAccessKey.inventory)
+                              ? 'Inventory & Stock History'
+                              : 'Stock Deduct (-)',
+                          subtitle: session.hasAccess(PageAccessKey.inventory)
+                              ? 'Supplier stock levels & adjustments'
+                              : 'Deduct plating stock & view FIFO batches',
                           onTap: () {
                             Navigator.of(sheetContext).pop();
                             onOpenInventory!();

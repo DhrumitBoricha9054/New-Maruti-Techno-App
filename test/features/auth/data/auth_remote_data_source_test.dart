@@ -30,10 +30,11 @@ void main() {
     when(() => tokenStorage.clearToken()).thenAnswer((_) async {});
   });
 
-  test('signIn persists both JWT token and cached user JSON', () async {
+  test('signIn calls /api/auth/mobile/login and persists token, platform and user JSON',
+      () async {
     when(
       () => apiClient.post(
-        '/api/auth/login',
+        '/api/auth/mobile/login',
         data: {'username': 'KADMIN', 'password': 'secret'},
       ),
     ).thenAnswer(
@@ -44,6 +45,7 @@ void main() {
           'username': 'KADMIN',
           'fullName': 'KADMIN',
           'role': 'admin',
+          'platform': 'mobile',
           'pageAccess': ['dashboard', 'inward'],
         },
       },
@@ -55,8 +57,32 @@ void main() {
     );
 
     expect(session.username, 'KADMIN');
+    expect(session.platform, 'mobile');
     verify(() => tokenStorage.writeToken('jwt-abc-123')).called(1);
     verify(() => tokenStorage.writeCachedUserJson(any())).called(1);
+  });
+
+  test('signIn rethrows 403 ForbiddenException for web-only account', () async {
+    when(
+      () => apiClient.post(
+        '/api/auth/mobile/login',
+        data: {'username': 'WEBUSER', 'password': 'secret'},
+      ),
+    ).thenThrow(
+      const ForbiddenException('This account is only allowed on Web.'),
+    );
+
+    await expectLater(
+      () => dataSource.signIn(username: 'WEBUSER', password: 'secret'),
+      throwsA(
+        isA<ForbiddenException>().having(
+          (e) => e.message,
+          'message',
+          'This account is only allowed on Web.',
+        ),
+      ),
+    );
+    verifyNever(() => tokenStorage.writeToken(any()));
   });
 
   test('getCurrentSession keeps user logged in from cache on network failure',
@@ -104,6 +130,30 @@ void main() {
     expect(session, isNotNull);
     expect(session!.pageAccess, ['dashboard', 'item']);
     verify(() => tokenStorage.writeCachedUserJson(any())).called(1);
+  });
+
+  test('getCurrentSession clears token and returns null when platform is web',
+      () async {
+    when(() => tokenStorage.readToken()).thenAnswer((_) async => 'jwt-abc-123');
+    when(() => tokenStorage.readCachedUserJson()).thenAnswer((_) async => null);
+    when(() => apiClient.get('/api/auth/me')).thenAnswer(
+      (_) async => {
+        'user': {
+          'id': 7,
+          'username': 'WEBONLY',
+          'fullName': 'Web User',
+          'role': 'user',
+          'isActive': true,
+          'platform': 'web',
+          'pageAccess': ['dashboard'],
+        },
+      },
+    );
+
+    final session = await dataSource.getCurrentSession();
+
+    expect(session, isNull);
+    verify(() => tokenStorage.clearToken()).called(1);
   });
 
   test('getCurrentSession clears token and returns null on 401 AuthException',

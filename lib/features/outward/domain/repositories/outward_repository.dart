@@ -11,6 +11,8 @@ abstract interface class OutwardRepository {
 
   Future<Result<String>> getNextNumber();
 
+  Future<Result<List<int>>> getOpenCustomerIds();
+
   Future<Result<List<AvailableCustomerStock>>> getAvailableStock({
     required int customerId,
     int? excludeOutwardId,

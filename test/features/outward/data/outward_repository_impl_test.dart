@@ -34,7 +34,7 @@ void main() {
           'id': 21,
           'itemId': 1,
           'itemName': 'LED Housing',
-          'itemWeight': 0.231,
+          'itemWeight': 100,
           'description': 'Body casting',
           'mode': 'kg',
           'qty': 12.15,
@@ -45,6 +45,21 @@ void main() {
               'qty': 10.231,
             },
           ],
+        },
+      ],
+      'metalConsumptions': [
+        {
+          'customerItemId': 1,
+          'supplierItemId': 9,
+          'itemName': 'Silver Alloy',
+          'unitFormat': 'KG',
+          'process': 'Silver Plating',
+          'pcsDispatched': 100,
+          'coatingValueUsed': 0.066276,
+          'qtyKg': 0.006628,
+          'rate': 400,
+          'costAmount': 2.65,
+          'isShortage': false,
         },
       ],
       'createdAt': '2026-12-21 21:05:00',
@@ -59,6 +74,10 @@ void main() {
     expect(entity.items.first.mode, StockMode.kg);
     expect(entity.items.first.qty, 12.15);
     expect(entity.items.first.allocations.first.inwardNo, 'IN-2026-001');
+    expect(entity.metalConsumptions.length, 1);
+    expect(entity.metalConsumptions.first.itemName, 'Silver Alloy');
+    expect(entity.metalConsumptions.first.qtyKg, 0.006628);
+    expect(entity.metalConsumptions.first.costAmount, 2.65);
   });
 
   test('maps ConflictException (409) from data source to ConflictFailure',

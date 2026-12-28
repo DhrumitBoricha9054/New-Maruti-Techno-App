@@ -41,6 +41,17 @@ class GetNextOutwardNumber implements UseCase<String, NoParams> {
   }
 }
 
+class GetOpenOutwardCustomerIds implements UseCase<List<int>, NoParams> {
+  const GetOpenOutwardCustomerIds(this._repository);
+
+  final OutwardRepository _repository;
+
+  @override
+  Future<Result<List<int>>> call(NoParams params) {
+    return _repository.getOpenCustomerIds();
+  }
+}
+
 class GetAvailableStockParams extends Equatable {
   const GetAvailableStockParams({
     required this.customerId,

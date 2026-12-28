@@ -39,6 +39,7 @@ final class UserCreated extends UsersEvent {
     required this.fullName,
     required this.password,
     required this.role,
+    this.platform = 'both',
     this.isActive = true,
     this.pageAccess,
   });
@@ -47,11 +48,20 @@ final class UserCreated extends UsersEvent {
   final String fullName;
   final String password;
   final String role;
+  final String platform;
   final bool isActive;
   final List<String>? pageAccess;
 
   @override
-  List<Object?> get props => [username, fullName, password, role, isActive, pageAccess];
+  List<Object?> get props => [
+        username,
+        fullName,
+        password,
+        role,
+        platform,
+        isActive,
+        pageAccess,
+      ];
 }
 
 final class UserUpdated extends UsersEvent {
@@ -59,6 +69,7 @@ final class UserUpdated extends UsersEvent {
     required this.id,
     required this.fullName,
     required this.role,
+    this.platform,
     required this.isActive,
     required this.pageAccess,
   });
@@ -66,11 +77,13 @@ final class UserUpdated extends UsersEvent {
   final int id;
   final String fullName;
   final String role;
+  final String? platform;
   final bool isActive;
   final List<String> pageAccess;
 
   @override
-  List<Object?> get props => [id, fullName, role, isActive, pageAccess];
+  List<Object?> get props =>
+      [id, fullName, role, platform, isActive, pageAccess];
 }
 
 final class UserStatusToggled extends UsersEvent {
@@ -244,6 +257,7 @@ class UsersBloc extends Bloc<UsersEvent, UsersState> {
         fullName: event.fullName,
         password: event.password,
         role: event.role,
+        platform: event.platform,
         isActive: event.isActive,
         pageAccess: event.pageAccess,
       ),
@@ -277,6 +291,7 @@ class UsersBloc extends Bloc<UsersEvent, UsersState> {
         id: event.id,
         fullName: event.fullName,
         role: event.role,
+        platform: event.platform,
         isActive: event.isActive,
         pageAccess: event.pageAccess,
       ),

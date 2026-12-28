@@ -280,6 +280,12 @@ void main() {
       ]),
     );
 
+    when(() => outwardRepo.getOpenCustomerIds())
+        .thenAnswer((_) async => const Success([1]));
+
+    when(() => catalogRepo.getPlatingProcesses())
+        .thenAnswer((_) async => const Success(kDefaultPlatingProcesses));
+
     when(() => catalogRepo.getItems()).thenAnswer(
       (_) async => const Success([
         CatalogItem(
@@ -924,7 +930,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byType(DropdownButtonFormField<int>).last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('LED Housing').last);
+    await tester.tap(find.text('LED Housing (0.231 gm/pc)').last);
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'PCS qty'), '10');
     await tester.ensureVisible(find.text('Save Inward'));
@@ -944,11 +950,13 @@ void main() {
     expect(find.text('New Outward Dispatch'), findsOneWidget);
     await tester.tap(find.byType(DropdownButtonFormField<int>).first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Apex Lighting').last);
+    await tester.tap(find.text('Apex Lighting · Open Stock').last);
     await tester.pumpAndSettle();
     await tester.tap(find.byType(DropdownButtonFormField<int>).last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('LED Housing (50p · 12.350kg)').last);
+    await tester.tap(
+      find.text('LED Housing · 0.231 gm/pc (50p · 12.350kg)').last,
+    );
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'PCS qty'), '5');
     final dispatchBtn = find.widgetWithText(PrimaryActionButton, 'Dispatch');

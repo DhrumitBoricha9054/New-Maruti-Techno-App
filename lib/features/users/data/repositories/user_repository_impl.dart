@@ -25,6 +25,7 @@ class UserRepositoryImpl implements UserRepository {
     required String fullName,
     required String password,
     required String role,
+    String platform = 'both',
     bool isActive = true,
     List<String>? pageAccess,
   }) async {
@@ -34,6 +35,7 @@ class UserRepositoryImpl implements UserRepository {
         fullName: fullName,
         password: password,
         role: role,
+        platform: platform,
         isActive: isActive,
         pageAccess: pageAccess,
       );
@@ -48,6 +50,7 @@ class UserRepositoryImpl implements UserRepository {
     required int id,
     required String fullName,
     required String role,
+    String? platform,
     required bool isActive,
     required List<String> pageAccess,
   }) async {
@@ -56,6 +59,7 @@ class UserRepositoryImpl implements UserRepository {
         id: id,
         fullName: fullName,
         role: role,
+        platform: platform,
         isActive: isActive,
         pageAccess: pageAccess,
       );

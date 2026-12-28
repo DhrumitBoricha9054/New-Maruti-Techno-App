@@ -84,3 +84,15 @@ class GetInventoryHistory
     return _repository.getHistory(itemId);
   }
 }
+
+class GetInventoryHistoryDetail
+    implements UseCase<InventoryStockHistoryDetail, int> {
+  const GetInventoryHistoryDetail(this._repository);
+
+  final InventoryRepository _repository;
+
+  @override
+  Future<Result<InventoryStockHistoryDetail>> call(int itemId) {
+    return _repository.getHistoryDetail(itemId);
+  }
+}

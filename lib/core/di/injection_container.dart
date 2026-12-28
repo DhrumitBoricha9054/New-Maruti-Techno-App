@@ -151,6 +151,7 @@ Future<void> initDependencies() async {
   sl.registerLazySingleton(() => GetDashboardItemDrilldown(sl()));
 
   sl.registerLazySingleton(() => GetCatalogItems(sl()));
+  sl.registerLazySingleton(() => GetPlatingProcesses(sl()));
   sl.registerLazySingleton(() => CreateCatalogItem(sl()));
   sl.registerLazySingleton(() => UpdateCatalogItem(sl()));
   sl.registerLazySingleton(() => DeleteCatalogItem(sl()));
@@ -168,6 +169,7 @@ Future<void> initDependencies() async {
 
   sl.registerLazySingleton(() => GetOutwardOrders(sl()));
   sl.registerLazySingleton(() => GetNextOutwardNumber(sl()));
+  sl.registerLazySingleton(() => GetOpenOutwardCustomerIds(sl()));
   sl.registerLazySingleton(() => GetAvailableOutwardStock(sl()));
   sl.registerLazySingleton(() => CreateOutwardOrder(sl()));
   sl.registerLazySingleton(() => UpdateOutwardOrder(sl()));
@@ -183,6 +185,7 @@ Future<void> initDependencies() async {
   sl.registerLazySingleton(() => GetInventoryStock(sl()));
   sl.registerLazySingleton(() => AdjustInventoryStock(sl()));
   sl.registerLazySingleton(() => GetInventoryHistory(sl()));
+  sl.registerLazySingleton(() => GetInventoryHistoryDetail(sl()));
 
   sl.registerLazySingleton(() => GetPurchaseOrders(sl()));
   sl.registerLazySingleton(() => GetPurchaseOrderDetail(sl()));

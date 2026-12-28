@@ -429,6 +429,7 @@ class _EditableInwardLine {
     String ctnCountText = '',
     String description = '',
     this.lockedByOutward = false,
+    this.pcsManuallyEdited = false,
   })  : qtyCtrl = TextEditingController(text: qtyText),
         pcsQtyCtrl = TextEditingController(text: pcsQtyText),
         kgQtyCtrl = TextEditingController(text: kgQtyText),
@@ -448,6 +449,7 @@ class _EditableInwardLine {
   final TextEditingController ctnCtrl;
   final TextEditingController descCtrl;
   final bool lockedByOutward;
+  bool pcsManuallyEdited;
 
   void dispose() {
     qtyCtrl.dispose();
@@ -500,11 +502,39 @@ Future<void> showReceiveReceiptSheet(
               l.ctnCount != null ? StockModeX.formatDecimal(l.ctnCount!) : '',
           description: l.description,
           lockedByOutward: l.usedQty > 0,
+          pcsManuallyEdited: true,
         ),
       )
     else
       _EditableInwardLine(),
   ];
+
+  void tryAutoCalcPcs(
+    _EditableInwardLine line,
+    List<CatalogItem> assignedItems,
+  ) {
+    if (line.pcsManuallyEdited || line.itemId == null) return;
+    CatalogItem? pickedItem;
+    for (final it in assignedItems) {
+      if (it.id == line.itemId) {
+        pickedItem = it;
+        break;
+      }
+    }
+    if (pickedItem == null || pickedItem.weight <= 0) return;
+    final netKg = double.tryParse(line.netWtCtrl.text.trim()) ?? 0;
+    final calcPcs = StockModeX.autoCalcPcsFromNetWeightKg(
+      netWeightKg: netKg,
+      itemWeightGm: pickedItem.weight,
+    );
+    if (calcPcs == null) return;
+    final formatted = StockModeX.formatDecimal(calcPcs);
+    if (line.mode == StockMode.both) {
+      line.pcsQtyCtrl.text = formatted;
+    } else if (line.mode == StockMode.pcs) {
+      line.qtyCtrl.text = formatted;
+    }
+  }
 
   const fieldStyle = TextStyle(
     fontSize: 13,
@@ -731,7 +761,9 @@ Future<void> showReceiveReceiptSheet(
                                                 (it) => DropdownMenuItem(
                                                   value: it.id,
                                                   child: Text(
-                                                    it.name,
+                                                    it.weight > 0
+                                                        ? '${it.name} (${it.weight.toStringAsFixed(3)} gm/pc)'
+                                                        : it.name,
                                                     style: fieldStyle,
                                                     overflow:
                                                         TextOverflow.ellipsis,
@@ -744,6 +776,10 @@ Future<void> showReceiveReceiptSheet(
                                               : (val) => setModalState(() {
                                                     line.itemId = val;
                                                     validationError = null;
+                                                    tryAutoCalcPcs(
+                                                      line,
+                                                      assignedItems,
+                                                    );
                                                   }),
                                         ),
                                       ),
@@ -804,6 +840,10 @@ Future<void> showReceiveReceiptSheet(
                                                     setModalState(() {
                                                       line.mode = m;
                                                       validationError = null;
+                                                      tryAutoCalcPcs(
+                                                        line,
+                                                        assignedItems,
+                                                      );
                                                     });
                                                   }
                                                 },
@@ -819,6 +859,10 @@ Future<void> showReceiveReceiptSheet(
                                                 .numberWithOptions(
                                               decimal: true,
                                             ),
+                                            onChanged: (val) {
+                                              line.pcsManuallyEdited =
+                                                  val.trim().isNotEmpty;
+                                            },
                                             decoration: const InputDecoration(
                                               filled: true,
                                               fillColor: AppColors.surface,
@@ -863,6 +907,12 @@ Future<void> showReceiveReceiptSheet(
                                                 .numberWithOptions(
                                               decimal: true,
                                             ),
+                                            onChanged: line.mode == StockMode.pcs
+                                                ? (val) {
+                                                    line.pcsManuallyEdited =
+                                                        val.trim().isNotEmpty;
+                                                  }
+                                                : null,
                                             decoration: InputDecoration(
                                               filled: true,
                                               fillColor: AppColors.surface,
@@ -890,12 +940,16 @@ Future<void> showReceiveReceiptSheet(
                                           style: fieldStyle,
                                           keyboardType: const TextInputType
                                               .numberWithOptions(decimal: true),
+                                          onChanged: (_) => tryAutoCalcPcs(
+                                            line,
+                                            assignedItems,
+                                          ),
                                           decoration: const InputDecoration(
                                             filled: true,
                                             fillColor: AppColors.surface,
                                             isDense: true,
                                             contentPadding: compactPadding,
-                                            hintText: 'Net Wt',
+                                            hintText: 'Net Wt (kg)',
                                             hintStyle: TextStyle(
                                               fontSize: 12,
                                               color: AppColors.textTertiary,
@@ -915,7 +969,7 @@ Future<void> showReceiveReceiptSheet(
                                             fillColor: AppColors.surface,
                                             isDense: true,
                                             contentPadding: compactPadding,
-                                            hintText: 'Gross Wt',
+                                            hintText: 'Gross Wt (kg)',
                                             hintStyle: TextStyle(
                                               fontSize: 12,
                                               color: AppColors.textTertiary,

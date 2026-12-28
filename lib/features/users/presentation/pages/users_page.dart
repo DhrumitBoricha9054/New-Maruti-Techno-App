@@ -232,7 +232,7 @@ class _UsersPageState extends State<UsersPage> {
                                                 style: AppTypography.cardTitle,
                                               ),
                                               Text(
-                                                '@${user.username} · ${user.role}',
+                                                '@${user.username} · ${user.role} · ${UserPlatform.label(user.platform)}',
                                                 style: AppTypography.meta,
                                               ),
                                             ],
@@ -426,6 +426,7 @@ class _UsersPageState extends State<UsersPage> {
     final fullNameCtrl = TextEditingController(text: existing?.fullName ?? '');
     final passwordCtrl = TextEditingController();
     String role = existing?.role ?? 'operator';
+    String platform = existing?.platform ?? UserPlatform.both;
     bool isActive = existing?.isActive ?? true;
     const allPages = [
       PageAccessKey.dashboard,
@@ -458,6 +459,7 @@ class _UsersPageState extends State<UsersPage> {
     final initialUsername = usernameCtrl.text;
     final initialFullName = fullNameCtrl.text;
     final initialRole = role;
+    final initialPlatform = platform;
     final initialPages = Set<String>.from(selectedPages);
 
     await showWarehouseBottomSheet<void>(
@@ -467,6 +469,7 @@ class _UsersPageState extends State<UsersPage> {
           fullNameCtrl.text != initialFullName ||
           passwordCtrl.text.isNotEmpty ||
           role != initialRole ||
+          platform != initialPlatform ||
           selectedPages.length != initialPages.length ||
           !selectedPages.containsAll(initialPages),
       builder: (sheetContext) {
@@ -542,6 +545,27 @@ class _UsersPageState extends State<UsersPage> {
                           },
                         ),
                         const SizedBox(height: 12),
+                        Text('Platform Access', style: AppTypography.fieldLabel),
+                        const SizedBox(height: 8),
+                        SegmentedFilterBar<String>(
+                          selected: platform,
+                          onSelected: (p) => setModalState(() => platform = p),
+                          items: const [
+                            FilterSegmentItem(
+                              value: UserPlatform.both,
+                              label: 'Both',
+                            ),
+                            FilterSegmentItem(
+                              value: UserPlatform.mobile,
+                              label: 'Mobile',
+                            ),
+                            FilterSegmentItem(
+                              value: UserPlatform.web,
+                              label: 'Web',
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
                         Text('Page Access', style: AppTypography.fieldLabel),
                         const SizedBox(height: 8),
                         Wrap(
@@ -607,6 +631,7 @@ class _UsersPageState extends State<UsersPage> {
                                         fullName: fullNameCtrl.text,
                                         password: passwordCtrl.text,
                                         role: role,
+                                        platform: platform,
                                         isActive: isActive,
                                         pageAccess: pagesToSubmit,
                                       ),
@@ -617,6 +642,7 @@ class _UsersPageState extends State<UsersPage> {
                                         id: existing.id,
                                         fullName: fullNameCtrl.text,
                                         role: role,
+                                        platform: platform,
                                         isActive: isActive,
                                         pageAccess: pagesToSubmit,
                                       ),

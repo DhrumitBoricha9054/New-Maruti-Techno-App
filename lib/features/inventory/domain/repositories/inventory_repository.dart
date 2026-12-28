@@ -16,4 +16,6 @@ abstract interface class InventoryRepository {
   });
 
   Future<Result<List<InventoryHistoryEntry>>> getHistory(int itemId);
+
+  Future<Result<InventoryStockHistoryDetail>> getHistoryDetail(int itemId);
 }

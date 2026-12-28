@@ -3,6 +3,8 @@ import 'package:flutter_application_1/features/catalog/data/models/catalog_item_
 import 'package:flutter_application_1/features/catalog/domain/entities/catalog_item.dart';
 
 abstract interface class CatalogRemoteDataSource {
+  Future<List<PlatingProcessOption>> getPlatingProcesses();
+
   Future<List<CatalogItemModel>> getItems({String? search, ItemType? type});
 
   Future<CatalogItemModel> createItem({
@@ -35,6 +37,24 @@ class CatalogRemoteDataSourceImpl implements CatalogRemoteDataSource {
   const CatalogRemoteDataSourceImpl(this._apiClient);
 
   final ApiClient _apiClient;
+
+  @override
+  Future<List<PlatingProcessOption>> getPlatingProcesses() async {
+    final json = await _apiClient.get('/api/items/processes');
+    final raw = (json['processes'] as List?) ?? const [];
+    return raw.whereType<Map>().map((row) {
+      final rawDensity = row['density'];
+      return PlatingProcessOption(
+        value: (row['value'] ?? row['label'] ?? '').toString(),
+        label: (row['label'] ?? row['value'] ?? '').toString(),
+        density: rawDensity == null
+            ? null
+            : (rawDensity is num
+                ? rawDensity.toDouble()
+                : double.tryParse(rawDensity.toString())),
+      );
+    }).toList();
+  }
 
   @override
   Future<List<CatalogItemModel>> getItems({

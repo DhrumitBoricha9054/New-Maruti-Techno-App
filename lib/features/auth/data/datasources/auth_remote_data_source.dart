@@ -4,6 +4,7 @@ import 'package:flutter_application_1/core/error/exceptions.dart';
 import 'package:flutter_application_1/core/network/api_client.dart';
 import 'package:flutter_application_1/core/network/token_storage.dart';
 import 'package:flutter_application_1/features/auth/data/models/user_session_model.dart';
+import 'package:flutter_application_1/features/auth/domain/entities/user_session.dart';
 
 abstract interface class AuthRemoteDataSource {
   Future<UserSessionModel?> getCurrentSession();
@@ -48,7 +49,9 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         return cachedUser;
       }
 
-      if (userMap['isActive'] == false) {
+      if (userMap['isActive'] == false ||
+          UserPlatform.normalize(userMap['platform']?.toString()) ==
+              UserPlatform.web) {
         await _tokenStorage.clearToken();
         return null;
       }
@@ -80,7 +83,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     String hubName = 'New Maruti Techno',
   }) async {
     final json = await _apiClient.post(
-      '/api/auth/login',
+      '/api/auth/mobile/login',
       data: {
         'username': username,
         'password': password,
@@ -148,6 +151,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         'username': map['username'] ?? map['sub'] ?? 'user',
         'fullName': map['fullName'] ?? map['username'] ?? 'User',
         'role': map['role'] ?? 'operator',
+        'platform': map['platform'] ?? UserPlatform.both,
         'pageAccess': map['pageAccess'] ?? const <String>[],
       });
     } catch (_) {

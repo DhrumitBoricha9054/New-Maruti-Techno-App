@@ -60,26 +60,32 @@ class _ReportsPageState extends State<ReportsPage> {
   Future<void> _downloadPdf(ReportsState state) async {
     setState(() => _downloading = true);
     final isStatement = state.type == ReportType.statement;
-    final path = isStatement
-        ? '/api/reports/pdf/statement'
-        : '/api/reports/pdf/summary';
+    final isMatrixDetail =
+        state.type == ReportType.matrix && (_customerId ?? 0) > 0;
+    final path = isMatrixDetail
+        ? '/api/reports/matrix/customer/$_customerId/pdf'
+        : isStatement
+            ? '/api/reports/pdf/statement'
+            : '/api/reports/pdf/summary';
     final query = <String, dynamic>{
-      if (!isStatement) 'type': state.type.apiValue,
+      if (!isStatement && !isMatrixDetail) 'type': state.type.apiValue,
       if (_fromCtrl.text.trim().isNotEmpty) 'from': _fromCtrl.text.trim(),
       if (_toCtrl.text.trim().isNotEmpty) 'to': _toCtrl.text.trim(),
       if (isStatement && _monthCtrl.text.trim().isNotEmpty)
         'month': _monthCtrl.text.trim(),
-      if (_customerId != null) 'customerId': _customerId,
-      if (_supplierId != null) 'supplierId': _supplierId,
-      if (_searchCtrl.text.trim().isNotEmpty)
+      if (_customerId != null && !isMatrixDetail) 'customerId': _customerId,
+      if (_supplierId != null && !isMatrixDetail) 'supplierId': _supplierId,
+      if (_searchCtrl.text.trim().isNotEmpty && !isMatrixDetail)
         'search': _searchCtrl.text.trim(),
     };
 
     final res = await sl<PdfDownloadService>().openRemotePdf(
       path: path,
-      fileName: isStatement
-          ? 'statement-${_monthCtrl.text.trim().isEmpty ? 'report' : _monthCtrl.text.trim()}.pdf'
-          : 'summary-${state.type.apiValue}.pdf',
+      fileName: isMatrixDetail
+          ? 'matrix-customer-$_customerId.pdf'
+          : isStatement
+              ? 'statement-${_monthCtrl.text.trim().isEmpty ? 'report' : _monthCtrl.text.trim()}.pdf'
+              : 'summary-${state.type.apiValue}.pdf',
       queryParameters: query,
     );
     if (!mounted) return;
@@ -88,6 +94,69 @@ class _ReportsPageState extends State<ReportsPage> {
       onFailure: (f) => showWarehouseAlertBanner(
         context,
         title: 'PDF Error',
+        subtitle: f.message,
+      ),
+      onSuccess: (_) {},
+    );
+  }
+
+  Future<void> _exportMatrixCsv() async {
+    if ((_customerId ?? 0) <= 0) return;
+    setState(() => _downloading = true);
+    final query = <String, dynamic>{
+      if (_fromCtrl.text.trim().isNotEmpty) 'from': _fromCtrl.text.trim(),
+      if (_toCtrl.text.trim().isNotEmpty) 'to': _toCtrl.text.trim(),
+    };
+    final res = await sl<PdfDownloadService>().openRemoteFile(
+      path: '/api/reports/matrix/customer/$_customerId/csv',
+      fileName: 'matrix-customer-$_customerId.csv',
+      defaultExtension: '.csv',
+      queryParameters: query,
+      share: true,
+    );
+    if (!mounted) return;
+    setState(() => _downloading = false);
+    res.fold(
+      onFailure: (f) => showWarehouseAlertBanner(
+        context,
+        title: 'CSV Error',
+        subtitle: f.message,
+      ),
+      onSuccess: (_) {},
+    );
+  }
+
+  Future<void> _shareReportLink(ReportsState state) async {
+    setState(() => _downloading = true);
+    final isStatement = state.type == ReportType.statement;
+    final isMatrixDetail =
+        state.type == ReportType.matrix && (_customerId ?? 0) > 0;
+    final pdfType = isMatrixDetail
+        ? 'matrix_customer'
+        : isStatement
+            ? 'statement'
+            : 'summary';
+    final extra = <String, dynamic>{
+      if (!isStatement && !isMatrixDetail) 'type': state.type.apiValue,
+      if (_fromCtrl.text.trim().isNotEmpty) 'from': _fromCtrl.text.trim(),
+      if (_toCtrl.text.trim().isNotEmpty) 'to': _toCtrl.text.trim(),
+      if (isStatement && _monthCtrl.text.trim().isNotEmpty)
+        'month': _monthCtrl.text.trim(),
+      if (_supplierId != null) 'supplierId': _supplierId,
+      if (_searchCtrl.text.trim().isNotEmpty) 'search': _searchCtrl.text.trim(),
+    };
+    final res = await sl<PdfDownloadService>().createAndSharePdfLink(
+      pdfType: pdfType,
+      customerId: _customerId,
+      extra: extra,
+      shareSubject: '${state.type.label} Report',
+    );
+    if (!mounted) return;
+    setState(() => _downloading = false);
+    res.fold(
+      onFailure: (f) => showWarehouseAlertBanner(
+        context,
+        title: 'Share Error',
         subtitle: f.message,
       ),
       onSuccess: (_) {},
@@ -124,7 +193,8 @@ class _ReportsPageState extends State<ReportsPage> {
               final showCustomerPicker =
                   state.type == ReportType.customers ||
                       state.type == ReportType.statement ||
-                      state.type == ReportType.items;
+                      state.type == ReportType.items ||
+                      state.type == ReportType.matrix;
               final showSupplierPicker = state.type == ReportType.pi;
               final validCustomerId =
                   customerParties.any((c) => c.id == _customerId)
@@ -191,7 +261,7 @@ class _ReportsPageState extends State<ReportsPage> {
                     child: SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: SizedBox(
-                        width: 420,
+                        width: 500,
                         child: SegmentedFilterBar<ReportType>(
                           selected: state.type,
                           onSelected: (t) => context
@@ -411,14 +481,94 @@ class _ReportsPageState extends State<ReportsPage> {
                           24,
                         ),
                         children: [
-                          PrimaryActionButton(
-                            label: state.type == ReportType.statement
-                                ? 'Download Statement PDF'
-                                : 'Download ${state.type.label} Summary PDF',
-                            icon: LucideGlyph.fileText,
-                            isLoading: _downloading,
-                            onPressed: () => _downloadPdf(state),
-                          ),
+                          if (state.type == ReportType.matrix &&
+                              (_customerId ?? 0) > 0) ...[
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: PrimaryActionButton(
+                                    label: 'Matrix PDF',
+                                    icon: LucideGlyph.fileText,
+                                    isLoading: _downloading,
+                                    onPressed: () => _downloadPdf(state),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: SecondaryActionButton(
+                                    label: 'CSV',
+                                    icon: LucideGlyph.download,
+                                    onPressed: _downloading
+                                        ? null
+                                        : _exportMatrixCsv,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: SecondaryActionButton(
+                                    label: 'Share Link',
+                                    icon: LucideGlyph.share2,
+                                    onPressed: _downloading
+                                        ? null
+                                        : () => _shareReportLink(state),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: ActionChip(
+                                label: const Text('All Matrix Customers'),
+                                avatar: const AppLucideIcon(
+                                  LucideGlyph.chevronLeft,
+                                  size: 14,
+                                  color: AppColors.primary,
+                                ),
+                                onPressed: () {
+                                  setState(() => _customerId = null);
+                                  context.read<ReportsBloc>().add(
+                                        ReportFiltersUpdated(
+                                          from: _fromCtrl.text.trim(),
+                                          to: _toCtrl.text.trim(),
+                                          month: _monthCtrl.text.trim(),
+                                          customerId: null,
+                                          supplierId: showSupplierPicker
+                                              ? _supplierId
+                                              : null,
+                                          search: _searchCtrl.text.trim(),
+                                        ),
+                                      );
+                                },
+                              ),
+                            ),
+                          ] else if (state.type != ReportType.matrix)
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: PrimaryActionButton(
+                                    label: state.type == ReportType.statement
+                                        ? 'Download Statement PDF'
+                                        : 'Download ${state.type.label} Summary PDF',
+                                    icon: LucideGlyph.fileText,
+                                    isLoading: _downloading,
+                                    onPressed: () => _downloadPdf(state),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  flex: 0,
+                                  child: SecondaryActionButton(
+                                    expanded: false,
+                                    label: 'Share',
+                                    icon: LucideGlyph.share2,
+                                    onPressed: _downloading
+                                        ? null
+                                        : () => _shareReportLink(state),
+                                  ),
+                                ),
+                              ],
+                            ),
                           const SizedBox(height: 12),
                           if (state.payload.totals.isNotEmpty) ...[
                             WarehouseCard(
@@ -460,21 +610,36 @@ class _ReportsPageState extends State<ReportsPage> {
                               entries: state.payload.outwardEntries,
                             ),
                           ] else if (state.payload.rows.isEmpty)
-                            const WarehouseEmptyCard(
+                            WarehouseEmptyCard(
                               title: 'No report records',
-                              subtitle: 'Try adjusting filters or dates.',
+                              subtitle: state.type == ReportType.matrix
+                                  ? 'Select a customer or adjust dates to view the matrix.'
+                                  : 'Try adjusting filters or dates.',
                             )
                           else ...[
-                            _ReportVisualChartCard(
-                              type: state.type,
-                              rows: state.payload.rows,
-                            ),
-                            const SizedBox(height: 12),
+                            if (state.type != ReportType.matrix) ...[
+                              _ReportVisualChartCard(
+                                type: state.type,
+                                rows: state.payload.rows,
+                              ),
+                              const SizedBox(height: 12),
+                            ],
                             ...state.payload.rows.map((row) {
+                              final rowCustomerId = int.tryParse(
+                                (row['customerId'] ?? row['id'] ?? '')
+                                    .toString(),
+                              );
+                              final canTapMatrixCustomer =
+                                  state.type == ReportType.matrix &&
+                                      (_customerId ?? 0) <= 0 &&
+                                      rowCustomerId != null &&
+                                      rowCustomerId > 0;
                               final title = (row['name'] ??
                                       row['customerName'] ??
                                       row['supplierName'] ??
                                       row['itemName'] ??
+                                      row['date'] ??
+                                      row['entryDate'] ??
                                       row['month'] ??
                                       'Row')
                                   .toString();
@@ -484,6 +649,8 @@ class _ReportsPageState extends State<ReportsPage> {
                                       e.key != 'customerName' &&
                                       e.key != 'supplierName' &&
                                       e.key != 'itemName' &&
+                                      e.key != 'date' &&
+                                      e.key != 'entryDate' &&
                                       e.key != 'month' &&
                                       e.value != null)
                                   .map((e) => '${e.key}: ${e.value}')
@@ -491,20 +658,56 @@ class _ReportsPageState extends State<ReportsPage> {
 
                               return Padding(
                                 padding: const EdgeInsets.only(bottom: 10),
-                                child: WarehouseCard(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(title, style: AppTypography.cardTitle),
-                                      if (subtitle.isNotEmpty) ...[
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          subtitle,
-                                          style: AppTypography.meta,
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(20),
+                                  onTap: canTapMatrixCustomer
+                                      ? () {
+                                          setState(
+                                            () => _customerId = rowCustomerId,
+                                          );
+                                          context.read<ReportsBloc>().add(
+                                                ReportFiltersUpdated(
+                                                  from: _fromCtrl.text.trim(),
+                                                  to: _toCtrl.text.trim(),
+                                                  month:
+                                                      _monthCtrl.text.trim(),
+                                                  customerId: rowCustomerId,
+                                                  search:
+                                                      _searchCtrl.text.trim(),
+                                                ),
+                                              );
+                                        }
+                                      : null,
+                                  child: WarehouseCard(
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                title,
+                                                style: AppTypography.cardTitle,
+                                              ),
+                                              if (subtitle.isNotEmpty) ...[
+                                                const SizedBox(height: 4),
+                                                Text(
+                                                  subtitle,
+                                                  style: AppTypography.meta,
+                                                ),
+                                              ],
+                                            ],
+                                          ),
                                         ),
+                                        if (canTapMatrixCustomer)
+                                          const AppLucideIcon(
+                                            LucideGlyph.chevronRight,
+                                            size: 16,
+                                            color: AppColors.primary,
+                                          ),
                                       ],
-                                    ],
+                                    ),
                                   ),
                                 ),
                               );

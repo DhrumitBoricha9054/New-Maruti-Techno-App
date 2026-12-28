@@ -2,6 +2,8 @@ import 'package:flutter_application_1/core/usecase/usecase.dart';
 import 'package:flutter_application_1/features/catalog/domain/entities/catalog_item.dart';
 
 abstract interface class CatalogRepository {
+  Future<Result<List<PlatingProcessOption>>> getPlatingProcesses();
+
   Future<Result<List<CatalogItem>>> getItems({String? search, ItemType? type});
 
   Future<Result<CatalogItem>> createItem({

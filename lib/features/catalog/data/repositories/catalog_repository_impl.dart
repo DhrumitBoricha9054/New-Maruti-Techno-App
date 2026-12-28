@@ -10,6 +10,15 @@ class CatalogRepositoryImpl implements CatalogRepository {
   final CatalogRemoteDataSource _remoteDataSource;
 
   @override
+  Future<Result<List<PlatingProcessOption>>> getPlatingProcesses() async {
+    try {
+      return Success(await _remoteDataSource.getPlatingProcesses());
+    } catch (e) {
+      return FailureResult(mapExceptionToFailure(e));
+    }
+  }
+
+  @override
   Future<Result<List<CatalogItem>>> getItems({
     String? search,
     ItemType? type,
