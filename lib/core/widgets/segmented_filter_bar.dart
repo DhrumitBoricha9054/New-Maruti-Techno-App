@@ -13,7 +13,8 @@ class FilterSegmentItem<T> {
   final String label;
 }
 
-/// White pill container (padding 4, radius 26) with 44px tabs; active tab #161B26 with white text.
+/// Sculptural soft pill segmented control matching our floating frosted bottom bar:
+/// muted `#ECEEF2` track with an elevated pure white active capsule.
 class SegmentedFilterBar<T> extends StatelessWidget {
   const SegmentedFilterBar({
     super.key,
@@ -33,8 +34,8 @@ class SegmentedFilterBar<T> extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(26),
+        color: const Color(0xFFECEEF2),
+        borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
         children: items.map((item) {
@@ -44,21 +45,34 @@ class SegmentedFilterBar<T> extends StatelessWidget {
               behavior: HitTestBehavior.opaque,
               onTap: () => onSelected(item.value),
               child: AnimatedContainer(
-                duration: motion ? const Duration(milliseconds: 220) : Duration.zero,
+                duration:
+                    motion ? const Duration(milliseconds: 220) : Duration.zero,
                 curve: Curves.easeOutCubic,
-                height: 44,
+                height: 40,
                 padding: const EdgeInsets.symmetric(horizontal: 6),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: isSelected ? AppColors.textPrimary : Colors.transparent,
-                  borderRadius: BorderRadius.circular(22),
+                  color: isSelected ? Colors.white : Colors.transparent,
+                  borderRadius: BorderRadius.circular(999),
+                  boxShadow: isSelected
+                      ? const [
+                          BoxShadow(
+                            color: Color(0x12111827),
+                            blurRadius: 10,
+                            offset: Offset(0, 3),
+                          ),
+                        ]
+                      : null,
                 ),
                 child: Text(
                   item.label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppTypography.filterTab.copyWith(
-                    color: isSelected ? Colors.white : AppColors.textSecondary,
+                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                    color: isSelected
+                        ? AppColors.textPrimary
+                        : AppColors.textSecondary,
                   ),
                 ),
               ),

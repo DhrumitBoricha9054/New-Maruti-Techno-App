@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -6,6 +8,8 @@ import 'package:flutter_application_1/core/network/pdf_download_service.dart';
 import 'package:flutter_application_1/core/theme/app_colors.dart';
 import 'package:flutter_application_1/core/theme/app_spacing.dart';
 import 'package:flutter_application_1/core/theme/app_typography.dart';
+import 'package:flutter_application_1/core/utils/app_motion.dart';
+import 'package:flutter_application_1/core/utils/date_formatters.dart';
 import 'package:flutter_application_1/core/widgets/app_buttons.dart';
 import 'package:flutter_application_1/core/widgets/lucide_icon.dart';
 import 'package:flutter_application_1/core/widgets/segmented_filter_bar.dart';
@@ -14,6 +18,7 @@ import 'package:flutter_application_1/core/widgets/status_pill.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_card.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_dark_header.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_date_field.dart';
+import 'package:flutter_application_1/core/widgets/warehouse_searchable_dropdown.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_skeleton.dart';
 import 'package:flutter_application_1/features/customers/presentation/bloc/customer_bloc.dart';
 import 'package:flutter_application_1/features/reports/data/reports_repository.dart';
@@ -145,11 +150,34 @@ class _ReportsPageState extends State<ReportsPage> {
       if (_supplierId != null) 'supplierId': _supplierId,
       if (_searchCtrl.text.trim().isNotEmpty) 'search': _searchCtrl.text.trim(),
     };
+    final fallbackPath = isMatrixDetail
+        ? '/api/reports/matrix/customer/$_customerId/pdf'
+        : isStatement
+            ? '/api/reports/pdf/statement'
+            : '/api/reports/pdf/summary';
+    final fallbackQuery = <String, dynamic>{
+      if (!isStatement && !isMatrixDetail) 'type': state.type.apiValue,
+      if (_fromCtrl.text.trim().isNotEmpty) 'from': _fromCtrl.text.trim(),
+      if (_toCtrl.text.trim().isNotEmpty) 'to': _toCtrl.text.trim(),
+      if (isStatement && _monthCtrl.text.trim().isNotEmpty)
+        'month': _monthCtrl.text.trim(),
+      if (_customerId != null && !isMatrixDetail) 'customerId': _customerId,
+      if (_supplierId != null && !isMatrixDetail) 'supplierId': _supplierId,
+      if (_searchCtrl.text.trim().isNotEmpty && !isMatrixDetail)
+        'search': _searchCtrl.text.trim(),
+    };
     final res = await sl<PdfDownloadService>().createAndSharePdfLink(
       pdfType: pdfType,
       customerId: _customerId,
       extra: extra,
       shareSubject: '${state.type.label} Report',
+      fallbackPdfPath: fallbackPath,
+      fallbackFileName: isMatrixDetail
+          ? 'matrix-customer-$_customerId.pdf'
+          : isStatement
+              ? 'statement-${_monthCtrl.text.trim().isEmpty ? 'report' : _monthCtrl.text.trim()}.pdf'
+              : 'summary-${state.type.apiValue}.pdf',
+      fallbackQueryParameters: fallbackQuery,
     );
     if (!mounted) return;
     setState(() => _downloading = false);
@@ -168,8 +196,8 @@ class _ReportsPageState extends State<ReportsPage> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.light,
-        statusBarBrightness: Brightness.dark,
+        statusBarIconBrightness: Brightness.dark,
+        statusBarBrightness: Brightness.light,
         systemNavigationBarColor: Colors.transparent,
         systemNavigationBarDividerColor: Colors.transparent,
         systemNavigationBarIconBrightness: Brightness.dark,
@@ -207,59 +235,50 @@ class _ReportsPageState extends State<ReportsPage> {
 
               return Column(
                 children: [
-                  WarehouseDarkAppBar(
-                    padding: const EdgeInsets.fromLTRB(12, 12, 20, 20),
-                    child: Row(
-                      children: [
-                        IconButton(
-                          onPressed: () => Navigator.of(context).pop(),
-                          icon: const Icon(
-                            Icons.arrow_back_rounded,
-                            color: Colors.white,
-                          ),
+                  WarehouseSubPageHeader(
+                    title: 'Reports & PDFs',
+                    subtitle: 'Monthly, party, item, PI & statements',
+                    trailing: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: _downloading ? null : () => _downloadPdf(state),
+                      child: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFF7C3A12)
+                                  .withValues(alpha: 0.10),
+                              blurRadius: 12,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Reports & PDFs',
-                                style: AppTypography.screenTitle,
-                              ),
-                              Text(
-                                'Monthly, party, item, PI & statements',
-                                style: AppTypography.appBarSubtitle,
-                              ),
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'Download PDF Report',
-                          onPressed:
-                              _downloading ? null : () => _downloadPdf(state),
-                          icon: _downloading
-                              ? const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white,
-                                  ),
-                                )
-                              : const AppLucideIcon(
-                                  LucideGlyph.download,
-                                  size: 20,
-                                  color: Colors.white,
+                        alignment: Alignment.center,
+                        child: _downloading
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: AppColors.accentOrange,
                                 ),
-                        ),
-                      ],
+                              )
+                            : const AppLucideIcon(
+                                LucideGlyph.download,
+                                size: 18,
+                                color: Color(0xFF1A130E),
+                              ),
+                      ),
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
                     child: SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
+                      physics: const BouncingScrollPhysics(),
                       child: SizedBox(
                         width: 500,
                         child: SegmentedFilterBar<ReportType>(
@@ -279,208 +298,191 @@ class _ReportsPageState extends State<ReportsPage> {
                       ),
                     ),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Column(
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: WarehouseDateField(
-                                controller: _fromCtrl,
-                                hintText: 'From date',
-                                fillColor: AppColors.surface,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: WarehouseDateField(
-                                controller: _toCtrl,
-                                hintText: 'To date',
-                                fillColor: AppColors.surface,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            PrimaryActionButton(
-                              expanded: false,
-                              height: 44,
-                              label: 'Apply',
-                              onPressed: () {
-                                context.read<ReportsBloc>().add(
-                                      ReportFiltersUpdated(
-                                        from: _fromCtrl.text.trim(),
-                                        to: _toCtrl.text.trim(),
-                                        month: _monthCtrl.text.trim(),
-                                        customerId: showCustomerPicker
-                                            ? _customerId
-                                            : null,
-                                        supplierId: showSupplierPicker
-                                            ? _supplierId
-                                            : null,
-                                        search: _searchCtrl.text.trim(),
-                                      ),
-                                    );
-                              },
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            if (state.type == ReportType.statement) ...[
-                              SizedBox(
-                                width: 120,
-                                child: TextField(
-                                  controller: _monthCtrl,
-                                  style: AppTypography.searchInput.copyWith(
-                                    fontSize: 12.5,
-                                  ),
-                                  decoration: const InputDecoration(
-                                    filled: true,
-                                    fillColor: AppColors.surface,
-                                    isDense: true,
-                                    hintText: 'YYYY-MM',
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                            ],
-                            if (showCustomerPicker)
-                              Expanded(
-                                child: DropdownButtonFormField<int?>(
-                                  initialValue: validCustomerId,
-                                  isExpanded: true,
-                                  style: AppTypography.searchInput.copyWith(
-                                    fontSize: 12.5,
-                                    color: AppColors.textPrimary,
-                                  ),
-                                  decoration: const InputDecoration(
-                                    filled: true,
-                                    fillColor: AppColors.surface,
-                                    isDense: true,
-                                    contentPadding: EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 10,
-                                    ),
-                                    hintText: 'All Customer Parties',
-                                  ),
-                                  items: [
-                                    DropdownMenuItem<int?>(
-                                      value: null,
-                                      child: Text(
-                                        'All Customer Parties',
-                                        style: AppTypography.meta,
-                                      ),
-                                    ),
-                                    ...customerParties.map(
-                                      (c) => DropdownMenuItem<int?>(
-                                        value: c.id,
-                                        child: Text(
-                                          c.name,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                  onChanged: (val) =>
-                                      setState(() => _customerId = val),
-                                ),
-                              )
-                            else if (showSupplierPicker)
-                              Expanded(
-                                child: DropdownButtonFormField<int?>(
-                                  initialValue: validSupplierId,
-                                  isExpanded: true,
-                                  style: AppTypography.searchInput.copyWith(
-                                    fontSize: 12.5,
-                                    color: AppColors.textPrimary,
-                                  ),
-                                  decoration: const InputDecoration(
-                                    filled: true,
-                                    fillColor: AppColors.surface,
-                                    isDense: true,
-                                    contentPadding: EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 10,
-                                    ),
-                                    hintText: 'All Supplier Parties',
-                                  ),
-                                  items: [
-                                    DropdownMenuItem<int?>(
-                                      value: null,
-                                      child: Text(
-                                        'All Supplier Parties',
-                                        style: AppTypography.meta,
-                                      ),
-                                    ),
-                                    ...supplierParties.map(
-                                      (c) => DropdownMenuItem<int?>(
-                                        value: c.id,
-                                        child: Text(
-                                          c.name,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                  onChanged: (val) =>
-                                      setState(() => _supplierId = val),
-                                ),
-                              ),
-                            if (!showSupplierPicker &&
-                                state.type != ReportType.statement) ...[
-                              if (showCustomerPicker) const SizedBox(width: 8),
-                              Expanded(
-                                child: TextField(
-                                  controller: _searchCtrl,
-                                  style: AppTypography.searchInput.copyWith(
-                                    fontSize: 12.5,
-                                  ),
-                                  decoration: const InputDecoration(
-                                    filled: true,
-                                    fillColor: AppColors.surface,
-                                    isDense: true,
-                                    hintText: 'Search party, item or month',
-                                  ),
-                                ),
-                              ),
-                            ] else if (showSupplierPicker) ...[
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: TextField(
-                                  controller: _searchCtrl,
-                                  style: AppTypography.searchInput.copyWith(
-                                    fontSize: 12.5,
-                                  ),
-                                  decoration: const InputDecoration(
-                                    filled: true,
-                                    fillColor: AppColors.surface,
-                                    isDense: true,
-                                    hintText: 'Search supplier',
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 10),
                   Expanded(
                     child: RefreshIndicator(
-                      color: AppColors.primary,
+                      color: AppColors.accentOrange,
                       onRefresh: () async => context
                           .read<ReportsBloc>()
                           .add(const ReportsLoaded()),
                       child: ListView(
-                        padding: const EdgeInsets.fromLTRB(
+                        padding: EdgeInsets.fromLTRB(
                           AppSpacing.lg,
-                          4,
+                          0,
                           AppSpacing.lg,
-                          24,
+                          MediaQuery.paddingOf(context).bottom + 28,
                         ),
                         children: [
+                          // Clean structured Filter Card
+                          WarehouseCard(
+                            radius: 22,
+                            padding: const EdgeInsets.all(12),
+                            child: Column(
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: WarehouseDateField(
+                                        controller: _fromCtrl,
+                                        hintText: 'From',
+                                        fillColor: const Color(0xFFF5F6F8),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: WarehouseDateField(
+                                        controller: _toCtrl,
+                                        hintText: 'To',
+                                        fillColor: const Color(0xFFF5F6F8),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    PrimaryActionButton(
+                                      expanded: false,
+                                      height: 44,
+                                      label: 'Apply',
+                                      onPressed: () {
+                                        context.read<ReportsBloc>().add(
+                                              ReportFiltersUpdated(
+                                                from: _fromCtrl.text.trim(),
+                                                to: _toCtrl.text.trim(),
+                                                month: _monthCtrl.text.trim(),
+                                                customerId: showCustomerPicker
+                                                    ? _customerId
+                                                    : null,
+                                                supplierId: showSupplierPicker
+                                                    ? _supplierId
+                                                    : null,
+                                                search: _searchCtrl.text.trim(),
+                                              ),
+                                            );
+                                      },
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                Row(
+                                  children: [
+                                    if (state.type == ReportType.statement) ...[
+                                      SizedBox(
+                                        width: 112,
+                                        child: TextField(
+                                          controller: _monthCtrl,
+                                          style: AppTypography.searchInput
+                                              .copyWith(fontSize: 12.5),
+                                          decoration: InputDecoration(
+                                            filled: true,
+                                            fillColor: const Color(0xFFF5F6F8),
+                                            isDense: true,
+                                            hintText: 'YYYY-MM',
+                                            border: OutlineInputBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(14),
+                                              borderSide: BorderSide.none,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                    ],
+                                    if (showCustomerPicker)
+                                      Expanded(
+                                        child: WarehouseSearchableDropdown<int>(
+                                          value: validCustomerId,
+                                          hintText: 'All Customers',
+                                          sheetTitle: 'Customer Party',
+                                          searchHint: 'Search customer...',
+                                          icon: LucideGlyph.users,
+                                          allowClear: true,
+                                          options: customerParties
+                                              .map(
+                                                (c) =>
+                                                    SearchableDropdownOption<
+                                                        int>(
+                                                  value: c.id,
+                                                  label: c.name,
+                                                ),
+                                              )
+                                              .toList(),
+                                          onChanged: (val) => setState(
+                                            () => _customerId = val,
+                                          ),
+                                        ),
+                                      )
+                                    else if (showSupplierPicker)
+                                      Expanded(
+                                        child: WarehouseSearchableDropdown<int>(
+                                          value: validSupplierId,
+                                          hintText: 'All Suppliers',
+                                          sheetTitle: 'Supplier Party',
+                                          searchHint: 'Search supplier...',
+                                          icon: LucideGlyph.users,
+                                          allowClear: true,
+                                          options: supplierParties
+                                              .map(
+                                                (c) =>
+                                                    SearchableDropdownOption<
+                                                        int>(
+                                                  value: c.id,
+                                                  label: c.name,
+                                                ),
+                                              )
+                                              .toList(),
+                                          onChanged: (val) => setState(
+                                            () => _supplierId = val,
+                                          ),
+                                        ),
+                                      ),
+                                    if (!showSupplierPicker &&
+                                        state.type != ReportType.statement) ...[
+                                      if (showCustomerPicker)
+                                        const SizedBox(width: 8),
+                                      Expanded(
+                                        child: TextField(
+                                          controller: _searchCtrl,
+                                          style: AppTypography.searchInput
+                                              .copyWith(fontSize: 12.5),
+                                          decoration: InputDecoration(
+                                            filled: true,
+                                            fillColor: const Color(0xFFF5F6F8),
+                                            isDense: true,
+                                            hintText: 'Search...',
+                                            border: OutlineInputBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(999),
+                                              borderSide: BorderSide.none,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ] else if (showSupplierPicker) ...[
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: TextField(
+                                          controller: _searchCtrl,
+                                          style: AppTypography.searchInput
+                                              .copyWith(fontSize: 12.5),
+                                          decoration: InputDecoration(
+                                            filled: true,
+                                            fillColor: const Color(0xFFF5F6F8),
+                                            isDense: true,
+                                            hintText: 'Search...',
+                                            border: OutlineInputBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(999),
+                                              borderSide: BorderSide.none,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+
+                          // Export / Share Action Row
                           if (state.type == ReportType.matrix &&
                               (_customerId ?? 0) > 0) ...[
                             Row(
@@ -518,14 +520,8 @@ class _ReportsPageState extends State<ReportsPage> {
                             const SizedBox(height: 8),
                             Align(
                               alignment: Alignment.centerLeft,
-                              child: ActionChip(
-                                label: const Text('All Matrix Customers'),
-                                avatar: const AppLucideIcon(
-                                  LucideGlyph.chevronLeft,
-                                  size: 14,
-                                  color: AppColors.primary,
-                                ),
-                                onPressed: () {
+                              child: GestureDetector(
+                                onTap: () {
                                   setState(() => _customerId = null);
                                   context.read<ReportsBloc>().add(
                                         ReportFiltersUpdated(
@@ -540,53 +536,71 @@ class _ReportsPageState extends State<ReportsPage> {
                                         ),
                                       );
                                 },
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 7,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.primaryTint,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const AppLucideIcon(
+                                        LucideGlyph.chevronLeft,
+                                        size: 14,
+                                        color: AppColors.accentOrange,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        'All Matrix Customers',
+                                        style: AppTypography.badge.copyWith(
+                                          color: AppColors.accentOrange,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               ),
                             ),
-                          ] else if (state.type != ReportType.matrix)
+                            const SizedBox(height: 12),
+                          ] else if (state.type != ReportType.matrix) ...[
                             Row(
                               children: [
                                 Expanded(
                                   child: PrimaryActionButton(
                                     label: state.type == ReportType.statement
                                         ? 'Statement PDF'
-                                        : '${state.type.label} Summary PDF',
+                                        : '${state.type.label} PDF',
                                     icon: LucideGlyph.fileText,
                                     isLoading: _downloading,
                                     onPressed: () => _downloadPdf(state),
                                   ),
                                 ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  flex: 0,
-                                  child: SecondaryActionButton(
-                                    expanded: false,
-                                    label: 'Share',
-                                    icon: LucideGlyph.share2,
-                                    onPressed: _downloading
-                                        ? null
-                                        : () => _shareReportLink(state),
-                                  ),
+                                const SizedBox(width: 10),
+                                SecondaryActionButton(
+                                  expanded: false,
+                                  label: 'Share',
+                                  icon: LucideGlyph.share2,
+                                  onPressed: _downloading
+                                      ? null
+                                      : () => _shareReportLink(state),
                                 ),
                               ],
                             ),
-                          const SizedBox(height: 12),
-                          if (state.payload.totals.isNotEmpty) ...[
-                            WarehouseCard(
-                              child: Wrap(
-                                spacing: 12,
-                                runSpacing: 8,
-                                children: state.payload.totals.entries
-                                    .map(
-                                      (e) => StatusPill(
-                                        label: '${e.key}: ${e.value}',
-                                        tone: StatusTone.info,
-                                      ),
-                                    )
-                                    .toList(),
-                              ),
-                            ),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 14),
                           ],
+
+                          // Structured Portfolio-style Totals Summary Card
+                          if (state.payload.totals.isNotEmpty) ...[
+                            _StructuredTotalsCard(
+                              totals: state.payload.totals,
+                            ),
+                            const SizedBox(height: 14),
+                          ],
+
                           if (state.loading)
                             const WarehouseListSkeleton(showActionButton: false)
                           else if (state.errorMessage != null)
@@ -599,14 +613,12 @@ class _ReportsPageState extends State<ReportsPage> {
                             )
                           else if (state.type == ReportType.statement) ...[
                             _StatementListCard(
-                              title:
-                                  'Inward Entries (${state.payload.inwardEntries.length})',
+                              title: 'Inward Entries',
                               entries: state.payload.inwardEntries,
                             ),
                             const SizedBox(height: 12),
                             _StatementListCard(
-                              title:
-                                  'Outward Entries (${state.payload.outwardEntries.length})',
+                              title: 'Outward Entries',
                               entries: state.payload.outwardEntries,
                             ),
                           ] else if (state.payload.rows.isEmpty)
@@ -618,12 +630,37 @@ class _ReportsPageState extends State<ReportsPage> {
                             )
                           else ...[
                             if (state.type != ReportType.matrix) ...[
-                              _ReportVisualChartCard(
+                              _ReportAllocationDonutCard(
                                 type: state.type,
                                 rows: state.payload.rows,
                               ),
                               const SizedBox(height: 12),
+                              _ReportVisualChartCard(
+                                type: state.type,
+                                rows: state.payload.rows,
+                              ),
+                              const SizedBox(height: 14),
                             ],
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8, left: 2),
+                              child: Row(
+                                children: [
+                                  Text(
+                                    '${state.type.label} Breakdown',
+                                    style: AppTypography.sectionTitle.copyWith(
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.homeInk,
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  Text(
+                                    '${state.payload.rows.length} rows',
+                                    style: AppTypography.meta,
+                                  ),
+                                ],
+                              ),
+                            ),
                             ...state.payload.rows.map((row) {
                               final rowCustomerId = int.tryParse(
                                 (row['customerId'] ?? row['id'] ?? '')
@@ -634,7 +671,7 @@ class _ReportsPageState extends State<ReportsPage> {
                                       (_customerId ?? 0) <= 0 &&
                                       rowCustomerId != null &&
                                       rowCustomerId > 0;
-                              final title = (row['name'] ??
+                              final rawTitle = (row['name'] ??
                                       row['customerName'] ??
                                       row['supplierName'] ??
                                       row['itemName'] ??
@@ -643,23 +680,15 @@ class _ReportsPageState extends State<ReportsPage> {
                                       row['month'] ??
                                       'Row')
                                   .toString();
-                              final subtitle = row.entries
-                                  .where((e) =>
-                                      e.key != 'name' &&
-                                      e.key != 'customerName' &&
-                                      e.key != 'supplierName' &&
-                                      e.key != 'itemName' &&
-                                      e.key != 'date' &&
-                                      e.key != 'entryDate' &&
-                                      e.key != 'month' &&
-                                      e.value != null)
-                                  .map((e) => '${e.key}: ${e.value}')
-                                  .join(' · ');
+                              final title = formatDisplayDate(rawTitle);
 
                               return Padding(
                                 padding: const EdgeInsets.only(bottom: 10),
-                                child: InkWell(
-                                  borderRadius: BorderRadius.circular(20),
+                                child: _StructuredReportRowCard(
+                                  title: title,
+                                  row: row,
+                                  type: state.type,
+                                  showChevron: canTapMatrixCustomer,
                                   onTap: canTapMatrixCustomer
                                       ? () {
                                           setState(
@@ -678,37 +707,6 @@ class _ReportsPageState extends State<ReportsPage> {
                                               );
                                         }
                                       : null,
-                                  child: WarehouseCard(
-                                    child: Row(
-                                      children: [
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                title,
-                                                style: AppTypography.cardTitle,
-                                              ),
-                                              if (subtitle.isNotEmpty) ...[
-                                                const SizedBox(height: 4),
-                                                Text(
-                                                  subtitle,
-                                                  style: AppTypography.meta,
-                                                ),
-                                              ],
-                                            ],
-                                          ),
-                                        ),
-                                        if (canTapMatrixCustomer)
-                                          const AppLucideIcon(
-                                            LucideGlyph.chevronRight,
-                                            size: 16,
-                                            color: AppColors.primary,
-                                          ),
-                                      ],
-                                    ),
-                                  ),
                                 ),
                               );
                             }),
@@ -727,6 +725,556 @@ class _ReportsPageState extends State<ReportsPage> {
   }
 }
 
+double _asReportDouble(dynamic v) =>
+    v is num ? v.toDouble() : double.tryParse(v?.toString() ?? '') ?? 0.0;
+
+String _fmtCompactNum(dynamic value, {bool currency = false, String suffix = ''}) {
+  if (value == null) return '-';
+  final numVal = value is num ? value.toDouble() : double.tryParse(value.toString());
+  if (numVal == null) return value.toString();
+  final isWhole = (numVal - numVal.roundToDouble()).abs() < 0.005;
+  final formatted = isWhole
+      ? numVal.round().toString()
+      : numVal.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
+  return '${currency ? '₹' : ''}$formatted$suffix';
+}
+
+String _humanizeKey(String raw) {
+  return switch (raw) {
+    'inwardPcs' || 'totalInwardPcs' => 'In (pcs)',
+    'outwardPcs' || 'totalOutwardPcs' => 'Out (pcs)',
+    'pendingPcs' || 'totalPendingPcs' => 'Bal (pcs)',
+    'inwardKg' || 'inwardNetKg' || 'totalInwardKg' || 'totalInwardNetKg' => 'In (kg)',
+    'outwardKg' || 'outwardNetKg' || 'totalOutwardKg' || 'totalOutwardNetKg' => 'Out (kg)',
+    'pendingKg' || 'pendingNetKg' || 'totalPendingKg' || 'totalPendingNetKg' => 'Bal (kg)',
+    'inwardCtn' || 'totalInwardCtn' => 'In CTN',
+    'outwardCtn' || 'totalOutwardCtn' => 'Out CTN',
+    'pendingCtn' || 'totalPendingCtn' => 'Bal CTN',
+    'inwardCount' || 'totalInwards' => 'Inward #',
+    'outwardCount' || 'totalOutwards' => 'Outward #',
+    'subtotal' || 'totalSubtotal' => 'Subtotal',
+    'gstAmount' || 'gstTotal' || 'totalGst' => 'GST',
+    'grandTotal' || 'totalGrandTotal' => 'Total',
+    'piCount' || 'count' || 'totalCount' => 'Count',
+    'inwardQty' => 'In Qty',
+    'outwardQty' => 'Out Qty',
+    'pendingQty' => 'Bal Qty',
+    _ => raw
+        .replaceAllMapped(RegExp(r'([a-z])([A-Z])'), (m) => '${m[1]} ${m[2]}')
+        .replaceAll('_', ' ')
+        .trim(),
+  };
+}
+
+bool _isCurrencyKey(String key) {
+  final k = key.toLowerCase();
+  return k.contains('total') && !k.contains('pcs') && !k.contains('kg') && !k.contains('ctn') && !k.contains('count') && !k.contains('qty') && !k.contains('inward') && !k.contains('outward') ||
+      k.contains('subtotal') ||
+      k.contains('gst') ||
+      k.contains('amount') ||
+      k.contains('rate');
+}
+
+/// Reference 1 Portfolio Overview style summary card with clean key-value rows
+/// inside a pure white card + soft inner tinted breakdown box.
+class _StructuredTotalsCard extends StatelessWidget {
+  const _StructuredTotalsCard({required this.totals});
+
+  final Map<String, dynamic> totals;
+
+  @override
+  Widget build(BuildContext context) {
+    final entries = totals.entries
+        .where((e) => e.value != null && e.value.toString().trim().isNotEmpty)
+        .toList();
+    if (entries.isEmpty) return const SizedBox.shrink();
+
+    final primary = entries.take(2).toList();
+    final secondary = entries.skip(2).take(6).toList();
+
+    return WarehouseCard(
+      radius: 22,
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var i = 0; i < primary.length; i++) ...[
+            if (i > 0) const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _humanizeKey(primary[i].key),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.cardTitle.copyWith(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    _fmtCompactNum(
+                      primary[i].value,
+                      currency: _isCurrencyKey(primary[i].key),
+                    ),
+                    style: AppTypography.statValue.copyWith(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: i == 0
+                          ? AppColors.accentOrange
+                          : AppColors.homeInk,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          if (secondary.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF6F7F9),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Column(
+                children: [
+                  for (var i = 0; i < secondary.length; i++) ...[
+                    if (i > 0)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 7),
+                        child: Divider(
+                          height: 1,
+                          thickness: 1,
+                          color: Color(0xFFEBECEF),
+                        ),
+                      ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            _humanizeKey(secondary[i].key),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.meta.copyWith(
+                              fontSize: 11.5,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          _fmtCompactNum(
+                            secondary[i].value,
+                            currency: _isCurrencyKey(secondary[i].key),
+                          ),
+                          style: AppTypography.cardTitle.copyWith(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.homeInk,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Structured scannable row card replacing raw `key: value · key: value` text walls.
+class _StructuredReportRowCard extends StatelessWidget {
+  const _StructuredReportRowCard({
+    required this.title,
+    required this.row,
+    required this.type,
+    this.showChevron = false,
+    this.onTap,
+  });
+
+  final String title;
+  final Map<String, dynamic> row;
+  final ReportType type;
+  final bool showChevron;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    const skipKeys = {
+      'id',
+      'customerId',
+      'supplierId',
+      'itemId',
+      'name',
+      'customerName',
+      'supplierName',
+      'itemName',
+      'date',
+      'entryDate',
+      'month',
+    };
+
+    String badgeText = '';
+    if (type == ReportType.pi) {
+      final total = row['grandTotal'] ?? row['subtotal'];
+      if (total != null) {
+        badgeText = _fmtCompactNum(total, currency: true);
+      }
+    } else {
+      final pending = row['pendingNetKg'] ??
+          row['pendingKg'] ??
+          row['pendingPcs'] ??
+          row['pendingQty'];
+      if (pending != null) {
+        final unit = (row['pendingNetKg'] != null || row['pendingKg'] != null)
+            ? ' kg'
+            : (row['pendingPcs'] != null ? ' pcs' : '');
+        badgeText = 'Bal ${_fmtCompactNum(pending, suffix: unit)}';
+      }
+    }
+
+    final metrics = row.entries
+        .where((e) => !skipKeys.contains(e.key) && e.value != null && e.value is! List && e.value is! Map)
+        .take(3)
+        .toList();
+
+    return WarehouseCard(
+      radius: 20,
+      padding: const EdgeInsets.all(14),
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.cardTitle.copyWith(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.homeInk,
+                  ),
+                ),
+              ),
+              if (badgeText.isNotEmpty) ...[
+                const SizedBox(width: 8),
+                StatusPill(
+                  label: badgeText,
+                  tone: type == ReportType.pi
+                      ? StatusTone.warning
+                      : StatusTone.neutral,
+                ),
+              ],
+              if (showChevron) ...[
+                const SizedBox(width: 6),
+                const AppLucideIcon(
+                  LucideGlyph.chevronRight,
+                  size: 16,
+                  color: AppColors.accentOrange,
+                ),
+              ],
+            ],
+          ),
+          if (metrics.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF6F7F9),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  for (var i = 0; i < metrics.length; i++) ...[
+                    if (i > 0)
+                      Container(
+                        width: 1,
+                        height: 24,
+                        margin: const EdgeInsets.symmetric(horizontal: 8),
+                        color: const Color(0xFFE5E7EB),
+                      ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _humanizeKey(metrics[i].key),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.badge.copyWith(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            _fmtCompactNum(
+                              metrics[i].value,
+                              currency: _isCurrencyKey(metrics[i].key),
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.cardTitle.copyWith(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.homeInk,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Reference 1 style Allocation Donut Ring showing top share percentages.
+class _ReportAllocationDonutCard extends StatelessWidget {
+  const _ReportAllocationDonutCard({
+    required this.type,
+    required this.rows,
+  });
+
+  final ReportType type;
+  final List<Map<String, dynamic>> rows;
+
+  static const _palette = [
+    Color(0xFFEA580C),
+    Color(0xFF0284C7),
+    Color(0xFF10B981),
+    Color(0xFFF59E0B),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final isPi = type == ReportType.pi;
+    final items = rows
+        .map((row) {
+          final label = (row['month'] ??
+                  row['customerName'] ??
+                  row['supplierName'] ??
+                  row['itemName'] ??
+                  row['name'] ??
+                  'Row')
+              .toString();
+          final val = isPi
+              ? _asReportDouble(row['grandTotal'] ?? row['subtotal'])
+              : _asReportDouble(
+                  row['inwardNetKg'] ??
+                      row['inwardKg'] ??
+                      row['inwardPcs'] ??
+                      row['inwardQty'],
+                );
+          return (label: label, value: val < 0 ? 0.0 : val);
+        })
+        .where((e) => e.value > 0)
+        .toList();
+
+    if (items.isEmpty) return const SizedBox.shrink();
+    items.sort((a, b) => b.value.compareTo(a.value));
+    final top = items.take(4).toList();
+    final total = top.fold<double>(0.0, (s, e) => s + e.value);
+    if (total <= 0) return const SizedBox.shrink();
+
+    final allowMotion = AppMotion.enabled(context);
+
+    return WarehouseCard(
+      radius: 22,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  isPi ? 'Purchase Share' : '${type.label} Share',
+                  style: AppTypography.sectionTitle.copyWith(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.homeInk,
+                  ),
+                ),
+              ),
+              Text(
+                'Top ${top.length}',
+                style: AppTypography.meta,
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              TweenAnimationBuilder<double>(
+                tween: Tween<double>(begin: allowMotion ? 0.0 : 1.0, end: 1.0),
+                duration: allowMotion
+                    ? const Duration(milliseconds: 900)
+                    : Duration.zero,
+                curve: Curves.easeOutCubic,
+                builder: (context, progress, _) {
+                  return SizedBox(
+                    width: 112,
+                    height: 112,
+                    child: CustomPaint(
+                      painter: _ShareDonutPainter(
+                        values: top.map((e) => e.value / total).toList(),
+                        colors: _palette,
+                        progress: progress,
+                      ),
+                      child: Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              _fmtCompactNum(total, currency: isPi),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.statValue.copyWith(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.homeInk,
+                              ),
+                            ),
+                            Text(
+                              'Total',
+                              style: AppTypography.badge.copyWith(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w500,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(width: 18),
+              Expanded(
+                child: Column(
+                  children: [
+                    for (var i = 0; i < top.length; i++) ...[
+                      if (i > 0) const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              color: _palette[i % _palette.length],
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              top[i].label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.meta.copyWith(
+                                fontSize: 12,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            '${((top[i].value / total) * 100).toStringAsFixed(1)}%',
+                            style: AppTypography.cardTitle.copyWith(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.homeInk,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ShareDonutPainter extends CustomPainter {
+  const _ShareDonutPainter({
+    required this.values,
+    required this.colors,
+    required this.progress,
+  });
+
+  final List<double> values;
+  final List<Color> colors;
+  final double progress;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const stroke = 11.0;
+    final rect = (Offset.zero & size).deflate(stroke / 2);
+    canvas.drawArc(
+      rect,
+      0,
+      math.pi * 2,
+      false,
+      Paint()
+        ..color = const Color(0xFFF2F3F6)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = stroke,
+    );
+
+    var startAngle = -math.pi / 2;
+    const gap = 0.06;
+    for (var i = 0; i < values.length; i++) {
+      final sweep = (math.pi * 2 * values[i] * progress) - gap;
+      if (sweep <= 0.02) {
+        startAngle += math.pi * 2 * values[i] * progress;
+        continue;
+      }
+      canvas.drawArc(
+        rect,
+        startAngle + gap / 2,
+        sweep,
+        false,
+        Paint()
+          ..color = colors[i % colors.length]
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.butt
+          ..strokeWidth = stroke,
+      );
+      startAngle += math.pi * 2 * values[i] * progress;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _ShareDonutPainter old) =>
+      old.progress != progress || old.values != values;
+}
+
 class _ReportVisualChartCard extends StatelessWidget {
   const _ReportVisualChartCard({
     required this.type,
@@ -735,9 +1283,6 @@ class _ReportVisualChartCard extends StatelessWidget {
 
   final ReportType type;
   final List<Map<String, dynamic>> rows;
-
-  double _numVal(dynamic v) =>
-      v is num ? v.toDouble() : double.tryParse(v?.toString() ?? '') ?? 0.0;
 
   @override
   Widget build(BuildContext context) {
@@ -754,17 +1299,17 @@ class _ReportVisualChartCard extends StatelessWidget {
               'Row')
           .toString();
       if (isPi) {
-        final sub = _numVal(row['subtotal'] ?? row['grandTotal']);
-        final gst = _numVal(row['gstAmount'] ?? row['gstTotal']);
+        final sub = _asReportDouble(row['subtotal'] ?? row['grandTotal']);
+        final gst = _asReportDouble(row['gstAmount'] ?? row['gstTotal']);
         return (label: label, a: sub, b: gst);
       }
-      final a = _numVal(
+      final a = _asReportDouble(
         row['inwardKg'] ??
             row['inwardNetKg'] ??
             row['inwardPcs'] ??
             row['inwardQty'],
       );
-      final b = _numVal(
+      final b = _asReportDouble(
         row['outwardKg'] ??
             row['outwardNetKg'] ??
             row['outwardPcs'] ??
@@ -778,6 +1323,8 @@ class _ReportVisualChartCard extends StatelessWidget {
         .fold<double>(1.0, (prev, v) => v > prev ? v : prev);
 
     return WarehouseCard(
+      radius: 22,
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -786,7 +1333,11 @@ class _ReportVisualChartCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   '${type.label} Comparison',
-                  style: AppTypography.sectionTitle,
+                  style: AppTypography.sectionTitle.copyWith(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.homeInk,
+                  ),
                 ),
               ),
               Text(
@@ -795,7 +1346,7 @@ class _ReportVisualChartCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           Row(
             children: parsed.map((e) {
               final hA = ((e.a / maxVal) * 76).clamp(4.0, 76.0);
@@ -812,26 +1363,52 @@ class _ReportVisualChartCard extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.center,
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          Container(
-                            width: 10,
-                            height: hA,
-                            decoration: BoxDecoration(
-                              color: isPi
-                                  ? AppColors.info
-                                  : AppColors.chartInward,
-                              borderRadius: BorderRadius.circular(4),
-                            ),
+                          Stack(
+                            alignment: Alignment.bottomCenter,
+                            children: [
+                              Container(
+                                width: 8,
+                                height: 76,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF3F4F6),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                              ),
+                              Container(
+                                width: 8,
+                                height: hA,
+                                decoration: BoxDecoration(
+                                  color: isPi
+                                      ? const Color(0xFF2563EB)
+                                      : const Color(0xFFEA580C),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                              ),
+                            ],
                           ),
                           const SizedBox(width: 4),
-                          Container(
-                            width: 10,
-                            height: hB,
-                            decoration: BoxDecoration(
-                              color: isPi
-                                  ? AppColors.accentOrange
-                                  : AppColors.chartOutward,
-                              borderRadius: BorderRadius.circular(4),
-                            ),
+                          Stack(
+                            alignment: Alignment.bottomCenter,
+                            children: [
+                              Container(
+                                width: 8,
+                                height: 76,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF3F4F6),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                              ),
+                              Container(
+                                width: 8,
+                                height: hB,
+                                decoration: BoxDecoration(
+                                  color: isPi
+                                      ? const Color(0xFFEA580C)
+                                      : const Color(0xFF0284C7),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
@@ -841,21 +1418,24 @@ class _ReportVisualChartCard extends StatelessWidget {
                       shortLabel,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppTypography.badge.copyWith(fontSize: 10),
+                      style: AppTypography.badge.copyWith(
+                        fontSize: 10,
+                        color: AppColors.textSecondary,
+                      ),
                     ),
                   ],
                 ),
               );
             }).toList(),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           Row(
             children: [
               Container(
                 width: 8,
                 height: 8,
                 decoration: BoxDecoration(
-                  color: isPi ? AppColors.info : AppColors.chartInward,
+                  color: isPi ? const Color(0xFF2563EB) : const Color(0xFFEA580C),
                   shape: BoxShape.circle,
                 ),
               ),
@@ -866,7 +1446,7 @@ class _ReportVisualChartCard extends StatelessWidget {
                 width: 8,
                 height: 8,
                 decoration: BoxDecoration(
-                  color: isPi ? AppColors.accentOrange : AppColors.chartOutward,
+                  color: isPi ? const Color(0xFFEA580C) : const Color(0xFF0284C7),
                   shape: BoxShape.circle,
                 ),
               ),
@@ -892,31 +1472,96 @@ class _StatementListCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return WarehouseCard(
+      radius: 22,
+      padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: AppTypography.sectionTitle),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  style: AppTypography.sectionTitle.copyWith(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.homeInk,
+                  ),
+                ),
+              ),
+              StatusPill(
+                label: '${entries.length}',
+                tone: StatusTone.neutral,
+              ),
+            ],
+          ),
           const SizedBox(height: 10),
           if (entries.isEmpty)
             Text('No entries in selected period.', style: AppTypography.meta)
           else
-            for (final row in entries)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${row['inwardNo'] ?? row['outwardNo'] ?? ''} · ${row['customerName'] ?? ''}',
-                      style: AppTypography.cardTitle.copyWith(fontSize: 12.5),
-                    ),
-                    Text(
-                      '${row['entryDate'] ?? ''} · ${row['status'] ?? row['summary'] ?? ''}',
-                      style: AppTypography.meta,
-                    ),
-                  ],
+            for (var i = 0; i < entries.length; i++) ...[
+              if (i > 0)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 8),
+                  child: Divider(
+                    height: 1,
+                    thickness: 1,
+                    color: Color(0xFFF1F3F6),
+                  ),
                 ),
+              Builder(
+                builder: (_) {
+                  final row = entries[i];
+                  final ref = (row['inwardNo'] ?? row['outwardNo'] ?? '').toString();
+                  final party = (row['customerName'] ?? '').toString();
+                  final date = formatDisplayDate(
+                    (row['entryDate'] ?? '').toString(),
+                  );
+                  final status = (row['status'] ?? '').toString();
+                  return Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              party.isNotEmpty ? party : ref,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.cardTitle.copyWith(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.homeInk,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              [
+                                if (ref.isNotEmpty && party.isNotEmpty) ref,
+                                if (date.isNotEmpty) date,
+                              ].join(' · '),
+                              style: AppTypography.recordId.copyWith(
+                                fontSize: 11,
+                                color: AppColors.accentOrange,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (status.isNotEmpty)
+                        StatusPill(
+                          label: status.toUpperCase(),
+                          tone: status.toLowerCase() == 'completed'
+                              ? StatusTone.success
+                              : status.toLowerCase() == 'partial'
+                                  ? StatusTone.info
+                                  : StatusTone.warning,
+                        ),
+                    ],
+                  );
+                },
               ),
+            ],
         ],
       ),
     );

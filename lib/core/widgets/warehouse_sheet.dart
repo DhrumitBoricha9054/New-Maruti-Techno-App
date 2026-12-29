@@ -38,7 +38,12 @@ class WarehouseSheetHeader extends StatelessWidget {
             children: [
               Text(
                 title,
-                style: AppTypography.sectionTitle.copyWith(fontSize: 15),
+                style: AppTypography.sectionTitle.copyWith(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.3,
+                  color: AppColors.homeInk,
+                ),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -46,7 +51,10 @@ class WarehouseSheetHeader extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   subtitle!,
-                  style: AppTypography.meta,
+                  style: AppTypography.meta.copyWith(
+                    fontSize: 12,
+                    color: AppColors.homeMuted,
+                  ),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -68,17 +76,18 @@ class WarehouseSheetHeader extends StatelessWidget {
             constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             onPressed: onClose ?? () => Navigator.of(context).maybePop(),
             icon: Container(
-              width: 34,
-              height: 34,
+              width: 38,
+              height: 38,
               decoration: const BoxDecoration(
-                color: AppColors.surfaceMuted,
+                color: Color(0xFFF3F4F6),
                 shape: BoxShape.circle,
               ),
               alignment: Alignment.center,
               child: const AppLucideIcon(
                 LucideGlyph.x,
                 size: 18,
-                color: AppColors.textPrimary,
+                strokeWidth: 1.85,
+                color: AppColors.homeInk,
               ),
             ),
           ),
@@ -107,8 +116,8 @@ Future<T?> showWarehouseBottomSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
   bool Function()? hasUnsavedChanges,
-  EdgeInsetsGeometry margin = const EdgeInsets.all(12),
-  EdgeInsetsGeometry padding = const EdgeInsets.fromLTRB(20, 12, 20, 20),
+  EdgeInsetsGeometry margin = const EdgeInsets.fromLTRB(12, 12, 12, 14),
+  EdgeInsetsGeometry padding = const EdgeInsets.fromLTRB(22, 14, 22, 26),
   Color surfaceColor = AppColors.surface,
   bool useRootNavigator = false,
 }) {
@@ -119,9 +128,9 @@ Future<T?> showWarehouseBottomSheet<T>({
     useRootNavigator: useRootNavigator,
     barrierDismissible: false,
     barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-    barrierColor: Colors.black54,
+    barrierColor: Colors.black.withValues(alpha: 0.28),
     transitionDuration:
-        allowMotion ? const Duration(milliseconds: 240) : Duration.zero,
+        allowMotion ? const Duration(milliseconds: 300) : Duration.zero,
     transitionBuilder: (context, animation, _, child) {
       if (!allowMotion) return child;
       final curved = CurvedAnimation(
@@ -129,12 +138,19 @@ Future<T?> showWarehouseBottomSheet<T>({
         curve: Curves.easeOutCubic,
         reverseCurve: Curves.easeInCubic,
       );
-      return SlideTransition(
-        position: Tween<Offset>(
-          begin: const Offset(0, 1),
-          end: Offset.zero,
-        ).animate(curved),
-        child: child,
+      return FadeTransition(
+        opacity: curved,
+        child: SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0, 0.28),
+            end: Offset.zero,
+          ).animate(curved),
+          child: ScaleTransition(
+            alignment: Alignment.bottomCenter,
+            scale: Tween<double>(begin: 0.96, end: 1.0).animate(curved),
+            child: child,
+          ),
+        ),
       );
     },
     pageBuilder: (sheetContext, _, _) {
@@ -214,8 +230,9 @@ class _WarehouseBottomSheetContainerState
   @override
   Widget build(BuildContext context) {
     final mq = MediaQuery.of(context);
-    final bottomInset = mq.viewInsets.bottom;
-    final maxSheetHeight = mq.size.height * 0.90 - bottomInset;
+    final keyboardInset = mq.viewInsets.bottom;
+    final systemBottom = mq.viewPadding.bottom;
+    final maxSheetHeight = mq.size.height * 0.88 - keyboardInset;
     final hasGuard = widget.hasUnsavedChanges != null;
 
     return PopScope(
@@ -237,10 +254,11 @@ class _WarehouseBottomSheetContainerState
             ),
             Align(
               alignment: Alignment.bottomCenter,
-              child: SafeArea(
-                child: Padding(
-                  padding: EdgeInsets.only(bottom: bottomInset),
-                  child: Transform.translate(
+              child: Padding(
+                padding: EdgeInsets.only(
+                  bottom: keyboardInset > 0 ? keyboardInset + 8 : systemBottom,
+                ),
+                child: Transform.translate(
                     offset: Offset(0, _dragOffset),
                     child: GestureDetector(
                       behavior: HitTestBehavior.translucent,
@@ -265,9 +283,24 @@ class _WarehouseBottomSheetContainerState
                             maxWidth: 560,
                           ),
                           margin: widget.margin,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(32),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color(0x1E111827),
+                                blurRadius: 42,
+                                offset: Offset(0, 14),
+                              ),
+                              BoxShadow(
+                                color: Color(0x0A111827),
+                                blurRadius: 10,
+                                offset: Offset(0, 3),
+                              ),
+                            ],
+                          ),
                           child: Material(
                             color: widget.surfaceColor,
-                            borderRadius: BorderRadius.circular(24),
+                            borderRadius: BorderRadius.circular(32),
                             clipBehavior: Clip.antiAlias,
                             child: Padding(
                               padding: widget.padding,
@@ -275,15 +308,16 @@ class _WarehouseBottomSheetContainerState
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Container(
-                                    width: 36,
+                                    width: 40,
                                     height: 4,
-                                    margin: const EdgeInsets.only(bottom: 10),
+                                    margin: const EdgeInsets.only(bottom: 14),
                                     decoration: BoxDecoration(
-                                      color: AppColors.surfaceMuted,
+                                      color: const Color(0xFFE1E4EA),
                                       borderRadius: BorderRadius.circular(999),
                                     ),
                                   ),
                                   Flexible(child: widget.child),
+                                  const SizedBox(height: 6),
                                 ],
                               ),
                             ),
@@ -294,7 +328,6 @@ class _WarehouseBottomSheetContainerState
                   ),
                 ),
               ),
-            ),
           ],
         ),
       ),

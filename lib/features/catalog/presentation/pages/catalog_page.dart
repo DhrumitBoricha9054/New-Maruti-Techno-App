@@ -14,6 +14,7 @@ import 'package:flutter_application_1/core/widgets/status_pill.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_card.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_dark_header.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_search_bar.dart';
+import 'package:flutter_application_1/core/widgets/warehouse_searchable_dropdown.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_sheet.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_skeleton.dart';
 import 'package:flutter_application_1/features/catalog/domain/entities/catalog_item.dart';
@@ -164,11 +165,11 @@ class _CatalogPageState extends State<CatalogPage> {
                     physics: const BouncingScrollPhysics(
                       parent: AlwaysScrollableScrollPhysics(),
                     ),
-                    padding: const EdgeInsets.fromLTRB(
+                    padding: EdgeInsets.fromLTRB(
                       AppSpacing.lg,
                       10,
                       AppSpacing.lg,
-                      20,
+                      MediaQuery.paddingOf(context).bottom + 104,
                     ),
                     children: [
                       WarehouseSearchBar(
@@ -231,41 +232,28 @@ class _CatalogPageState extends State<CatalogPage> {
                         )
                       else
                         ...filtered.map((item) {
-                          final subtitleParts = <String>[
-                            if (item.isSupplier) ...[
-                              'Stock: ${item.formattedStockQty}',
-                              if (item.isSystem) 'System (KG)',
-                            ] else ...[
-                              if (item.process.isNotEmpty) item.process,
-                              if (item.surfaceArea.isNotEmpty)
-                                '${item.surfaceArea} mm²',
-                              if (item.micron.isNotEmpty) '${item.micron} μm',
-                              'Coating: ${item.formattedCoatingValue}',
-                            ],
-                            if (item.description.isNotEmpty) item.description,
-                          ];
-
                           return Padding(
                             padding: const EdgeInsets.only(bottom: 12),
                             child: WarehouseCard(
                               onTap: () => _openItemActions(item),
+                              padding: const EdgeInsets.all(15),
                               child: Row(
                                 children: [
                                   Container(
-                                    width: 40,
-                                    height: 40,
+                                    width: 42,
+                                    height: 42,
                                     decoration: BoxDecoration(
                                       color: item.isSupplier
                                           ? AppColors.warningTint
                                           : AppColors.primaryTint,
-                                      shape: BoxShape.circle,
+                                      borderRadius: BorderRadius.circular(14),
                                     ),
                                     alignment: Alignment.center,
                                     child: AppLucideIcon(
                                       LucideGlyph.boxes,
                                       color: item.isSupplier
                                           ? AppColors.warning
-                                          : AppColors.primary,
+                                          : AppColors.accentOrange,
                                       size: 20,
                                     ),
                                   ),
@@ -275,32 +263,25 @@ class _CatalogPageState extends State<CatalogPage> {
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
-                                        Row(
-                                          children: [
-                                            Flexible(
-                                              child: Text(
-                                                item.name,
-                                                style: AppTypography.cardTitle,
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
-                                            ),
-                                            const SizedBox(width: 6),
-                                            StatusPill(
-                                              label: item.itemType.label,
-                                              tone: item.isSupplier
-                                                  ? StatusTone.warning
-                                                  : StatusTone.neutral,
-                                            ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 3),
                                         Text(
-                                          subtitleParts.isEmpty
-                                              ? 'Item #${item.id}'
-                                              : subtitleParts.join(' · '),
-                                          style: AppTypography.meta,
-                                          maxLines: 2,
+                                          item.name,
+                                          maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
+                                          style:
+                                              AppTypography.cardTitle.copyWith(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w700,
+                                            color: AppColors.textPrimary,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          '${item.itemType.label} · #${item.id}',
+                                          style: AppTypography.meta.copyWith(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w500,
+                                            color: AppColors.textSecondary,
+                                          ),
                                         ),
                                       ],
                                     ),
@@ -466,27 +447,18 @@ Future<void> showAddSkuSheet(
                           ),
                         ),
                         const SizedBox(height: 10),
-                        DropdownButtonFormField<String>(
-                          initialValue: dropdownValue,
-                          isExpanded: true,
-                          style: AppTypography.searchInput.copyWith(
-                            color: AppColors.textPrimary,
-                          ),
-                          decoration: const InputDecoration(
-                            filled: true,
-                            fillColor: AppColors.background,
-                            isDense: true,
-                            labelText: 'Plating Process *',
-                            hintText: 'Select plating process',
-                          ),
-                          items: dropdownProcesses
+                        WarehouseSearchableDropdown<String>(
+                          value: dropdownValue,
+                          hintText: 'Select plating process *',
+                          sheetTitle: 'Plating Process',
+                          searchHint: 'Search plating process...',
+                          icon: LucideGlyph.zap,
+                          allowClear: false,
+                          options: dropdownProcesses
                               .map(
-                                (p) => DropdownMenuItem<String>(
+                                (p) => SearchableDropdownOption<String>(
                                   value: p.value,
-                                  child: Text(
-                                    p.label,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
+                                  label: p.label,
                                 ),
                               )
                               .toList(),
@@ -538,22 +510,18 @@ Future<void> showAddSkuSheet(
                           ],
                         ),
                       ] else ...[
-                        DropdownButtonFormField<String>(
-                          initialValue: unitFormat,
-                          style: AppTypography.searchInput.copyWith(
-                            color: AppColors.textPrimary,
-                          ),
-                          decoration: const InputDecoration(
-                            filled: true,
-                            fillColor: AppColors.background,
-                            isDense: true,
-                            labelText: 'Unit Format',
-                          ),
-                          items: kSupplierUnitFormats
+                        WarehouseSearchableDropdown<String>(
+                          value: unitFormat,
+                          hintText: 'Unit Format',
+                          sheetTitle: 'Unit Format',
+                          searchHint: 'Search unit format...',
+                          icon: LucideGlyph.ruler,
+                          allowClear: false,
+                          options: kSupplierUnitFormats
                               .map(
-                                (u) => DropdownMenuItem(
+                                (u) => SearchableDropdownOption<String>(
                                   value: u,
-                                  child: Text(u),
+                                  label: u,
                                 ),
                               )
                               .toList(),

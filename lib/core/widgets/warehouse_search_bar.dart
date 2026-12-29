@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/core/theme/app_colors.dart';
-import 'package:flutter_application_1/core/theme/app_spacing.dart';
 import 'package:flutter_application_1/core/theme/app_typography.dart';
 import 'package:flutter_application_1/core/widgets/lucide_icon.dart';
 import 'package:flutter_application_1/core/widgets/use_animation_icon.dart';
 
-/// 48px high pill search bar (radius 24, white) with Lucide search icon & optional scanner trigger.
+/// 50px high borderless floating pill search bar with Lucide search icon & optional scanner trigger.
 class WarehouseSearchBar extends StatelessWidget {
   const WarehouseSearchBar({
     super.key,
@@ -29,16 +28,21 @@ class WarehouseSearchBar extends StatelessWidget {
       builder: (context, value, _) {
         final hasText = value.text.isNotEmpty;
         return Container(
-          height: AppSpacing.minTouchTarget,
-          padding: const EdgeInsets.only(left: 18, right: 10),
+          height: 50,
+          padding: const EdgeInsets.only(left: 16, right: 8),
           decoration: BoxDecoration(
             color: AppColors.surface,
-            borderRadius: BorderRadius.circular(24),
-            boxShadow: [
+            borderRadius: BorderRadius.circular(999),
+            boxShadow: const [
               BoxShadow(
-                color: AppColors.textPrimary.withValues(alpha: 0.04),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
+                color: Color(0x0D111827),
+                blurRadius: 18,
+                offset: Offset(0, 6),
+              ),
+              BoxShadow(
+                color: Color(0x05111827),
+                blurRadius: 4,
+                offset: Offset(0, 1),
               ),
             ],
           ),
@@ -48,6 +52,7 @@ class WarehouseSearchBar extends StatelessWidget {
                 LucideGlyph.search,
                 color: AppColors.textSecondary,
                 size: 18,
+                strokeWidth: 1.8,
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -71,15 +76,22 @@ class WarehouseSearchBar extends StatelessWidget {
               ),
               if (hasText)
                 GestureDetector(
+                  behavior: HitTestBehavior.opaque,
                   onTap: () {
                     controller.clear();
                     onClear();
                   },
-                  child: const Padding(
-                    padding: EdgeInsets.all(6),
-                    child: UseAnimationIcon(
+                  child: Container(
+                    width: 30,
+                    height: 30,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFF3F4F6),
+                      shape: BoxShape.circle,
+                    ),
+                    alignment: Alignment.center,
+                    child: const UseAnimationIcon(
                       type: UseAnimType.searchToX,
-                      size: 18,
+                      size: 15,
                       color: AppColors.textSecondary,
                       progress: 1.0,
                     ),
@@ -90,10 +102,19 @@ class WarehouseSearchBar extends StatelessWidget {
                   onPressed: onScanTap,
                   tooltip: 'Scan barcode',
                   visualDensity: VisualDensity.compact,
-                  icon: const AppLucideIcon(
-                    LucideGlyph.scanLine,
-                    size: 18,
-                    color: AppColors.textSecondary,
+                  icon: Container(
+                    width: 34,
+                    height: 34,
+                    decoration: const BoxDecoration(
+                      color: AppColors.primaryTint,
+                      shape: BoxShape.circle,
+                    ),
+                    alignment: Alignment.center,
+                    child: const AppLucideIcon(
+                      LucideGlyph.scanLine,
+                      size: 16,
+                      color: AppColors.accentOrange,
+                    ),
                   ),
                 ),
             ],

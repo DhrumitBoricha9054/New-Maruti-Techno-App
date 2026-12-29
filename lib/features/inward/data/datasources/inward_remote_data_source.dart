@@ -11,8 +11,6 @@ abstract interface class InwardRemoteDataSource {
     int? customerId,
   });
 
-  Future<String> getNextNumber();
-
   Future<InwardReceiptModel> createReceipt({
     String? inwardNo,
     required String entryDate,
@@ -73,47 +71,39 @@ class InwardRemoteDataSourceImpl implements InwardRemoteDataSource {
         .toList();
   }
 
-  @override
-  Future<String> getNextNumber() async {
-    return '';
-  }
-
   Map<String, dynamic> _buildPayload({
     String? inwardNo,
     required String entryDate,
     required int customerId,
     required String note,
     required List<InwardLineInput> items,
+    required bool isUpdate,
   }) {
     return {
       if (inwardNo != null && inwardNo.trim().isNotEmpty)
         'inwardNo': inwardNo.trim(),
       'entryDate': entryDate,
       'customerId': customerId,
-      if (note.isNotEmpty) 'note': note,
-      'items': items
-          .map(
-            (line) => {
-              if (line.id != null) 'id': line.id,
-              'itemId': line.itemId,
-              if (line.description.isNotEmpty) 'description': line.description,
-              'mode': line.mode.apiValue,
-              if (line.mode == StockMode.both) ...{
-                'qty': double.parse(line.pcsQty.toStringAsFixed(3)),
-                'pcsQty': double.parse(line.pcsQty.toStringAsFixed(3)),
-                'kgQty': double.parse(line.kgQty.toStringAsFixed(3)),
-              } else
-                'qty': double.parse(line.qty.toStringAsFixed(3)),
-              if (line.netWeight != null)
-                'netWeight': double.parse(line.netWeight!.toStringAsFixed(3)),
-              if (line.grossWeight != null)
-                'grossWeight':
-                    double.parse(line.grossWeight!.toStringAsFixed(3)),
-              if (line.ctnCount != null)
-                'ctnCount': double.parse(line.ctnCount!.toStringAsFixed(3)),
-            },
-          )
-          .toList(),
+      if (isUpdate || note.isNotEmpty) 'note': note,
+      'items': items.map((line) {
+        final pcs = line.pcsQty > 0 ? line.pcsQty : line.qty;
+        final netWt = line.netWeight;
+        final grossWt = line.grossWeight;
+        final ctn = line.ctnCount;
+        return {
+          if (line.id != null) 'id': line.id,
+          'itemId': line.itemId,
+          if (isUpdate || line.description.isNotEmpty)
+            'description': line.description,
+          'pcsQty': double.parse(pcs.toStringAsFixed(3)),
+          if (netWt != null && netWt > 0)
+            'netWeight': double.parse(netWt.toStringAsFixed(3)),
+          if (grossWt != null && grossWt > 0)
+            'grossWeight': double.parse(grossWt.toStringAsFixed(3)),
+          if (ctn != null && ctn > 0)
+            'ctnCount': double.parse(ctn.toStringAsFixed(3)),
+        };
+      }).toList(),
     };
   }
 
@@ -133,6 +123,7 @@ class InwardRemoteDataSourceImpl implements InwardRemoteDataSource {
         customerId: customerId,
         note: note,
         items: items,
+        isUpdate: false,
       ),
     );
     return InwardReceiptModel.fromJson(
@@ -157,6 +148,7 @@ class InwardRemoteDataSourceImpl implements InwardRemoteDataSource {
         customerId: customerId,
         note: note,
         items: items,
+        isUpdate: true,
       ),
     );
     return InwardReceiptModel.fromJson(

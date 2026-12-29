@@ -15,8 +15,6 @@ abstract interface class InventoryRemoteDataSource {
     String note = '',
   });
 
-  Future<List<InventoryHistoryEntryModel>> getHistory(int itemId);
-
   Future<InventoryStockHistoryDetailModel> getHistoryDetail(int itemId);
 }
 
@@ -64,12 +62,6 @@ class InventoryRemoteDataSourceImpl implements InventoryRemoteDataSource {
     return InventoryStockItemModel.fromJson(
       Map<String, dynamic>.from((json['item'] as Map?) ?? const {}),
     );
-  }
-
-  @override
-  Future<List<InventoryHistoryEntryModel>> getHistory(int itemId) async {
-    final detail = await getHistoryDetail(itemId);
-    return detail.history;
   }
 
   @override

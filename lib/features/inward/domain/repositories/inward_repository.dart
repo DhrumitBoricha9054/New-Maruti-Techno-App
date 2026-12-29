@@ -10,8 +10,6 @@ abstract interface class InwardRepository {
     int? customerId,
   });
 
-  Future<Result<String>> getNextNumber();
-
   Future<Result<InwardReceipt>> createReceipt({
     String? inwardNo,
     required String entryDate,

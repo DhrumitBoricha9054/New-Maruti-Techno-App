@@ -96,8 +96,8 @@ class ApiClient {
     return _execute(() => _dio.patch<dynamic>(path, data: data));
   }
 
-  Future<void> delete(String path) async {
-    await _execute(() => _dio.delete<dynamic>(path));
+  Future<Map<String, dynamic>> delete(String path, {Object? data}) async {
+    return _execute(() => _dio.delete<dynamic>(path, data: data));
   }
 
   Future<Uint8List> getBytes(
@@ -162,6 +162,7 @@ class ApiClient {
       401 => AuthException(message),
       403 => ForbiddenException(message),
       409 => ConflictException(message),
+      423 => PinLockedException(message),
       429 => ServerException(
           message.isEmpty ? 'Too many requests. Please try again shortly.' : message,
           429,

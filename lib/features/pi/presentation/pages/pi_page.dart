@@ -6,6 +6,7 @@ import 'package:flutter_application_1/core/network/pdf_download_service.dart';
 import 'package:flutter_application_1/core/theme/app_colors.dart';
 import 'package:flutter_application_1/core/theme/app_spacing.dart';
 import 'package:flutter_application_1/core/theme/app_typography.dart';
+import 'package:flutter_application_1/core/utils/date_formatters.dart';
 import 'package:flutter_application_1/core/widgets/app_buttons.dart';
 import 'package:flutter_application_1/core/widgets/lucide_icon.dart';
 import 'package:flutter_application_1/core/widgets/state_cards.dart';
@@ -14,6 +15,7 @@ import 'package:flutter_application_1/core/widgets/warehouse_card.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_dark_header.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_date_field.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_list_filter_bar.dart';
+import 'package:flutter_application_1/core/widgets/warehouse_searchable_dropdown.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_sheet.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_skeleton.dart';
 import 'package:flutter_application_1/features/catalog/domain/entities/catalog_item.dart';
@@ -70,6 +72,8 @@ class _PiPageState extends State<PiPage> {
       pdfType: 'pi',
       piId: order.id,
       shareSubject: 'PI ${order.challanNo} (${order.supplierName})',
+      fallbackPdfPath: '/api/pi/${order.id}/pdf',
+      fallbackFileName: 'PI-${order.challanNo}.pdf',
     );
     if (!mounted) return;
     setState(() => _downloadingPdfId = null);
@@ -96,7 +100,7 @@ class _PiPageState extends State<PiPage> {
               WarehouseSheetHeader(
                 title: '${order.challanNo} · ${order.supplierName}',
                 subtitle:
-                    'Date: ${order.entryDate}${order.note.isNotEmpty ? ' · ${order.note}' : ''}',
+                    'Date: ${formatDisplayDate(order.entryDate)}${order.note.isNotEmpty ? ' · ${order.note}' : ''}',
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -249,8 +253,8 @@ class _PiPageState extends State<PiPage> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.light,
-        statusBarBrightness: Brightness.dark,
+        statusBarIconBrightness: Brightness.dark,
+        statusBarBrightness: Brightness.light,
         systemNavigationBarColor: Colors.transparent,
         systemNavigationBarDividerColor: Colors.transparent,
         systemNavigationBarIconBrightness: Brightness.dark,
@@ -258,15 +262,12 @@ class _PiPageState extends State<PiPage> {
       ),
       child: Scaffold(
         backgroundColor: AppColors.background,
-        floatingActionButton: FloatingActionButton.extended(
-          backgroundColor: AppColors.primary,
-          foregroundColor: Colors.white,
+        floatingActionButton: PrimaryActionButton(
+          expanded: false,
+          height: 50,
+          icon: LucideGlyph.plus,
+          label: 'Add Purchase',
           onPressed: () => showPurchaseFormSheet(context),
-          icon: const AppLucideIcon(LucideGlyph.plus, size: 18, color: Colors.white),
-          label: Text(
-            'Add Purchase',
-            style: AppTypography.button.copyWith(color: Colors.white),
-          ),
         ),
         body: SafeArea(
           top: false,
@@ -305,35 +306,9 @@ class _PiPageState extends State<PiPage> {
 
                 return Column(
                   children: [
-                    WarehouseDarkAppBar(
-                      padding: const EdgeInsets.fromLTRB(12, 12, 20, 20),
-                      child: Row(
-                        children: [
-                          IconButton(
-                            onPressed: () => Navigator.of(context).pop(),
-                            icon: const Icon(
-                              Icons.arrow_back_rounded,
-                              color: Colors.white,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Purchase (PI)',
-                                  style: AppTypography.screenTitle,
-                                ),
-                                Text(
-                                  '${state.orders.length} supplier challans',
-                                  style: AppTypography.appBarSubtitle,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
+                    WarehouseSubPageHeader(
+                      title: 'Purchase (PI)',
+                      subtitle: '${state.orders.length} supplier challans',
                     ),
                     Expanded(
                       child: RefreshIndicator(
@@ -437,7 +412,7 @@ class _PiPageState extends State<PiPage> {
                                               ),
                                               const SizedBox(height: 2),
                                               Text(
-                                                '${order.challanNo} · ${order.entryDate}',
+                                                '${order.challanNo} · ${formatDisplayDate(order.entryDate)}',
                                                 style: AppTypography.recordId,
                                               ),
                                               if (order.items.isNotEmpty)
@@ -707,26 +682,18 @@ Future<void> showPurchaseFormSheet(
                         ],
                       ),
                       const SizedBox(height: 10),
-                      DropdownButtonFormField<int>(
-                        initialValue: selectedSupplier?.id,
-                        isExpanded: true,
-                        style: fieldStyle,
-                        decoration: const InputDecoration(
-                          filled: true,
-                          fillColor: AppColors.background,
-                          isDense: true,
-                          contentPadding: compactPadding,
-                          hintText: 'Select Supplier Party',
-                        ),
-                        items: supplierParties
+                      WarehouseSearchableDropdown<int>(
+                        value: selectedSupplier?.id,
+                        hintText: 'Select Supplier Party',
+                        sheetTitle: 'Supplier Party',
+                        searchHint: 'Search supplier...',
+                        icon: LucideGlyph.users,
+                        allowClear: false,
+                        options: supplierParties
                             .map(
-                              (s) => DropdownMenuItem(
+                              (s) => SearchableDropdownOption<int>(
                                 value: s.id,
-                                child: Text(
-                                  s.name,
-                                  style: fieldStyle,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
+                                label: s.name,
                               ),
                             )
                             .toList(),
@@ -802,26 +769,20 @@ Future<void> showPurchaseFormSheet(
                               Row(
                                 children: [
                                   Expanded(
-                                    child: DropdownButtonFormField<int>(
-                                      initialValue: validId,
-                                      isExpanded: true,
-                                      style: fieldStyle,
-                                      decoration: const InputDecoration(
-                                        filled: true,
-                                        fillColor: AppColors.surface,
-                                        isDense: true,
-                                        contentPadding: compactPadding,
-                                        hintText: 'Select supplier item',
-                                      ),
-                                      items: availableItems
+                                    child: WarehouseSearchableDropdown<int>(
+                                      value: validId,
+                                      hintText: 'Select supplier item',
+                                      sheetTitle: 'Supplier Item',
+                                      searchHint: 'Search item...',
+                                      icon: LucideGlyph.package,
+                                      allowClear: false,
+                                      options: availableItems
                                           .map(
-                                            (it) => DropdownMenuItem(
+                                            (it) =>
+                                                SearchableDropdownOption<int>(
                                               value: it.id,
-                                              child: Text(
-                                                '${it.name} (${it.unitFormat})',
-                                                style: fieldStyle,
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
+                                              label:
+                                                  '${it.name} (${it.unitFormat})',
                                             ),
                                           )
                                           .toList(),

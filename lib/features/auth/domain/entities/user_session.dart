@@ -49,6 +49,8 @@ class UserSession extends Equatable {
     required this.pageAccess,
     this.hubName = 'New Maruti Techno',
     this.isActive = true,
+    this.pinEnabled = false,
+    this.biometricEnabled = false,
   });
 
   final String id;
@@ -61,6 +63,8 @@ class UserSession extends Equatable {
   final List<String> pageAccess;
   final String hubName;
   final bool isActive;
+  final bool pinEnabled;
+  final bool biometricEnabled;
 
   bool get isAdmin => role.toLowerCase() == 'admin';
 
@@ -69,6 +73,26 @@ class UserSession extends Equatable {
       return isAdmin;
     }
     return isAdmin || pageAccess.contains(pageKey);
+  }
+
+  UserSession copyWith({
+    bool? pinEnabled,
+    bool? biometricEnabled,
+  }) {
+    return UserSession(
+      id: id,
+      username: username,
+      fullName: fullName,
+      firstName: firstName,
+      initials: initials,
+      role: role,
+      platform: platform,
+      pageAccess: pageAccess,
+      hubName: hubName,
+      isActive: isActive,
+      pinEnabled: pinEnabled ?? this.pinEnabled,
+      biometricEnabled: biometricEnabled ?? this.biometricEnabled,
+    );
   }
 
   @override
@@ -83,5 +107,7 @@ class UserSession extends Equatable {
         pageAccess,
         hubName,
         isActive,
+        pinEnabled,
+        biometricEnabled,
       ];
 }

@@ -46,6 +46,16 @@ class ValidationException implements Exception {
   final String message;
 }
 
+/// Data-layer exception for 423 PIN lockout (5 wrong attempts / 15 minutes).
+class PinLockedException implements Exception {
+  const PinLockedException([
+    this.message =
+        'PIN locked for 15 minutes due to 5 wrong attempts. Please sign in with password.',
+  ]);
+
+  final String message;
+}
+
 /// Data-layer exception for offline / timeout / socket connectivity failures.
 class NetworkException implements Exception {
   const NetworkException([

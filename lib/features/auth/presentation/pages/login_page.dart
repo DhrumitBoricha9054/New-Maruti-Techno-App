@@ -123,7 +123,7 @@ class _LoginPageState extends State<LoginPage> {
               ),
             ],
           ),
-          padding: const EdgeInsets.fromLTRB(24, 46, 24, 0),
+          padding: const EdgeInsets.fromLTRB(24, 38, 24, 0),
           child: SafeArea(
             top: false,
             maintainBottomViewPadding: true,
@@ -143,7 +143,7 @@ class _LoginPageState extends State<LoginPage> {
                   'Use your assigned warehouse username.',
                   style: AppTypography.bodyMuted.copyWith(fontSize: 12.5),
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 16),
                 Text('Username', style: AppTypography.fieldLabel),
                 const SizedBox(height: 6),
                 _LoginField(
@@ -216,14 +216,14 @@ class _LoginPageState extends State<LoginPage> {
                   label: 'Login',
                   trailingIcon: LucideGlyph.arrowRight,
                   height: AppSpacing.loginTouchTarget,
-                  borderRadius: 27,
+                  borderRadius: 999,
                   textStyle: AppTypography.loginButton,
-                  shadowColor: AppColors.accentOrange.withValues(alpha: 0.35),
+                  shadowColor: AppColors.accentOrange.withValues(alpha: 0.34),
                   isLoading: isSubmitting,
                   onPressed: _submit,
                 ),
                 const Spacer(),
-                const SizedBox(height: 20),
+                const SizedBox(height: 14),
                 Center(
                   child: Text(
                     'Need access? Contact your warehouse manager.',
@@ -231,7 +231,7 @@ class _LoginPageState extends State<LoginPage> {
                     style: AppTypography.bodyMuted,
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
               ],
             ),
           ),
@@ -321,12 +321,26 @@ class _LoginPageState extends State<LoginPage> {
           );
         }
 
+        final bottomPad = MediaQuery.paddingOf(context).bottom;
+        final isKeyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+        final hasError =
+            state.status == AuthStatus.failure && state.errorMessage != null;
+        final hasLargeText = MediaQuery.textScalerOf(context).scale(14) > 16.5;
+        final requiredHeight = 716.0 +
+            topPad +
+            (bottomPad > 12 ? bottomPad : 12.0) +
+            (hasError ? 56.0 : 0.0);
+
         final Widget bodyContent = LayoutBuilder(
           builder: (context, constraints) {
+            final needsScroll = isKeyboardOpen ||
+                hasLargeText ||
+                constraints.maxHeight < requiredHeight;
             return SingleChildScrollView(
-              physics: const BouncingScrollPhysics(
-                parent: AlwaysScrollableScrollPhysics(),
-              ),
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              physics: needsScroll
+                  ? const BouncingScrollPhysics()
+                  : const NeverScrollableScrollPhysics(),
               child: ConstrainedBox(
                 constraints: BoxConstraints(minHeight: constraints.maxHeight),
                 child: IntrinsicHeight(
@@ -337,12 +351,12 @@ class _LoginPageState extends State<LoginPage> {
                           24,
                           topPad + LoginPage.logoTopOffset,
                           24,
-                          28,
+                          22,
                         ),
                         child: Column(
                           children: [
                             logoSlot,
-                            const SizedBox(height: 18),
+                            const SizedBox(height: 16),
                             headerCopy,
                           ],
                         ),
@@ -426,16 +440,16 @@ class _LoginFieldState extends State<_LoginField> {
       height: AppSpacing.loginTouchTarget,
       padding: EdgeInsets.only(left: 10, right: widget.suffix != null ? 4 : 12),
       decoration: BoxDecoration(
-        color: _focused ? AppColors.surface : AppColors.background,
+        color: _focused ? AppColors.surface : const Color(0xFFF3F4F6),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: _focused ? AppColors.accentOrange : AppColors.border,
-          width: 1,
+          color: _focused ? AppColors.accentOrange : Colors.transparent,
+          width: 1.4,
         ),
         boxShadow: _focused
             ? [
                 BoxShadow(
-                  color: AppColors.accentOrange.withValues(alpha: 0.15),
+                  color: AppColors.accentOrange.withValues(alpha: 0.14),
                   blurRadius: 0,
                   spreadRadius: 4,
                 ),
@@ -445,14 +459,18 @@ class _LoginFieldState extends State<_LoginField> {
       child: Row(
         children: [
           Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
+            width: 36,
+            height: 36,
+            decoration: const BoxDecoration(
               color: AppColors.primaryTint,
-              borderRadius: BorderRadius.circular(12),
+              shape: BoxShape.circle,
             ),
             alignment: Alignment.center,
-            child: AppLucideIcon(widget.icon, size: 17, color: AppColors.primary),
+            child: AppLucideIcon(
+              widget.icon,
+              size: 17,
+              color: AppColors.accentOrange,
+            ),
           ),
           const SizedBox(width: 10),
           Expanded(

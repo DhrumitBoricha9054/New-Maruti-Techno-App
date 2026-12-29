@@ -3,6 +3,7 @@ import 'package:flutter_application_1/core/network/api_client.dart';
 import 'package:flutter_application_1/core/network/pdf_download_service.dart';
 import 'package:flutter_application_1/core/network/sync_version_service.dart';
 import 'package:flutter_application_1/core/network/token_storage.dart';
+import 'package:flutter_application_1/core/security/pin_lock_service.dart';
 import 'package:flutter_application_1/core/sound/sound_effect_service.dart';
 import 'package:flutter_application_1/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:flutter_application_1/features/auth/data/repositories/auth_repository_impl.dart';
@@ -68,6 +69,9 @@ Future<void> initDependencies() async {
   // Core services & network
   sl.registerLazySingleton<TokenStorage>(() => SecureTokenStorage());
   sl.registerLazySingleton<ApiClient>(() => ApiClient(tokenStorage: sl()));
+  sl.registerLazySingleton<PinLockService>(
+    () => RemotePinLockService(apiClient: sl()),
+  );
   sl.registerLazySingleton<PdfDownloadService>(() => PdfDownloadService(sl()));
   sl.registerLazySingleton<SyncVersionService>(() => SyncVersionService(sl()));
   sl.registerLazySingleton<SoundEffectService>(
@@ -162,7 +166,6 @@ Future<void> initDependencies() async {
   sl.registerLazySingleton(() => DeleteCustomer(sl()));
 
   sl.registerLazySingleton(() => GetInwardReceipts(sl()));
-  sl.registerLazySingleton(() => GetNextInwardNumber(sl()));
   sl.registerLazySingleton(() => CreateInwardReceipt(sl()));
   sl.registerLazySingleton(() => UpdateInwardReceipt(sl()));
   sl.registerLazySingleton(() => DeleteInwardReceipt(sl()));
@@ -184,7 +187,6 @@ Future<void> initDependencies() async {
 
   sl.registerLazySingleton(() => GetInventoryStock(sl()));
   sl.registerLazySingleton(() => AdjustInventoryStock(sl()));
-  sl.registerLazySingleton(() => GetInventoryHistory(sl()));
   sl.registerLazySingleton(() => GetInventoryHistoryDetail(sl()));
 
   sl.registerLazySingleton(() => GetPurchaseOrders(sl()));

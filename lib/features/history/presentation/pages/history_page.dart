@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_application_1/core/theme/app_colors.dart';
 import 'package:flutter_application_1/core/theme/app_spacing.dart';
 import 'package:flutter_application_1/core/theme/app_typography.dart';
+import 'package:flutter_application_1/core/utils/date_formatters.dart';
 import 'package:flutter_application_1/core/widgets/state_cards.dart';
 import 'package:flutter_application_1/core/widgets/status_pill.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_card.dart';
@@ -47,8 +48,8 @@ class _HistoryPageState extends State<HistoryPage> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.light,
-        statusBarBrightness: Brightness.dark,
+        statusBarIconBrightness: Brightness.dark,
+        statusBarBrightness: Brightness.light,
         systemNavigationBarColor: Colors.transparent,
         systemNavigationBarDividerColor: Colors.transparent,
         systemNavigationBarIconBrightness: Brightness.dark,
@@ -65,35 +66,9 @@ class _HistoryPageState extends State<HistoryPage> {
 
               return Column(
                 children: [
-                  WarehouseDarkAppBar(
-                    padding: const EdgeInsets.fromLTRB(12, 12, 20, 20),
-                    child: Row(
-                      children: [
-                        IconButton(
-                          onPressed: () => Navigator.of(context).pop(),
-                          icon: const Icon(
-                            Icons.arrow_back_rounded,
-                            color: Colors.white,
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'User History',
-                                style: AppTypography.screenTitle,
-                              ),
-                              Text(
-                                '${state.logs.length} audit events',
-                                style: AppTypography.appBarSubtitle,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
+                  WarehouseSubPageHeader(
+                    title: 'User History',
+                    subtitle: '${state.logs.length} audit events',
                   ),
                   Expanded(
                     child: RefreshIndicator(
@@ -208,7 +183,7 @@ class _HistoryPageState extends State<HistoryPage> {
                                       if (log.createdAt.isNotEmpty) ...[
                                         const SizedBox(height: 4),
                                         Text(
-                                          log.createdAt,
+                                          formatDisplayDateTime(log.createdAt),
                                           style: AppTypography.meta
                                               .copyWith(fontSize: 10.5),
                                         ),

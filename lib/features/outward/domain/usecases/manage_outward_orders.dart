@@ -1,7 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_application_1/core/error/failures.dart';
 import 'package:flutter_application_1/core/usecase/usecase.dart';
-import 'package:flutter_application_1/core/utils/stock_mode.dart';
 import 'package:flutter_application_1/features/outward/domain/entities/outward_order.dart';
 import 'package:flutter_application_1/features/outward/domain/repositories/outward_repository.dart';
 
@@ -117,14 +116,14 @@ ValidationFailure? _validateOutwardParams(OutwardEntryParams params) {
     if (line.itemId <= 0) {
       return const ValidationFailure('Each line must select an available item.');
     }
-    if (line.mode == StockMode.both) {
-      if (line.pcsQty <= 0 || line.kgQty <= 0) {
-        return const ValidationFailure(
-          'BOTH mode requires both PCS and KG greater than zero.',
-        );
-      }
-    } else if (line.qty <= 0) {
-      return const ValidationFailure('Quantity must be greater than zero.');
+    final pcs = line.pcsQty > 0 ? line.pcsQty : line.qty;
+    if (pcs <= 0) {
+      return const ValidationFailure('PCS quantity must be greater than zero.');
+    }
+    if ((line.netWeight ?? 0) <= 0) {
+      return const ValidationFailure(
+        'Net Weight (kg) must be greater than zero.',
+      );
     }
   }
   return null;

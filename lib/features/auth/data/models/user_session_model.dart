@@ -12,6 +12,8 @@ class UserSessionModel {
     required this.pageAccess,
     this.hubName = 'New Maruti Techno',
     this.isActive = true,
+    this.pinEnabled = false,
+    this.biometricEnabled = false,
   });
 
   final String id;
@@ -24,6 +26,8 @@ class UserSessionModel {
   final List<String> pageAccess;
   final String hubName;
   final bool isActive;
+  final bool pinEnabled;
+  final bool biometricEnabled;
 
   factory UserSessionModel.fromJson(
     Map<String, dynamic> json, {
@@ -60,6 +64,8 @@ class UserSessionModel {
       pageAccess: pageAccess,
       hubName: (json['hubName'] ?? hubName).toString(),
       isActive: json['isActive'] is bool ? json['isActive'] as bool : true,
+      pinEnabled: json['pinEnabled'] == true,
+      biometricEnabled: json['biometricEnabled'] == true,
     );
   }
 
@@ -73,6 +79,8 @@ class UserSessionModel {
       'pageAccess': pageAccess,
       'hubName': hubName,
       'isActive': isActive,
+      'pinEnabled': pinEnabled,
+      'biometricEnabled': biometricEnabled,
     };
   }
 
@@ -88,6 +96,8 @@ class UserSessionModel {
       pageAccess: pageAccess,
       hubName: hubName,
       isActive: isActive,
+      pinEnabled: pinEnabled,
+      biometricEnabled: biometricEnabled,
     );
   }
 }

@@ -62,11 +62,12 @@ class ReportsRemoteDataSourceImpl implements ReportsRemoteDataSource {
     int? supplierId,
     String? search,
   }) async {
+    final isMatrixDetail = type == ReportType.matrix && customerId != null && customerId > 0;
     final query = <String, dynamic>{};
     if (from != null && from.trim().isNotEmpty) query['from'] = from.trim();
     if (to != null && to.trim().isNotEmpty) query['to'] = to.trim();
     if (month != null && month.trim().isNotEmpty) query['month'] = month.trim();
-    if (customerId != null && customerId > 0) {
+    if (customerId != null && customerId > 0 && !isMatrixDetail) {
       query['customerId'] = customerId;
     }
     if (supplierId != null && supplierId > 0) {
@@ -78,7 +79,7 @@ class ReportsRemoteDataSourceImpl implements ReportsRemoteDataSource {
 
     final String endpoint;
     if (type == ReportType.matrix) {
-      endpoint = (customerId != null && customerId > 0)
+      endpoint = isMatrixDetail
           ? '/api/reports/matrix/customer/$customerId'
           : '/api/reports/matrix/customers';
     } else {

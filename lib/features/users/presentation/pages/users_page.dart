@@ -12,6 +12,7 @@ import 'package:flutter_application_1/core/widgets/status_pill.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_card.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_dark_header.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_search_bar.dart';
+import 'package:flutter_application_1/core/widgets/warehouse_searchable_dropdown.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_sheet.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_skeleton.dart';
 import 'package:flutter_application_1/features/auth/domain/entities/user_session.dart';
@@ -40,8 +41,8 @@ class _UsersPageState extends State<UsersPage> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.light,
-        statusBarBrightness: Brightness.dark,
+        statusBarIconBrightness: Brightness.dark,
+        statusBarBrightness: Brightness.light,
         systemNavigationBarColor: Colors.transparent,
         systemNavigationBarDividerColor: Colors.transparent,
         systemNavigationBarIconBrightness: Brightness.dark,
@@ -49,15 +50,12 @@ class _UsersPageState extends State<UsersPage> {
       ),
       child: Scaffold(
         backgroundColor: AppColors.background,
-        floatingActionButton: FloatingActionButton.extended(
-          backgroundColor: AppColors.primary,
-          foregroundColor: Colors.white,
+        floatingActionButton: PrimaryActionButton(
+          expanded: false,
+          height: 50,
+          icon: LucideGlyph.plus,
+          label: 'Add User',
           onPressed: () => _showUserFormSheet(context),
-          icon: const AppLucideIcon(LucideGlyph.plus, size: 18, color: Colors.white),
-          label: Text(
-            'Add User',
-            style: AppTypography.button.copyWith(color: Colors.white),
-          ),
         ),
         body: SafeArea(
           top: false,
@@ -95,32 +93,9 @@ class _UsersPageState extends State<UsersPage> {
 
             return Column(
               children: [
-                WarehouseDarkAppBar(
-                  padding: const EdgeInsets.fromLTRB(12, 12, 20, 20),
-                  child: Row(
-                    children: [
-                      IconButton(
-                        onPressed: () => Navigator.of(context).pop(),
-                        icon: const Icon(
-                          Icons.arrow_back_rounded,
-                          color: Colors.white,
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('Users & access', style: AppTypography.screenTitle),
-                            Text(
-                              '${state.users.length} accounts · RBAC control',
-                              style: AppTypography.appBarSubtitle,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
+                WarehouseSubPageHeader(
+                  title: 'Users & access',
+                  subtitle: '${state.users.length} accounts · RBAC control',
                 ),
                 Expanded(
                   child: RefreshIndicator(
@@ -517,19 +492,26 @@ class _UsersPageState extends State<UsersPage> {
                           ),
                         ],
                         const SizedBox(height: 10),
-                        DropdownButtonFormField<String>(
-                          initialValue: role,
-                          decoration: const InputDecoration(
-                            filled: true,
-                            fillColor: AppColors.background,
-                          ),
-                          items: const [
-                            DropdownMenuItem(
-                                value: 'admin', child: Text('Admin')),
-                            DropdownMenuItem(
-                                value: 'operator', child: Text('Operator')),
-                            DropdownMenuItem(
-                                value: 'viewer', child: Text('Viewer')),
+                        WarehouseSearchableDropdown<String>(
+                          value: role,
+                          hintText: 'Select Role',
+                          sheetTitle: 'User Role',
+                          searchHint: 'Search role...',
+                          icon: LucideGlyph.shieldCheck,
+                          allowClear: false,
+                          options: const [
+                            SearchableDropdownOption(
+                              value: 'admin',
+                              label: 'Admin',
+                            ),
+                            SearchableDropdownOption(
+                              value: 'operator',
+                              label: 'Operator',
+                            ),
+                            SearchableDropdownOption(
+                              value: 'viewer',
+                              label: 'Viewer',
+                            ),
                           ],
                           onChanged: (v) {
                             if (v == null) return;

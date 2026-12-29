@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/core/theme/app_colors.dart';
@@ -766,89 +767,182 @@ class _TopNotificationOverlayState extends State<_TopNotificationOverlay>
   }
 }
 
-/// System confirmation modal (`Mark OUT-8834 ready?` / `Cancel` / `Mark Ready`).
+/// Modern animated confirmation dialog with blurred scrim, glowing circular
+/// icon badge, rounded 28px white card, and sculptural pill buttons.
 Future<bool> showWarehouseConfirmDialog(
   BuildContext context, {
   required String title,
   required String subtitle,
   String confirmLabel = 'Mark Ready',
   String cancelLabel = 'Cancel',
+  LucideGlyph icon = LucideGlyph.helpCircle,
+  bool isDestructive = false,
 }) async {
-  final result = await showDialog<bool>(
+  final allowMotion = AppMotion.enabled(context);
+
+  final result = await showGeneralDialog<bool>(
     context: context,
-    barrierColor: AppColors.textPrimary.withValues(alpha: 0.45),
-    builder: (dialogContext) {
-      return Dialog(
-        backgroundColor: Colors.transparent,
-        insetPadding: const EdgeInsets.symmetric(horizontal: 20),
-        child: Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.textPrimary.withValues(alpha: 0.14),
-                blurRadius: 24,
-                offset: const Offset(0, 10),
-              ),
-            ],
+    barrierDismissible: true,
+    barrierLabel: cancelLabel,
+    barrierColor: Colors.black.withValues(alpha: 0.28),
+    transitionDuration:
+        allowMotion ? const Duration(milliseconds: 240) : Duration.zero,
+    transitionBuilder: (dialogCtx, animation, _, child) {
+      if (!allowMotion) return child;
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutBack,
+        reverseCurve: Curves.easeInCubic,
+      );
+      return BackdropFilter(
+        filter: ImageFilter.blur(
+          sigmaX: 6 * animation.value,
+          sigmaY: 6 * animation.value,
+        ),
+        child: FadeTransition(
+          opacity: animation,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.88, end: 1.0).animate(curved),
+            child: child,
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: const BoxDecoration(
-                      color: AppColors.primaryTint,
-                      shape: BoxShape.circle,
-                    ),
-                    alignment: Alignment.center,
-                    child: const AppLucideIcon(
-                      LucideGlyph.helpCircle,
-                      size: 20,
-                      color: AppColors.primary,
-                    ),
+        ),
+      );
+    },
+    pageBuilder: (dialogContext, _, _) {
+      final accent = isDestructive ? AppColors.critical : AppColors.accentOrange;
+      final tint =
+          isDestructive ? AppColors.criticalTint : AppColors.primaryTint;
+
+      return Center(
+        child: Material(
+          type: MaterialType.transparency,
+          child: Container(
+            width: double.infinity,
+            constraints: const BoxConstraints(maxWidth: 340),
+            margin: const EdgeInsets.symmetric(horizontal: 24),
+            padding: const EdgeInsets.fromLTRB(22, 26, 22, 22),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(28),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x24111827),
+                  blurRadius: 42,
+                  offset: Offset(0, 16),
+                ),
+                BoxShadow(
+                  color: Color(0x0A111827),
+                  blurRadius: 10,
+                  offset: Offset(0, 2),
+                ),
+              ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 60,
+                  height: 60,
+                  decoration: BoxDecoration(
+                    color: tint,
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: accent.withValues(alpha: 0.22),
+                        blurRadius: 20,
+                        spreadRadius: 2,
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          style: AppTypography.cardTitle.copyWith(fontSize: 12.5),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(subtitle, style: AppTypography.meta),
-                      ],
-                    ),
+                  alignment: Alignment.center,
+                  child: AppLucideIcon(
+                    icon,
+                    size: 26,
+                    strokeWidth: 1.85,
+                    color: accent,
                   ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: SecondaryActionButton(
-                      label: cancelLabel,
-                      onPressed: () => Navigator.of(dialogContext).pop(false),
-                    ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: AppTypography.sectionTitle.copyWith(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.3,
+                    color: AppColors.textPrimary,
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: PrimaryActionButton(
-                      label: confirmLabel,
-                      onPressed: () => Navigator.of(dialogContext).pop(true),
-                    ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  subtitle,
+                  textAlign: TextAlign.center,
+                  style: AppTypography.bodyMuted.copyWith(
+                    fontSize: 12.5,
+                    height: 1.45,
                   ),
-                ],
-              ),
-            ],
+                ),
+                const SizedBox(height: 22),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SecondaryActionButton(
+                        height: 46,
+                        label: cancelLabel,
+                        onPressed: () =>
+                            Navigator.of(dialogContext).pop(false),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: isDestructive
+                          ? GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () =>
+                                  Navigator.of(dialogContext).pop(true),
+                              child: Container(
+                                height: 46,
+                                decoration: BoxDecoration(
+                                  gradient: const LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: [
+                                      Color(0xFFEF4444),
+                                      Color(0xFFDC2626),
+                                      Color(0xFFB91C1C),
+                                    ],
+                                  ),
+                                  borderRadius: BorderRadius.circular(999),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: const Color(0xFFDC2626)
+                                          .withValues(alpha: 0.30),
+                                      blurRadius: 16,
+                                      offset: const Offset(0, 6),
+                                    ),
+                                  ],
+                                ),
+                                alignment: Alignment.center,
+                                child: Text(
+                                  confirmLabel,
+                                  style: AppTypography.button.copyWith(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            )
+                          : PrimaryActionButton(
+                              height: 46,
+                              label: confirmLabel,
+                              onPressed: () =>
+                                  Navigator.of(dialogContext).pop(true),
+                            ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       );

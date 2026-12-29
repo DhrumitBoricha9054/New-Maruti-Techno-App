@@ -1,18 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/core/theme/app_colors.dart';
-import 'package:flutter_application_1/core/theme/app_spacing.dart';
 import 'package:flutter_application_1/core/utils/app_motion.dart';
 
-/// Standard elevated white card container: radius 20, padding 14, shadow 0 1px 8px rgba(22,27,38,.04).
+/// Standard borderless floating pure white card used across the entire app
+/// (`radius: 22`, soft multi-layer ambient shadow on `#F6F7F9`).
 class WarehouseCard extends StatefulWidget {
   const WarehouseCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(14),
+    this.padding = const EdgeInsets.all(15),
     this.color = AppColors.surface,
     this.onTap,
     this.borderColor,
-    this.radius = AppSpacing.cardRadius,
+    this.radius = 22,
+    this.boxShadow,
   });
 
   final Widget child;
@@ -21,6 +22,7 @@ class WarehouseCard extends StatefulWidget {
   final VoidCallback? onTap;
   final Color? borderColor;
   final double radius;
+  final List<BoxShadow>? boxShadow;
 
   @override
   State<WarehouseCard> createState() => _WarehouseCardState();
@@ -34,7 +36,7 @@ class _WarehouseCardState extends State<WarehouseCard> {
     final motion = AppMotion.enabled(context);
 
     final container = AnimatedScale(
-      scale: (_pressed && motion) ? 0.985 : 1.0,
+      scale: (_pressed && motion) ? 0.98 : 1.0,
       duration: motion ? const Duration(milliseconds: 140) : Duration.zero,
       curve: Curves.easeOut,
       child: Container(
@@ -45,13 +47,19 @@ class _WarehouseCardState extends State<WarehouseCard> {
           border: widget.borderColor != null
               ? Border.all(color: widget.borderColor!)
               : null,
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.textPrimary.withValues(alpha: 0.04),
-              blurRadius: 8,
-              offset: const Offset(0, 1),
-            ),
-          ],
+          boxShadow: widget.boxShadow ??
+              const [
+                BoxShadow(
+                  color: Color(0x0D111827),
+                  blurRadius: 22,
+                  offset: Offset(0, 7),
+                ),
+                BoxShadow(
+                  color: Color(0x05111827),
+                  blurRadius: 5,
+                  offset: Offset(0, 2),
+                ),
+              ],
         ),
         child: widget.child,
       ),
@@ -60,6 +68,7 @@ class _WarehouseCardState extends State<WarehouseCard> {
     if (widget.onTap == null) return container;
 
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTapDown: (_) => setState(() => _pressed = true),
       onTapUp: (_) => setState(() => _pressed = false),
       onTapCancel: () => setState(() => _pressed = false),

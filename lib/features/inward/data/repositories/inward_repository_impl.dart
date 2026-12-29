@@ -32,16 +32,6 @@ class InwardRepositoryImpl implements InwardRepository {
   }
 
   @override
-  Future<Result<String>> getNextNumber() async {
-    try {
-      final number = await _remoteDataSource.getNextNumber();
-      return Success(number);
-    } catch (e) {
-      return FailureResult(mapExceptionToFailure(e));
-    }
-  }
-
-  @override
   Future<Result<InwardReceipt>> createReceipt({
     String? inwardNo,
     required String entryDate,

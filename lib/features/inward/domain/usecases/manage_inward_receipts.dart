@@ -42,14 +42,14 @@ ValidationFailure? _validateInwardParams(InwardEntryParams params) {
     if (line.itemId <= 0) {
       return const ValidationFailure('Each line must select an assigned item.');
     }
-    if (line.mode == StockMode.both) {
-      if (line.pcsQty <= 0 || line.kgQty <= 0) {
-        return const ValidationFailure(
-          'BOTH mode requires both PCS and KG greater than zero.',
-        );
-      }
-    } else if (line.qty <= 0) {
-      return const ValidationFailure('Quantity must be greater than zero.');
+    final pcs = line.pcsQty > 0 ? line.pcsQty : line.qty;
+    if (pcs <= 0) {
+      return const ValidationFailure('PCS quantity must be greater than zero.');
+    }
+    if ((line.netWeight ?? 0) <= 0) {
+      return const ValidationFailure(
+        'Net Weight (kg) must be greater than zero.',
+      );
     }
   }
   return null;

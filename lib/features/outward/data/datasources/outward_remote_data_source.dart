@@ -1,5 +1,4 @@
 import 'package:flutter_application_1/core/network/api_client.dart';
-import 'package:flutter_application_1/core/utils/stock_mode.dart';
 import 'package:flutter_application_1/features/outward/data/models/outward_order_model.dart';
 import 'package:flutter_application_1/features/outward/domain/entities/outward_order.dart';
 
@@ -121,35 +120,32 @@ class OutwardRemoteDataSourceImpl implements OutwardRemoteDataSource {
     required int customerId,
     required String note,
     required List<OutwardLineInput> items,
+    required bool isUpdate,
   }) {
     return {
       if (outwardNo != null && outwardNo.trim().isNotEmpty)
         'outwardNo': outwardNo.trim(),
       'entryDate': entryDate,
       'customerId': customerId,
-      if (note.isNotEmpty) 'note': note,
-      'items': items
-          .map(
-            (line) => {
-              'itemId': line.itemId,
-              if (line.description.isNotEmpty) 'description': line.description,
-              'mode': line.mode.apiValue,
-              if (line.mode == StockMode.both) ...{
-                'qty': double.parse(line.pcsQty.toStringAsFixed(3)),
-                'pcsQty': double.parse(line.pcsQty.toStringAsFixed(3)),
-                'kgQty': double.parse(line.kgQty.toStringAsFixed(3)),
-              } else
-                'qty': double.parse(line.qty.toStringAsFixed(3)),
-              if (line.netWeight != null)
-                'netWeight': double.parse(line.netWeight!.toStringAsFixed(3)),
-              if (line.grossWeight != null)
-                'grossWeight':
-                    double.parse(line.grossWeight!.toStringAsFixed(3)),
-              if (line.ctnCount != null)
-                'ctnCount': double.parse(line.ctnCount!.toStringAsFixed(3)),
-            },
-          )
-          .toList(),
+      if (isUpdate || note.isNotEmpty) 'note': note,
+      'items': items.map((line) {
+        final pcs = line.pcsQty > 0 ? line.pcsQty : line.qty;
+        final netWt = line.netWeight;
+        final grossWt = line.grossWeight;
+        final ctn = line.ctnCount;
+        return {
+          'itemId': line.itemId,
+          if (isUpdate || line.description.isNotEmpty)
+            'description': line.description,
+          'pcsQty': double.parse(pcs.toStringAsFixed(3)),
+          if (netWt != null && netWt > 0)
+            'netWeight': double.parse(netWt.toStringAsFixed(3)),
+          if (grossWt != null && grossWt > 0)
+            'grossWeight': double.parse(grossWt.toStringAsFixed(3)),
+          if (ctn != null && ctn > 0)
+            'ctnCount': double.parse(ctn.toStringAsFixed(3)),
+        };
+      }).toList(),
     };
   }
 
@@ -169,6 +165,7 @@ class OutwardRemoteDataSourceImpl implements OutwardRemoteDataSource {
         customerId: customerId,
         note: note,
         items: items,
+        isUpdate: false,
       ),
     );
     return OutwardOrderModel.fromJson(
@@ -193,6 +190,7 @@ class OutwardRemoteDataSourceImpl implements OutwardRemoteDataSource {
         customerId: customerId,
         note: note,
         items: items,
+        isUpdate: true,
       ),
     );
     return OutwardOrderModel.fromJson(

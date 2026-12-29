@@ -39,10 +39,14 @@ class InwardLineItemModel {
 
   factory InwardLineItemModel.fromJson(Map<String, dynamic> json) {
     final mode = StockModeX.fromApi(json['mode']?.toString());
-    final qty = _asDouble(json['qty']);
-    final pcsQty = _asDouble(json['pcsQty']);
+    final rawQty = _asDouble(json['qty']);
+    final rawPcsQty = _asDouble(json['pcsQty']);
     final kgQty = _asDouble(json['kgQty']);
     final remQty = _asDouble(json['remainingQty']);
+    final pcsQty = rawPcsQty > 0
+        ? rawPcsQty
+        : (mode == StockMode.both ? rawQty : 0.0);
+    final qty = rawQty > 0 ? rawQty : (rawPcsQty > 0 ? rawPcsQty : kgQty);
     return InwardLineItemModel(
       id: json['id'] == null ? null : _asInt(json['id']),
       itemId: _asInt(json['itemId']),
@@ -51,7 +55,7 @@ class InwardLineItemModel {
       description: (json['description'] ?? '').toString(),
       mode: mode,
       qty: qty,
-      pcsQty: pcsQty > 0 ? pcsQty : (mode == StockMode.both ? qty : 0.0),
+      pcsQty: pcsQty,
       kgQty: kgQty,
       remainingQty: remQty,
       remainingPcs: _asDouble(json['remainingPcs']),

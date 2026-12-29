@@ -5,6 +5,7 @@ import 'package:flutter_application_1/core/di/injection_container.dart';
 import 'package:flutter_application_1/core/theme/app_colors.dart';
 import 'package:flutter_application_1/core/theme/app_spacing.dart';
 import 'package:flutter_application_1/core/theme/app_typography.dart';
+import 'package:flutter_application_1/core/utils/date_formatters.dart';
 import 'package:flutter_application_1/core/utils/stock_mode.dart';
 import 'package:flutter_application_1/core/widgets/app_buttons.dart';
 import 'package:flutter_application_1/core/widgets/lucide_icon.dart';
@@ -132,7 +133,9 @@ class _InventoryPageState extends State<InventoryPage> {
                                                           'Batch #${b.id}',
                                                         if (b.entryDate
                                                             .isNotEmpty)
-                                                          b.entryDate,
+                                                          formatDisplayDate(
+                                                            b.entryDate,
+                                                          ),
                                                       ].join(' · '),
                                                       style: AppTypography
                                                           .cardTitle,
@@ -376,8 +379,8 @@ class _InventoryPageState extends State<InventoryPage> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.light,
-        statusBarBrightness: Brightness.dark,
+        statusBarIconBrightness: Brightness.dark,
+        statusBarBrightness: Brightness.light,
         systemNavigationBarColor: Colors.transparent,
         systemNavigationBarDividerColor: Colors.transparent,
         systemNavigationBarIconBrightness: Brightness.dark,
@@ -422,33 +425,9 @@ class _InventoryPageState extends State<InventoryPage> {
 
                 return Column(
                   children: [
-                    WarehouseDarkAppBar(
-                      padding: const EdgeInsets.fromLTRB(12, 12, 20, 20),
-                      child: Row(
-                        children: [
-                          IconButton(
-                            onPressed: () => Navigator.of(context).pop(),
-                            icon: const Icon(
-                              Icons.arrow_back_rounded,
-                              color: Colors.white,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text('Inventory',
-                                    style: AppTypography.screenTitle),
-                                Text(
-                                  'Tap item name to view stock history ledger',
-                                  style: AppTypography.appBarSubtitle,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
+                    WarehouseSubPageHeader(
+                      title: 'Inventory',
+                      subtitle: 'Tap item name to view stock history ledger',
                     ),
                     Expanded(
                       child: RefreshIndicator(

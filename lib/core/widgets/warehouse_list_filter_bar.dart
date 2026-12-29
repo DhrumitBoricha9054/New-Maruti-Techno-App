@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/core/theme/app_colors.dart';
-import 'package:flutter_application_1/core/theme/app_typography.dart';
 import 'package:flutter_application_1/core/widgets/app_buttons.dart';
 import 'package:flutter_application_1/core/widgets/lucide_icon.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_card.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_date_field.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_search_bar.dart';
+import 'package:flutter_application_1/core/widgets/warehouse_searchable_dropdown.dart';
 
 /// Shared search + expandable Date Range / Party filter header for list screens.
 class WarehouseDatePartyFilterBar extends StatefulWidget {
@@ -99,23 +99,30 @@ class _WarehouseDatePartyFilterBarState
                 onClear: widget.onSearchClear,
               ),
             ),
-            const SizedBox(width: 8),
-            InkWell(
-              borderRadius: BorderRadius.circular(24),
+            const SizedBox(width: 10),
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
               onTap: () => setState(() => _expanded = !_expanded),
               child: Container(
-                width: 48,
-                height: 48,
+                width: 50,
+                height: 50,
                 decoration: BoxDecoration(
                   color: _hasActive || _expanded
                       ? AppColors.primaryTint
                       : AppColors.surface,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(
-                    color: _hasActive || _expanded
-                        ? AppColors.primary.withValues(alpha: 0.35)
-                        : AppColors.border,
-                  ),
+                  shape: BoxShape.circle,
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x0D111827),
+                      blurRadius: 18,
+                      offset: Offset(0, 6),
+                    ),
+                    BoxShadow(
+                      color: Color(0x05111827),
+                      blurRadius: 4,
+                      offset: Offset(0, 1),
+                    ),
+                  ],
                 ),
                 child: Stack(
                   alignment: Alignment.center,
@@ -124,19 +131,23 @@ class _WarehouseDatePartyFilterBarState
                       LucideGlyph.slidersHorizontal,
                       size: 19,
                       color: _hasActive || _expanded
-                          ? AppColors.primary
-                          : AppColors.textSecondary,
+                          ? AppColors.accentOrange
+                          : AppColors.textPrimary,
                     ),
                     if (_hasActive)
                       Positioned(
-                        top: 10,
-                        right: 10,
+                        top: 11,
+                        right: 11,
                         child: Container(
                           width: 8,
                           height: 8,
-                          decoration: const BoxDecoration(
+                          decoration: BoxDecoration(
                             color: AppColors.accentOrange,
                             shape: BoxShape.circle,
+                            border: Border.all(
+                              color: AppColors.primaryTint,
+                              width: 1.4,
+                            ),
                           ),
                         ),
                       ),
@@ -146,107 +157,92 @@ class _WarehouseDatePartyFilterBarState
             ),
           ],
         ),
-        if (_expanded) ...[
-          const SizedBox(height: 10),
-          WarehouseCard(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: WarehouseDateField(
-                        controller: _fromCtrl,
-                        hintText: 'From date',
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: WarehouseDateField(
-                        controller: _toCtrl,
-                        hintText: 'To date',
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<int?>(
-                  initialValue: validPartyId,
-                  isExpanded: true,
-                  style: AppTypography.searchInput.copyWith(
-                    fontSize: 12.5,
-                    color: AppColors.textPrimary,
-                  ),
-                  decoration: InputDecoration(
-                    filled: true,
-                    fillColor: AppColors.background,
-                    isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 11,
-                    ),
-                    hintText: widget.partyFilterLabel,
-                  ),
-                  items: [
-                    DropdownMenuItem<int?>(
-                      value: null,
-                      child: Text(
-                        widget.partyFilterLabel,
-                        style: AppTypography.meta,
-                      ),
-                    ),
-                    ...widget.parties.map(
-                      (p) => DropdownMenuItem<int?>(
-                        value: p.id,
-                        child: Text(
-                          p.name,
-                          overflow: TextOverflow.ellipsis,
+        AnimatedSize(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          child: _expanded
+              ? Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: WarehouseCard(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: WarehouseDateField(
+                                controller: _fromCtrl,
+                                hintText: 'From date',
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: WarehouseDateField(
+                                controller: _toCtrl,
+                                hintText: 'To date',
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
+                        const SizedBox(height: 10),
+                        WarehouseSearchableDropdown<int?>(
+                          value: validPartyId,
+                          hintText: widget.partyFilterLabel,
+                          sheetTitle: widget.partyFilterLabel,
+                          searchHint: 'Search party name...',
+                          icon: LucideGlyph.users,
+                          options: widget.parties
+                              .map(
+                                (p) => SearchableDropdownOption<int?>(
+                                  value: p.id,
+                                  label: p.name,
+                                ),
+                              )
+                              .toList(),
+                          onChanged: (val) => setState(() => _partyId = val),
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: SecondaryActionButton(
+                                height: 42,
+                                label: 'Reset',
+                                onPressed: () {
+                                  _fromCtrl.clear();
+                                  _toCtrl.clear();
+                                  setState(() {
+                                    _partyId = null;
+                                    _expanded = false;
+                                  });
+                                  widget.onApplyFilters('', '', null);
+                                },
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: PrimaryActionButton(
+                                height: 42,
+                                label: 'Apply Filters',
+                                onPressed: () {
+                                  setState(() => _expanded = false);
+                                  widget.onApplyFilters(
+                                    _fromCtrl.text.trim(),
+                                    _toCtrl.text.trim(),
+                                    _partyId,
+                                  );
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
-                  ],
-                  onChanged: (val) => setState(() => _partyId = val),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: SecondaryActionButton(
-                        height: 40,
-                        label: 'Reset',
-                        onPressed: () {
-                          _fromCtrl.clear();
-                          _toCtrl.clear();
-                          setState(() {
-                            _partyId = null;
-                            _expanded = false;
-                          });
-                          widget.onApplyFilters('', '', null);
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: PrimaryActionButton(
-                        height: 40,
-                        label: 'Apply Filters',
-                        onPressed: () {
-                          setState(() => _expanded = false);
-                          widget.onApplyFilters(
-                            _fromCtrl.text.trim(),
-                            _toCtrl.text.trim(),
-                            _partyId,
-                          );
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
+                  ),
+                )
+              : const SizedBox.shrink(),
+        ),
       ],
     );
   }

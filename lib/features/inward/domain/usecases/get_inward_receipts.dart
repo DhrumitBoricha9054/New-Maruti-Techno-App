@@ -41,14 +41,3 @@ class GetInwardReceipts
     );
   }
 }
-
-class GetNextInwardNumber implements UseCase<String, NoParams> {
-  const GetNextInwardNumber(this._repository);
-
-  final InwardRepository _repository;
-
-  @override
-  Future<Result<String>> call(NoParams params) {
-    return _repository.getNextNumber();
-  }
-}

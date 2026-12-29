@@ -95,8 +95,8 @@ class CatalogRemoteDataSourceImpl implements CatalogRemoteDataSource {
       'description': description,
       if (isCustomer) ...{
         if (process.isNotEmpty) 'process': process,
-        if (surfaceArea.isNotEmpty) 'surfaceArea': surfaceArea,
-        if (micron.isNotEmpty) 'micron': micron,
+        'surfaceArea': surfaceArea.isEmpty ? null : surfaceArea,
+        'micron': micron.isEmpty ? null : micron,
       } else ...{
         'unitFormat': unitFormat,
       },

@@ -44,16 +44,20 @@ enum LucideGlyph {
   download,
   share2,
   minus,
+  moreHorizontal,
+  arrowUpRight,
+  arrowDownLeft,
+  layoutGrid,
 }
 
-/// Renders crisp Lucide line icons with exact 1.8px logical stroke, round caps, and round joins.
+/// Renders crisp Lucide line icons with exact 1.75px logical stroke, round caps, and round joins.
 class AppLucideIcon extends StatelessWidget {
   const AppLucideIcon(
     this.glyph, {
     super.key,
     this.size = 20,
     this.color,
-    this.strokeWidth = 1.8,
+    this.strokeWidth = 1.75,
   });
 
   final LucideGlyph glyph;
@@ -754,6 +758,64 @@ class _LucidePainter extends CustomPainter {
 
       case LucideGlyph.minus:
         canvas.drawLine(const Offset(5, 12), const Offset(19, 12), paint);
+
+      case LucideGlyph.moreHorizontal:
+        final dotPaint = Paint()
+          ..color = color
+          ..style = PaintingStyle.fill;
+        canvas.drawCircle(const Offset(6, 12), 1.6, dotPaint);
+        canvas.drawCircle(const Offset(12, 12), 1.6, dotPaint);
+        canvas.drawCircle(const Offset(18, 12), 1.6, dotPaint);
+
+      case LucideGlyph.arrowUpRight:
+        canvas.drawLine(const Offset(7, 17), const Offset(17, 7), paint);
+        canvas.drawPath(
+          Path()
+            ..moveTo(8, 7)
+            ..lineTo(17, 7)
+            ..lineTo(17, 16),
+          paint,
+        );
+
+      case LucideGlyph.arrowDownLeft:
+        canvas.drawLine(const Offset(17, 7), const Offset(7, 17), paint);
+        canvas.drawPath(
+          Path()
+            ..moveTo(16, 17)
+            ..lineTo(7, 17)
+            ..lineTo(7, 8),
+          paint,
+        );
+
+      case LucideGlyph.layoutGrid:
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(3, 3, 7, 7),
+            const Radius.circular(1.5),
+          ),
+          paint,
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(14, 3, 7, 7),
+            const Radius.circular(1.5),
+          ),
+          paint,
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(14, 14, 7, 7),
+            const Radius.circular(1.5),
+          ),
+          paint,
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(3, 14, 7, 7),
+            const Radius.circular(1.5),
+          ),
+          paint,
+        );
     }
 
     canvas.restore();

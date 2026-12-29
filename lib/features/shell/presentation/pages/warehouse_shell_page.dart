@@ -182,8 +182,8 @@ class _WarehouseShellViewState extends State<_WarehouseShellView>
     WidgetsBinding.instance.addObserver(this);
     _quickMenuCtrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 280),
-      reverseDuration: const Duration(milliseconds: 200),
+      duration: const Duration(milliseconds: 430),
+      reverseDuration: const Duration(milliseconds: 290),
     );
     if (sl.isRegistered<SyncVersionService>()) {
       _syncTimer = Timer.periodic(
@@ -458,8 +458,8 @@ class _WarehouseShellViewState extends State<_WarehouseShellView>
         _QuickActionSpec(
           icon: LucideGlyph.packagePlus,
           label: 'Add Item',
-          avatarBg: AppColors.primaryTint,
-          avatarFg: AppColors.primary,
+          avatarBg: const Color(0xFFFFF1E6),
+          avatarFg: const Color(0xFFEA580C),
           onTap: () {
             _selectPageKey(PageAccessKey.item);
             showAddSkuSheet(context);
@@ -467,10 +467,10 @@ class _WarehouseShellViewState extends State<_WarehouseShellView>
         ),
       if (widget.session.hasAccess(PageAccessKey.outward))
         _QuickActionSpec(
-          icon: LucideGlyph.truck,
+          icon: LucideGlyph.arrowUpRight,
           label: 'Dispatch',
-          avatarBg: AppColors.infoTint,
-          avatarFg: AppColors.info,
+          avatarBg: const Color(0xFFE0F2FE),
+          avatarFg: const Color(0xFF0284C7),
           onTap: () {
             _selectPageKey(PageAccessKey.outward);
             showCreateDispatchSheet(context);
@@ -478,10 +478,10 @@ class _WarehouseShellViewState extends State<_WarehouseShellView>
         ),
       if (widget.session.hasAccess(PageAccessKey.inward))
         _QuickActionSpec(
-          icon: LucideGlyph.arrowDownToLine,
+          icon: LucideGlyph.arrowDownLeft,
           label: 'Receive stock',
-          avatarBg: AppColors.successTint,
-          avatarFg: AppColors.success,
+          avatarBg: const Color(0xFFDCFCE7),
+          avatarFg: const Color(0xFF15803D),
           onTap: () {
             _selectPageKey(PageAccessKey.inward);
             showReceiveReceiptSheet(context);
@@ -489,18 +489,18 @@ class _WarehouseShellViewState extends State<_WarehouseShellView>
         ),
       if (widget.session.hasAccess(PageAccessKey.customer))
         _QuickActionSpec(
-          icon: LucideGlyph.user,
+          icon: LucideGlyph.users,
           label: 'Parties',
-          avatarBg: AppColors.warningTint,
-          avatarFg: AppColors.warning,
+          avatarBg: const Color(0xFFEEF2FF),
+          avatarFg: const Color(0xFF4F46E5),
           onTap: _openCustomersPage,
         ),
       if (widget.session.hasAccess(PageAccessKey.pi))
         _QuickActionSpec(
           icon: LucideGlyph.receipt,
           label: 'Purchase (PI)',
-          avatarBg: AppColors.primaryTint,
-          avatarFg: AppColors.primary,
+          avatarBg: const Color(0xFFFEF3C7),
+          avatarFg: const Color(0xFFB45309),
           onTap: _openPiPage,
         ),
       if (widget.session.hasAccess(PageAccessKey.inventory) ||
@@ -510,40 +510,40 @@ class _WarehouseShellViewState extends State<_WarehouseShellView>
           label: widget.session.hasAccess(PageAccessKey.inventory)
               ? 'Inventory'
               : 'Stock (-)',
-          avatarBg: AppColors.successTint,
-          avatarFg: AppColors.success,
+          avatarBg: const Color(0xFFCCFBF1),
+          avatarFg: const Color(0xFF0F766E),
           onTap: _openInventoryPage,
         ),
       if (widget.session.hasAccess(PageAccessKey.employees))
         _QuickActionSpec(
-          icon: LucideGlyph.users,
+          icon: LucideGlyph.user,
           label: 'Employees',
-          avatarBg: AppColors.infoTint,
-          avatarFg: AppColors.info,
+          avatarBg: const Color(0xFFF3E8FF),
+          avatarFg: const Color(0xFF7C3AED),
           onTap: _openEmployeesPage,
         ),
       if (widget.session.hasAccess(PageAccessKey.report))
         _QuickActionSpec(
           icon: LucideGlyph.barChart2,
           label: 'Reports',
-          avatarBg: AppColors.warningTint,
-          avatarFg: AppColors.warning,
+          avatarBg: const Color(0xFFE0E7FF),
+          avatarFg: const Color(0xFF2563EB),
           onTap: _openReportsPage,
         ),
       if (widget.session.isAdmin)
         _QuickActionSpec(
           icon: LucideGlyph.history,
           label: 'Activity History',
-          avatarBg: AppColors.divider,
-          avatarFg: AppColors.textPrimary,
+          avatarBg: const Color(0xFFFFE4E6),
+          avatarFg: const Color(0xFFBE123C),
           onTap: _openHistoryPage,
         ),
       if (widget.session.isAdmin)
         _QuickActionSpec(
           icon: LucideGlyph.shieldCheck,
           label: 'Users & RBAC',
-          avatarBg: AppColors.textPrimary,
-          avatarFg: Colors.white,
+          avatarBg: const Color(0xFFFFEDD5),
+          avatarFg: const Color(0xFFC2410C),
           onTap: _openUsersPage,
         ),
     ];
@@ -587,8 +587,8 @@ class _WarehouseShellViewState extends State<_WarehouseShellView>
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.light,
-        statusBarBrightness: Brightness.dark,
+        statusBarIconBrightness: Brightness.dark,
+        statusBarBrightness: Brightness.light,
         systemNavigationBarColor: Colors.transparent,
         systemNavigationBarDividerColor: Colors.transparent,
         systemNavigationBarIconBrightness: Brightness.dark,
@@ -596,161 +596,109 @@ class _WarehouseShellViewState extends State<_WarehouseShellView>
       ),
       child: Scaffold(
         backgroundColor: AppColors.background,
-        body: SafeArea(
-          top: false,
-          bottom: true,
-          maintainBottomViewPadding: true,
-          child: Stack(
-            children: [
-              Column(
-                children: [
-                  Expanded(
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            // Pages fill full viewport height so content scrolls smoothly behind the floating glass bar.
+            ClipRect(
+                child: AnimatedSwitcher(
+                  duration: motion
+                      ? const Duration(milliseconds: 260)
+                      : Duration.zero,
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  transitionBuilder: (child, animation) {
+                    if (!motion) return child;
+                    final isIncoming =
+                        child.key == ValueKey(activeTab.pageKey);
+                    final beginOffset = isIncoming
+                        ? Offset(slideForward ? 0.05 : -0.05, 0)
+                        : Offset(slideForward ? -0.04 : 0.04, 0);
+                    return FadeTransition(
+                      opacity: animation,
+                      child: SlideTransition(
+                        position: Tween<Offset>(
+                          begin: beginOffset,
+                          end: Offset.zero,
+                        ).animate(animation),
+                        child: child,
+                      ),
+                    );
+                  },
+                  child: KeyedSubtree(
+                    key: ValueKey(activeTab.pageKey),
+                    child: _buildPageForSpec(activeTab),
+                  ),
+                ),
+              ),
+
+            // Soft blurred scrim when the tab bar is expanded (tap outside to collapse).
+            AnimatedBuilder(
+              animation: _quickMenuCtrl,
+              builder: (context, _) {
+                if (!_quickMenuOpen && _quickMenuCtrl.isDismissed) {
+                  return const SizedBox.shrink();
+                }
+                final t = _quickMenuCtrl.value;
+                final backdropT = Curves.easeOut.transform(t);
+                final sigma = 8.0 * backdropT;
+                return Positioned.fill(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _setQuickMenuOpen(false),
                     child: ClipRect(
-                      child: AnimatedSwitcher(
-                        duration: motion
-                            ? const Duration(milliseconds: 260)
-                            : Duration.zero,
-                        switchInCurve: Curves.easeOutCubic,
-                        switchOutCurve: Curves.easeInCubic,
-                        transitionBuilder: (child, animation) {
-                          if (!motion) return child;
-                          final isIncoming =
-                              child.key == ValueKey(activeTab.pageKey);
-                          final beginOffset = isIncoming
-                              ? Offset(slideForward ? 0.05 : -0.05, 0)
-                              : Offset(slideForward ? -0.04 : 0.04, 0);
-                          return FadeTransition(
-                            opacity: animation,
-                            child: SlideTransition(
-                              position: Tween<Offset>(
-                                begin: beginOffset,
-                                end: Offset.zero,
-                              ).animate(animation),
-                              child: child,
-                            ),
-                          );
-                        },
-                        child: KeyedSubtree(
-                          key: ValueKey(activeTab.pageKey),
-                          child: _buildPageForSpec(activeTab),
+                      child: BackdropFilter(
+                        filter: ImageFilter.blur(
+                          sigmaX: sigma,
+                          sigmaY: sigma,
+                        ),
+                        child: ColoredBox(
+                          color: const Color(0xFF0F172A).withValues(
+                            alpha: 0.18 * backdropT,
+                          ),
                         ),
                       ),
                     ),
                   ),
-                  // Reserves the floating bar height inside SafeArea so page
-                  // content never sits underneath the bottom nav or action button.
-                  const SizedBox(height: 88),
-                ],
-              ),
+                );
+              },
+            ),
 
-              AnimatedBuilder(
-                animation: _quickMenuCtrl,
-                builder: (context, _) {
-                  if (!_quickMenuOpen && _quickMenuCtrl.isDismissed) {
-                    return const SizedBox.shrink();
-                  }
+            // Unified dark navy-obsidian morphing expandable bottom navigation capsule.
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 12,
+              child: SafeArea(
+                top: false,
+                bottom: true,
+                maintainBottomViewPadding: true,
+                child: AnimatedBuilder(
+                  animation: _quickMenuCtrl,
+                  builder: (context, _) {
+                    final actions = _buildQuickActions();
+                    final bottomInset = MediaQuery.paddingOf(context).bottom;
+                    final maxExpandedH = (MediaQuery.sizeOf(context).height -
+                            bottomInset -
+                            110)
+                        .clamp(280.0, 480.0);
 
-                  final t = _quickMenuCtrl.value;
-                  final backdropT = Curves.easeOut.transform(t);
-                  final sigma = 10.0 * backdropT;
-                  final actions = _buildQuickActions();
-
-                  return Stack(
-                    children: [
-                      Positioned.fill(
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () => _setQuickMenuOpen(false),
-                          child: ClipRect(
-                            child: BackdropFilter(
-                              filter: ImageFilter.blur(
-                                sigmaX: sigma,
-                                sigmaY: sigma,
-                              ),
-                              child: ColoredBox(
-                                color: AppColors.darkBase.withValues(
-                                  alpha: 0.44 * backdropT,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      Positioned(
-                        right: 32,
-                        bottom: 92,
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            maxHeight:
-                                MediaQuery.sizeOf(context).height - 150,
-                          ),
-                          child: SingleChildScrollView(
-                            physics: const BouncingScrollPhysics(),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: List.generate(actions.length, (i) {
-                            final action = actions[i];
-                            final reverseIdx = (actions.length - 1) - i;
-                            final start =
-                                (reverseIdx * 0.06).clamp(0.0, 0.28);
-                            final end = (start + 0.72).clamp(0.0, 1.0);
-                            final itemT = Interval(
-                              start,
-                              end,
-                              curve: const Cubic(0.22, 1.0, 0.36, 1.0),
-                            ).transform(t);
-
-                            return Padding(
-                              padding: EdgeInsets.only(
-                                bottom: i < actions.length - 1 ? 12 : 0,
-                              ),
-                              child: Opacity(
-                                opacity: itemT.clamp(0.0, 1.0),
-                                child: Transform.translate(
-                                  offset: Offset(0, 18 * (1.0 - itemT)),
-                                  child: Transform.scale(
-                                    alignment: Alignment.centerRight,
-                                    scale: 0.88 + 0.12 * itemT,
-                                    child: _QuickMenuCircleItem(spec: action),
-                                  ),
-                                ),
-                              ),
-                            );
-                              }),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  );
-                },
-              ),
-
-              Positioned(
-                left: 16,
-                right: 16,
-                bottom: 12,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _SlidingFloatingNavPill(
-                        tabs: _tabs,
-                        currentIndex: _currentIndex,
-                        onSelected: _selectTab,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    _ContextualActionOval(
-                      tab: activeTab,
+                    return _ExpandableMorphNavPill(
+                      progress: _quickMenuCtrl.value,
+                      tabs: _tabs,
+                      currentIndex: _currentIndex,
+                      activeTab: activeTab,
                       isMenuOpen: _quickMenuOpen,
-                      onPressed: _handleFabPressed,
-                    ),
-                  ],
+                      onSelected: _selectTab,
+                      onFabPressed: _handleFabPressed,
+                      actions: actions,
+                      maxExpandedHeight: maxExpandedH,
+                    );
+                  },
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -773,16 +721,16 @@ class _QuickActionSpec {
   final VoidCallback onTap;
 }
 
-class _QuickMenuCircleItem extends StatefulWidget {
-  const _QuickMenuCircleItem({required this.spec});
+class _QuickGridTile extends StatefulWidget {
+  const _QuickGridTile({required this.spec});
 
   final _QuickActionSpec spec;
 
   @override
-  State<_QuickMenuCircleItem> createState() => _QuickMenuCircleItemState();
+  State<_QuickGridTile> createState() => _QuickGridTileState();
 }
 
-class _QuickMenuCircleItemState extends State<_QuickMenuCircleItem> {
+class _QuickGridTileState extends State<_QuickGridTile> {
   bool _pressed = false;
 
   @override
@@ -796,59 +744,42 @@ class _QuickMenuCircleItemState extends State<_QuickMenuCircleItem> {
       onTapCancel: () => setState(() => _pressed = false),
       onTap: widget.spec.onTap,
       child: AnimatedScale(
-        scale: (_pressed && motion) ? 0.95 : 1.0,
-        duration: motion ? const Duration(milliseconds: 120) : Duration.zero,
+        scale: (_pressed && motion) ? 0.92 : 1.0,
+        duration: motion ? const Duration(milliseconds: 110) : Duration.zero,
         curve: Curves.easeOut,
-        child: Row(
+        child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(22),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.textPrimary.withValues(alpha: 0.14),
-                    blurRadius: 16,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
-              ),
-              child: Text(
-                widget.spec.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.button.copyWith(
-                  color: AppColors.textPrimary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Container(
-              width: 48,
-              height: 48,
+              width: 52,
+              height: 52,
               decoration: BoxDecoration(
                 color: widget.spec.avatarBg,
-                shape: BoxShape.circle,
+                borderRadius: BorderRadius.circular(17),
                 border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.92),
-                  width: 2,
+                  color: Colors.white.withValues(alpha: 0.22),
+                  width: 1,
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.textPrimary.withValues(alpha: 0.18),
-                    blurRadius: 16,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
               ),
               alignment: Alignment.center,
               child: AppLucideIcon(
                 widget.spec.icon,
-                size: 20,
+                size: 22,
+                strokeWidth: 1.9,
                 color: widget.spec.avatarFg,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              widget.spec.label,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: AppTypography.meta.copyWith(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w600,
+                color: const Color(0xFFF1F5F9),
+                height: 1.2,
               ),
             ),
           ],
@@ -858,96 +789,359 @@ class _QuickMenuCircleItemState extends State<_QuickMenuCircleItem> {
   }
 }
 
-class _SlidingFloatingNavPill extends StatelessWidget {
-  const _SlidingFloatingNavPill({
+class _ExpandableMorphNavPill extends StatelessWidget {
+  const _ExpandableMorphNavPill({
+    required this.progress,
     required this.tabs,
     required this.currentIndex,
+    required this.activeTab,
+    required this.isMenuOpen,
     required this.onSelected,
+    required this.onFabPressed,
+    required this.actions,
+    required this.maxExpandedHeight,
   });
 
+  final double progress;
   final List<_NavTabSpec> tabs;
   final int currentIndex;
+  final _NavTabSpec activeTab;
+  final bool isMenuOpen;
   final ValueChanged<int> onSelected;
+  final VoidCallback onFabPressed;
+  final List<_QuickActionSpec> actions;
+  final double maxExpandedHeight;
+
+  static const Color _capsuleBg = Color(0xFF161F2A);
+  static const double _collapsedHeight = 68.0;
 
   @override
   Widget build(BuildContext context) {
     final motion = AppMotion.enabled(context);
+    final animDuration =
+        motion ? const Duration(milliseconds: 260) : Duration.zero;
+    final t = progress.clamp(0.0, 1.0);
+    // Crisp ease-out deceleration matching Expandable Tab Bar.mp4
+    final morphT = const Cubic(0.22, 1.0, 0.36, 1.0).transform(t);
+
+    const columns = 3;
+    final rowCount = (actions.length / columns).ceil().clamp(1, 5);
+    const tileRowHeight = 82.0;
+    const rowSpacing = 10.0;
+    const gridVerticalPadding = 28.0;
+    final targetExpandedHeight = (rowCount * tileRowHeight +
+            (rowCount - 1) * rowSpacing +
+            gridVerticalPadding +
+            _collapsedHeight +
+            1.0)
+        .clamp(_collapsedHeight + 120.0, maxExpandedHeight);
+
+    final currentHeight =
+        lerpDouble(_collapsedHeight, targetExpandedHeight, morphT)!;
+    final currentRadius = lerpDouble(34.0, 28.0, morphT)!;
+
+    // Crossfade with signature motion blur (tabs blur out -> grid & hint blur in)
+    final tabOpacity = (1.0 - (t / 0.28)).clamp(0.0, 1.0);
+    final tabBlur = motion ? (7.0 * (1.0 - tabOpacity)) : 0.0;
+
+    final rawGridT = ((t - 0.14) / 0.86).clamp(0.0, 1.0);
+    final gridCurve = Curves.easeOutCubic.transform(rawGridT);
+    final gridOpacity = Curves.easeOut.transform(rawGridT).clamp(0.0, 1.0);
+    final gridBlur = motion ? (9.0 * (1.0 - gridCurve)) : 0.0;
+
+    final hintOpacity = ((t - 0.28) / 0.72).clamp(0.0, 1.0);
+    final capsuleAlpha = lerpDouble(0.95, 0.97, morphT)!;
 
     return Container(
-      height: 64,
-      padding: const EdgeInsets.all(6),
+      height: currentHeight,
       decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(32),
+        borderRadius: BorderRadius.circular(currentRadius),
         boxShadow: [
           BoxShadow(
-            color: AppColors.textPrimary.withValues(alpha: 0.12),
-            blurRadius: 28,
+            color: const Color(0xFF0B121C).withValues(alpha: 0.24),
+            blurRadius: 24,
             offset: const Offset(0, 8),
           ),
         ],
       ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final slotWidth = constraints.maxWidth / tabs.length;
-          return Stack(
-            children: [
-              AnimatedPositioned(
-                duration:
-                    motion ? const Duration(milliseconds: 280) : Duration.zero,
-                curve: Curves.easeOutCubic,
-                left: currentIndex * slotWidth,
-                top: 0,
-                bottom: 0,
-                width: slotWidth,
-                child: Container(
-                  height: 52,
-                  decoration: BoxDecoration(
-                    color: AppColors.primaryTint,
-                    borderRadius: BorderRadius.circular(26),
-                  ),
-                ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(currentRadius),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+          child: Container(
+            height: currentHeight,
+            decoration: BoxDecoration(
+              color: _capsuleBg.withValues(alpha: capsuleAlpha),
+              borderRadius: BorderRadius.circular(currentRadius),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.09),
+                width: 1,
               ),
-              Row(
-                children: List.generate(tabs.length, (index) {
-                  final item = tabs[index];
-                  final active = index == currentIndex;
-                  final fgColor =
-                      active ? AppColors.primary : AppColors.textSecondary;
-
-                  return Expanded(
-                    child: GestureDetector(
-                      key: ValueKey('nav-${item.label.toLowerCase()}'),
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => onSelected(index),
-                      child: SizedBox(
-                        height: 52,
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            AppLucideIcon(item.icon, size: 20, color: fgColor),
-                            const SizedBox(height: 2),
-                            Text(
-                              item.label,
-                              maxLines: 1,
-                              style: AppTypography.meta.copyWith(
-                                fontSize: 11,
-                                fontWeight: active
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
-                                color: fgColor,
+            ),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                // Expanded quick-action grid above the bottom bar row.
+                if (t > 0.06)
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    bottom: _collapsedHeight + 1.0,
+                    child: IgnorePointer(
+                      ignoring: t < 0.65,
+                      child: Opacity(
+                        opacity: gridOpacity,
+                        child: ImageFiltered(
+                          imageFilter: ImageFilter.blur(
+                            sigmaX: gridBlur,
+                            sigmaY: gridBlur,
+                          ),
+                          child: Transform.scale(
+                            alignment: Alignment.bottomCenter,
+                            scale: 0.92 + 0.08 * gridCurve,
+                            child: SingleChildScrollView(
+                              physics: const BouncingScrollPhysics(),
+                              padding:
+                                  const EdgeInsets.fromLTRB(14, 16, 14, 12),
+                              child: LayoutBuilder(
+                                builder: (context, constraints) {
+                                  const gap = 8.0;
+                                  final tileWidth = (constraints.maxWidth -
+                                          gap * (columns - 1)) /
+                                      columns;
+                                  return Wrap(
+                                    spacing: gap,
+                                    runSpacing: rowSpacing,
+                                    children:
+                                        List.generate(actions.length, (i) {
+                                      return SizedBox(
+                                        width: tileWidth,
+                                        child: _QuickGridTile(spec: actions[i]),
+                                      );
+                                    }),
+                                  );
+                                },
                               ),
                             ),
-                          ],
+                          ),
                         ),
                       ),
                     ),
-                  );
-                }),
+                  ),
+
+                // Subtle divider between expanded grid and anchored bottom row.
+                if (t > 0.12)
+                  Positioned(
+                    left: 16,
+                    right: 16,
+                    bottom: _collapsedHeight,
+                    child: Opacity(
+                      opacity: gridOpacity * 0.9,
+                      child: Container(
+                        height: 1,
+                        color: Colors.white.withValues(alpha: 0.09),
+                      ),
+                    ),
+                  ),
+
+                // Always-anchored bottom row: [4 tabs OR "Quick actions" hint] | [+ / × orange circle]
+                Align(
+                  alignment: Alignment.bottomCenter,
+                  child: SizedBox(
+                    height: _collapsedHeight,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(6, 6, 7, 6),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                // Collapsed 4 stacked tabs with sliding cream/peach active pill.
+                                if (tabOpacity > 0.01)
+                                  IgnorePointer(
+                                    ignoring: t > 0.15,
+                                    child: Opacity(
+                                      opacity: tabOpacity,
+                                      child: ImageFiltered(
+                                        imageFilter: ImageFilter.blur(
+                                          sigmaX: tabBlur,
+                                          sigmaY: tabBlur,
+                                        ),
+                                        child: Transform.scale(
+                                          scale: 0.94 + 0.06 * tabOpacity,
+                                          child: LayoutBuilder(
+                                            builder: (context, constraints) {
+                                              final count = tabs.length;
+                                              final tabWidth = count <= 0
+                                                  ? 0.0
+                                                  : constraints.maxWidth /
+                                                      count;
+                                              return Stack(
+                                                children: [
+                                                  AnimatedPositioned(
+                                                    duration: animDuration,
+                                                    curve: Curves.easeOutCubic,
+                                                    left: currentIndex *
+                                                        tabWidth,
+                                                    top: 0,
+                                                    bottom: 0,
+                                                    width: tabWidth,
+                                                    child: Container(
+                                                      decoration: BoxDecoration(
+                                                        color: const Color(
+                                                          0xFFFCEEE2,
+                                                        ),
+                                                        borderRadius:
+                                                            BorderRadius
+                                                                .circular(28),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  for (var index = 0;
+                                                      index < count;
+                                                      index++)
+                                                    Positioned(
+                                                      left: index * tabWidth,
+                                                      top: 0,
+                                                      bottom: 0,
+                                                      width: tabWidth,
+                                                      child: _DarkNavTabItem(
+                                                        key: ValueKey(
+                                                          'nav-${tabs[index].label.toLowerCase()}',
+                                                        ),
+                                                        item: tabs[index],
+                                                        active: index ==
+                                                            currentIndex,
+                                                        onTap: () =>
+                                                            onSelected(index),
+                                                      ),
+                                                    ),
+                                                ],
+                                              );
+                                            },
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+
+                                // Subtle title shown in bottom row when quick menu is expanded.
+                                if (hintOpacity > 0.01)
+                                  IgnorePointer(
+                                    child: Opacity(
+                                      opacity: hintOpacity,
+                                      child: Align(
+                                        alignment: Alignment.centerLeft,
+                                        child: Padding(
+                                          padding:
+                                              const EdgeInsets.only(left: 14),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Container(
+                                                width: 7,
+                                                height: 7,
+                                                decoration: const BoxDecoration(
+                                                  color: Color(0xFFF46A21),
+                                                  shape: BoxShape.circle,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 9),
+                                              Text(
+                                                'Quick actions',
+                                                style: AppTypography.cardTitle
+                                                    .copyWith(
+                                                  fontSize: 13.5,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: Colors.white
+                                                      .withValues(alpha: 0.92),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          // Subtle vertical hairline divider matching the reference screenshot.
+                          Container(
+                            width: 1,
+                            height: 28,
+                            margin: const EdgeInsets.symmetric(horizontal: 7),
+                            color: Colors.white.withValues(alpha: 0.16),
+                          ),
+                          _ContextualActionOval(
+                            tab: activeTab,
+                            isMenuOpen: isMenuOpen,
+                            onPressed: onFabPressed,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DarkNavTabItem extends StatelessWidget {
+  const _DarkNavTabItem({
+    super.key,
+    required this.item,
+    required this.active,
+    required this.onTap,
+  });
+
+  final _NavTabSpec item;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final fgColor = active ? const Color(0xFF161B26) : const Color(0xFFE2E8F0);
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              AppLucideIcon(
+                item.icon,
+                size: 20,
+                strokeWidth: active ? 2.0 : 1.75,
+                color: fgColor,
+              ),
+              const SizedBox(height: 3),
+              Text(
+                item.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                softWrap: false,
+                style: AppTypography.meta.copyWith(
+                  fontSize: 10.5,
+                  fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                  color: fgColor,
+                  height: 1.1,
+                ),
               ),
             ],
-          );
-        },
+          ),
+        ),
       ),
     );
   }
@@ -975,43 +1169,53 @@ class _ContextualActionOvalState extends State<_ContextualActionOval> {
   Widget build(BuildContext context) {
     final motion = AppMotion.enabled(context);
     final isHome = widget.tab.pageKey == PageAccessKey.dashboard;
-    final label = (isHome && widget.isMenuOpen) ? 'Close' : widget.tab.actionLabel;
+    final label =
+        (isHome && widget.isMenuOpen) ? 'Close' : widget.tab.actionLabel;
     final icon = (isHome && widget.isMenuOpen)
         ? LucideGlyph.x
         : widget.tab.actionIcon;
 
-    return GestureDetector(
-      onTapDown: (_) => setState(() => _pressed = true),
-      onTapUp: (_) => setState(() => _pressed = false),
-      onTapCancel: () => setState(() => _pressed = false),
-      onTap: widget.onPressed,
-      child: AnimatedScale(
-        scale: (_pressed && motion) ? 0.96 : 1.0,
-        duration: motion ? const Duration(milliseconds: 140) : Duration.zero,
-        child: Container(
-          width: 80,
-          height: 64,
-          decoration: BoxDecoration(
-            gradient: AppColors.orangeButtonGradient,
-            borderRadius: BorderRadius.circular(32),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.buttonGradientEnd.withValues(alpha: 0.35),
-                blurRadius: 20,
-                offset: const Offset(0, 8),
+    return Semantics(
+      label: label,
+      button: true,
+      child: Tooltip(
+        message: label,
+        child: GestureDetector(
+          key: const ValueKey('nav-fab'),
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (_) => setState(() => _pressed = true),
+          onTapUp: (_) => setState(() => _pressed = false),
+          onTapCancel: () => setState(() => _pressed = false),
+          onTap: widget.onPressed,
+          child: AnimatedScale(
+            scale: (_pressed && motion) ? 0.92 : 1.0,
+            duration: motion ? const Duration(milliseconds: 140) : Duration.zero,
+            curve: Curves.easeOut,
+            child: Container(
+              width: 54,
+              height: 54,
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Color(0xFFFF8A34),
+                    Color(0xFFF46A21),
+                    Color(0xFFEA580C),
+                  ],
+                  stops: [0.0, 0.55, 1.0],
+                ),
               ),
-            ],
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              AnimatedSwitcher(
+              alignment: Alignment.center,
+              child: AnimatedSwitcher(
                 duration:
                     motion ? const Duration(milliseconds: 220) : Duration.zero,
                 switchInCurve: Curves.easeOutBack,
                 switchOutCurve: Curves.easeIn,
                 transitionBuilder: (child, animation) => RotationTransition(
-                  turns: Tween<double>(begin: 0.75, end: 1.0).animate(animation),
+                  turns:
+                      Tween<double>(begin: 0.75, end: 1.0).animate(animation),
                   child: FadeTransition(
                     opacity: animation,
                     child: ScaleTransition(scale: animation, child: child),
@@ -1021,23 +1225,11 @@ class _ContextualActionOvalState extends State<_ContextualActionOval> {
                   icon,
                   key: ValueKey('fab-icon-$label'),
                   color: Colors.white,
-                  size: 22,
+                  size: 24,
+                  strokeWidth: 2.1,
                 ),
               ),
-              const SizedBox(height: 2),
-              AnimatedSwitcher(
-                duration:
-                    motion ? const Duration(milliseconds: 180) : Duration.zero,
-                child: Text(
-                  label,
-                  key: ValueKey('fab-label-$label'),
-                  style: AppTypography.badge.copyWith(
-                    fontSize: 10,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),

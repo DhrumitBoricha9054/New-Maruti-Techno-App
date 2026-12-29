@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_application_1/core/sound/sound_effect_service.dart';
+import 'package:flutter_application_1/core/utils/date_formatters.dart';
 import 'package:flutter_application_1/features/employees/domain/entities/employee_entities.dart';
 import 'package:flutter_application_1/features/employees/domain/repositories/employees_repository.dart';
 
@@ -457,7 +458,7 @@ class EmployeesBloc extends Bloc<EmployeesEvent, EmployeesState> {
       onSuccess: (_) async {
         await _soundService.play(WarehouseSound.qcVerified);
         emit(state.copyWith(
-          bannerTitle: 'Attendance saved (${event.workDate})',
+          bannerTitle: 'Attendance saved (${formatDisplayDate(event.workDate)})',
           bannerTick: state.bannerTick + 1,
         ));
         add(const EmployeesLoaded());

@@ -46,8 +46,8 @@ class _CustomersPageState extends State<CustomersPage> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.light,
-        statusBarBrightness: Brightness.dark,
+        statusBarIconBrightness: Brightness.dark,
+        statusBarBrightness: Brightness.light,
         systemNavigationBarColor: Colors.transparent,
         systemNavigationBarDividerColor: Colors.transparent,
         systemNavigationBarIconBrightness: Brightness.dark,
@@ -55,15 +55,12 @@ class _CustomersPageState extends State<CustomersPage> {
       ),
       child: Scaffold(
         backgroundColor: AppColors.background,
-        floatingActionButton: FloatingActionButton.extended(
-          backgroundColor: AppColors.primary,
-          foregroundColor: Colors.white,
+        floatingActionButton: PrimaryActionButton(
+          expanded: false,
+          height: 50,
+          icon: LucideGlyph.plus,
+          label: 'Add Party',
           onPressed: () => showCustomerFormSheet(context),
-          icon: const AppLucideIcon(LucideGlyph.plus, size: 18, color: Colors.white),
-          label: Text(
-            'Add Party',
-            style: AppTypography.button.copyWith(color: Colors.white),
-          ),
         ),
         body: SafeArea(
           top: false,
@@ -102,32 +99,10 @@ class _CustomersPageState extends State<CustomersPage> {
 
                 return Column(
                   children: [
-                    WarehouseDarkAppBar(
-                      padding: const EdgeInsets.fromLTRB(12, 12, 20, 20),
-                      child: Row(
-                        children: [
-                          IconButton(
-                            onPressed: () => Navigator.of(context).pop(),
-                            icon: const Icon(
-                              Icons.arrow_back_rounded,
-                              color: Colors.white,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text('Parties', style: AppTypography.screenTitle),
-                                Text(
-                                  '${state.customers.length} parties · Customer & Supplier',
-                                  style: AppTypography.appBarSubtitle,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
+                    WarehouseSubPageHeader(
+                      title: 'Parties',
+                      subtitle:
+                          '${state.customers.length} parties · Customer & Supplier',
                     ),
                     Expanded(
                       child: RefreshIndicator(

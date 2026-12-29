@@ -1,16 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/core/theme/app_colors.dart';
 import 'package:flutter_application_1/core/theme/app_typography.dart';
+import 'package:flutter_application_1/core/utils/date_formatters.dart';
 import 'package:flutter_application_1/core/widgets/lucide_icon.dart';
 
-/// Read-only `YYYY-MM-DD` date selector field that opens a themed [showDatePicker].
+/// Clean borderless date selector field displaying `DD-MM-YYYY` while keeping
+/// `controller.text` in ISO `YYYY-MM-DD` for API payloads.
 class WarehouseDateField extends StatelessWidget {
   const WarehouseDateField({
     super.key,
     required this.controller,
-    this.hintText = 'YYYY-MM-DD',
+    this.hintText = 'DD-MM-YYYY',
     this.enabled = true,
-    this.fillColor = AppColors.background,
+    this.fillColor = const Color(0xFFF3F4F6),
   });
 
   final TextEditingController controller;
@@ -47,7 +49,7 @@ class WarehouseDateField extends StatelessWidget {
         return Theme(
           data: base.copyWith(
             colorScheme: base.colorScheme.copyWith(
-              primary: AppColors.primary,
+              primary: AppColors.accentOrange,
               onPrimary: Colors.white,
               surface: AppColors.surface,
               onSurface: AppColors.textPrimary,
@@ -70,19 +72,18 @@ class WarehouseDateField extends StatelessWidget {
       builder: (context, value, _) {
         final rawText = value.text.trim();
         final hasValue = rawText.isNotEmpty;
-        final displayText = hasValue ? rawText : hintText;
+        final displayText = hasValue ? formatDisplayDate(rawText) : hintText;
 
         return Material(
           color: fillColor,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(18),
-            side: const BorderSide(color: AppColors.border, width: 1),
           ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: enabled ? () => _pickDate(context) : null,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
               child: Row(
                 children: [
                   Expanded(
@@ -101,10 +102,23 @@ class WarehouseDateField extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 6),
-                  AppLucideIcon(
-                    LucideGlyph.calendar,
-                    size: 16,
-                    color: enabled ? AppColors.primary : AppColors.textTertiary,
+                  Container(
+                    width: 28,
+                    height: 28,
+                    decoration: BoxDecoration(
+                      color: enabled
+                          ? AppColors.primaryTint
+                          : const Color(0xFFE5E7EB),
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                    alignment: Alignment.center,
+                    child: AppLucideIcon(
+                      LucideGlyph.calendar,
+                      size: 14,
+                      color: enabled
+                          ? AppColors.accentOrange
+                          : AppColors.textTertiary,
+                    ),
                   ),
                 ],
               ),

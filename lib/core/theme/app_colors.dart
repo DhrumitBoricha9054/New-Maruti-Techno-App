@@ -3,23 +3,23 @@ import 'package:flutter/material.dart';
 /// Warehouse Redesign color palette matching the NMT design specification.
 abstract final class AppColors {
   // Surfaces & Backgrounds
-  static const Color background = Color(0xFFF4F5F8);
+  static const Color background = Color(0xFFF6F7F9);
   static const Color surface = Color(0xFFFFFFFF);
-  static const Color surfaceMuted = Color(0xFFECEEF2);
-  static const Color border = Color(0xFFE7E9ED);
-  static const Color divider = Color(0xFFECEEF2);
+  static const Color surfaceMuted = Color(0xFFF1F3F6);
+  static const Color border = Color(0xFFEAECEF);
+  static const Color divider = Color(0xFFF1F3F6);
 
-  // Brand Orange & Gradients
-  static const Color accentOrange = Color(0xFFF46A21);
-  static const Color buttonGradientStart = Color(0xFFE8590F);
+  // Brand Orange & Gradients (Rich Burnt-Tangerine)
+  static const Color accentOrange = Color(0xFFEA580C);
+  static const Color buttonGradientStart = Color(0xFFFB7B1E);
   static const Color buttonGradientEnd = Color(0xFFC2410C);
   static const Color primary = Color(0xFFC2410C);
   static const Color primaryPressed = Color(0xFF9A3412);
-  static const Color primaryTint = Color(0xFFFFEDE3);
-  static const Color todayChartTint = Color(0xFFFFF3EB);
-  static const Color lightOrange = Color(0xFFFFB98F);
-  static const Color orangeOnDark = Color(0xFFFB7A33);
-  static const Color heroLabelTint = Color(0xFFFFE9DC);
+  static const Color primaryTint = Color(0xFFFFF1E6);
+  static const Color todayChartTint = Color(0xFFFFF5EC);
+  static const Color lightOrange = Color(0xFFFDBA74);
+  static const Color orangeOnDark = Color(0xFFFB923C);
+  static const Color heroLabelTint = Color(0xFFFFEAD8);
 
   // Dark Screens & Curved App Bar
   static const Color darkBase = Color(0xFF131418);
@@ -30,9 +30,9 @@ abstract final class AppColors {
   static const Color logoDisc = Color(0xFF1E1F25);
 
   // Text
-  static const Color textPrimary = Color(0xFF161B26);
-  static const Color textSecondary = Color(0xFF5F6878);
-  static const Color textTertiary = Color(0xFF6B7280);
+  static const Color textPrimary = Color(0xFF111827);
+  static const Color textSecondary = Color(0xFF64748B);
+  static const Color textTertiary = Color(0xFF94A3B8);
   static const Color mutedOnDark = Color(0xFF8A8F9C);
   static const Color lightTextOnDark = Color(0xFFC9CED8);
   static const Color splashSubtext = Color(0xFFC3C9D5);
@@ -69,6 +69,39 @@ abstract final class AppColors {
   // Skeleton Shimmer
   static const Color shimmerBase = Color(0xFFE9ECF1);
   static const Color shimmerHighlight = Color(0xFFF6F7FA);
+
+  // Rich Burnt-Tangerine Orange & Clean White Home Palette
+  static const Color homeCanvas = Color(0xFFF6F7F9);
+  static const Color homeCard = Color(0xFFFFFFFF);
+  static const Color homeSoftSurface = Color(0xFFF2F4F7);
+  static const Color homeBorder = Color(0xFFEAECEF);
+  static const Color homeInk = Color(0xFF111827);
+  static const Color homeMuted = Color(0xFF64748B);
+  static const Color homeOrange = Color(0xFFEA580C);
+  static const Color homeOrangeBright = Color(0xFFFB7B1E);
+  static const Color homeOrangeStrong = Color(0xFFC2410C);
+  static const Color homeOrangeTint = Color(0xFFFFF1E6);
+  static const Color homeOrangeSoft = Color(0xFFFED7AA);
+  static const Color homeOrangeBarMuted = Color(0xFFFAC7A0);
+  static const Color homeHeroStart = Color(0xFFFB7B1E);
+  static const Color homeHeroMid = Color(0xFFEA580C);
+  static const Color homeHeroEnd = Color(0xFFC2410C);
+  static const Color homeHeroInk = Color(0xFFFFFFFF);
+  static const Color homeHeroMuted = Color(0xFFFFEAD8);
+  static const Color homeAnalyticsBg = Color(0xFFFFFBF8);
+
+  static const LinearGradient homeHeroGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    stops: [0.0, 0.55, 1.0],
+    colors: [homeHeroStart, homeHeroMid, homeHeroEnd],
+  );
+
+  static const LinearGradient homeOrangeGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [homeOrangeBright, homeOrange],
+  );
 
   // Gradients
   static const LinearGradient orangeButtonGradient = LinearGradient(

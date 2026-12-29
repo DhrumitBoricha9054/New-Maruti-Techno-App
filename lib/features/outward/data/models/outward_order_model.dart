@@ -70,10 +70,14 @@ class OutwardLineItemModel {
 
   factory OutwardLineItemModel.fromJson(Map<String, dynamic> json) {
     final mode = StockModeX.fromApi(json['mode']?.toString());
-    final qty = OutwardOrderModel._asDouble(json['qty']);
-    final pcsQty = OutwardOrderModel._asDouble(json['pcsQty']);
+    final rawQty = OutwardOrderModel._asDouble(json['qty']);
+    final rawPcsQty = OutwardOrderModel._asDouble(json['pcsQty']);
     final kgQty = OutwardOrderModel._asDouble(json['kgQty']);
     final rawAllocs = (json['allocations'] as List?) ?? const [];
+    final pcsQty = rawPcsQty > 0
+        ? rawPcsQty
+        : (mode == StockMode.both ? rawQty : 0.0);
+    final qty = rawQty > 0 ? rawQty : (rawPcsQty > 0 ? rawPcsQty : kgQty);
     return OutwardLineItemModel(
       id: json['id'] == null ? null : OutwardOrderModel._asInt(json['id']),
       itemId: OutwardOrderModel._asInt(json['itemId']),
@@ -82,7 +86,7 @@ class OutwardLineItemModel {
       description: (json['description'] ?? '').toString(),
       mode: mode,
       qty: qty,
-      pcsQty: pcsQty > 0 ? pcsQty : (mode == StockMode.both ? qty : 0.0),
+      pcsQty: pcsQty,
       kgQty: kgQty,
       netWeight: OutwardOrderModel._asNullableDouble(json['netWeight']),
       grossWeight: OutwardOrderModel._asNullableDouble(json['grossWeight']),

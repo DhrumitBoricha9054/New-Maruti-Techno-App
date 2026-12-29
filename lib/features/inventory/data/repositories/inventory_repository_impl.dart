@@ -45,16 +45,6 @@ class InventoryRepositoryImpl implements InventoryRepository {
   }
 
   @override
-  Future<Result<List<InventoryHistoryEntry>>> getHistory(int itemId) async {
-    try {
-      final models = await _remoteDataSource.getHistory(itemId);
-      return Success(models.map((m) => m.toEntity()).toList());
-    } catch (e) {
-      return FailureResult(mapExceptionToFailure(e));
-    }
-  }
-
-  @override
   Future<Result<InventoryStockHistoryDetail>> getHistoryDetail(
     int itemId,
   ) async {
