@@ -487,7 +487,7 @@ class _ReportsPageState extends State<ReportsPage> {
                               children: [
                                 Expanded(
                                   child: PrimaryActionButton(
-                                    label: 'Matrix PDF',
+                                    label: 'PDF',
                                     icon: LucideGlyph.fileText,
                                     isLoading: _downloading,
                                     onPressed: () => _downloadPdf(state),
@@ -506,7 +506,7 @@ class _ReportsPageState extends State<ReportsPage> {
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: SecondaryActionButton(
-                                    label: 'Share Link',
+                                    label: 'Share',
                                     icon: LucideGlyph.share2,
                                     onPressed: _downloading
                                         ? null
@@ -548,8 +548,8 @@ class _ReportsPageState extends State<ReportsPage> {
                                 Expanded(
                                   child: PrimaryActionButton(
                                     label: state.type == ReportType.statement
-                                        ? 'Download Statement PDF'
-                                        : 'Download ${state.type.label} Summary PDF',
+                                        ? 'Statement PDF'
+                                        : '${state.type.label} Summary PDF',
                                     icon: LucideGlyph.fileText,
                                     isLoading: _downloading,
                                     onPressed: () => _downloadPdf(state),

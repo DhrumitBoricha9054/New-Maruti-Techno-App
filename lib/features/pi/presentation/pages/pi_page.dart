@@ -602,7 +602,7 @@ Future<void> showPurchaseFormSheet(
       _EditablePiLine(),
   ];
 
-  const fieldStyle = TextStyle(
+  final fieldStyle = AppTypography.searchInput.copyWith(
     fontSize: 13,
     fontWeight: FontWeight.w500,
     color: AppColors.textPrimary,

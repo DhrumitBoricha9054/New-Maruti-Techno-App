@@ -100,10 +100,14 @@ class _PrimaryActionButtonState extends State<PrimaryActionButton> {
                     AppLucideIcon(widget.icon!, size: 18, color: Colors.white),
                     const SizedBox(width: 8),
                   ],
-                  Text(
-                    widget.label,
-                    style: (widget.textStyle ?? AppTypography.button)
-                        .copyWith(color: Colors.white),
+                  Flexible(
+                    child: Text(
+                      widget.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: (widget.textStyle ?? AppTypography.button)
+                          .copyWith(color: Colors.white),
+                    ),
                   ),
                   if (widget.trailingIcon != null) ...[
                     const SizedBox(width: 8),
@@ -189,9 +193,13 @@ class _SecondaryActionButtonState extends State<SecondaryActionButton> {
                 AppLucideIcon(widget.icon!, size: 18, color: AppColors.primary),
                 const SizedBox(width: 8),
               ],
-              Text(
-                widget.label,
-                style: AppTypography.button.copyWith(color: AppColors.primary),
+              Flexible(
+                child: Text(
+                  widget.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.button.copyWith(color: AppColors.primary),
+                ),
               ),
             ],
           ),

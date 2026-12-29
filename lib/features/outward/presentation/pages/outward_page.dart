@@ -261,7 +261,7 @@ class _OutwardPageState extends State<OutwardPage> {
                     children: [
                       Expanded(
                         child: SecondaryActionButton(
-                          label: 'PDF Challan',
+                          label: 'PDF',
                           icon: LucideGlyph.download,
                           onPressed: () {
                             Navigator.of(sheetContext).pop();
@@ -718,7 +718,7 @@ Future<void> showCreateDispatchSheet(
 
   bool initializedEditFetch = false;
 
-  const fieldStyle = TextStyle(
+  final fieldStyle = AppTypography.searchInput.copyWith(
     fontSize: 13,
     fontWeight: FontWeight.w500,
     color: AppColors.textPrimary,
@@ -1094,7 +1094,7 @@ Future<void> showCreateDispatchSheet(
                                               vertical: 12,
                                             ),
                                           ),
-                                          items: const [
+                                          items: [
                                             DropdownMenuItem(
                                               value: StockMode.pcs,
                                               child: Text('PCS', style: fieldStyle),

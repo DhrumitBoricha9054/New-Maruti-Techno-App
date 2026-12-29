@@ -536,7 +536,7 @@ Future<void> showReceiveReceiptSheet(
     }
   }
 
-  const fieldStyle = TextStyle(
+  final fieldStyle = AppTypography.searchInput.copyWith(
     fontSize: 13,
     fontWeight: FontWeight.w500,
     color: AppColors.textPrimary,
@@ -818,7 +818,7 @@ Future<void> showReceiveReceiptSheet(
                                               vertical: 12,
                                             ),
                                           ),
-                                          items: const [
+                                          items: [
                                             DropdownMenuItem(
                                               value: StockMode.pcs,
                                               child: Text('PCS', style: fieldStyle),
