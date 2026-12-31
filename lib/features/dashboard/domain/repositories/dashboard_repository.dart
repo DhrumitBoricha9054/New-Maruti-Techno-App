@@ -5,4 +5,6 @@ abstract interface class DashboardRepository {
   Future<Result<DashboardSummary>> getDashboard();
 
   Future<Result<DashboardItemDrilldown>> getItemDrilldown(int itemId);
+
+  Future<Result<CustomerOpenDetails>> getCustomerOpenDetails(int customerId);
 }

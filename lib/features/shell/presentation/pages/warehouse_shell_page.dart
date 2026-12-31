@@ -12,6 +12,7 @@ import 'package:flutter_application_1/core/theme/app_typography.dart';
 import 'package:flutter_application_1/core/utils/app_motion.dart';
 import 'package:flutter_application_1/core/widgets/lucide_icon.dart';
 import 'package:flutter_application_1/features/auth/domain/entities/user_session.dart';
+import 'package:flutter_application_1/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:flutter_application_1/features/catalog/presentation/bloc/catalog_bloc.dart';
 import 'package:flutter_application_1/features/catalog/presentation/pages/catalog_page.dart';
 import 'package:flutter_application_1/features/customers/presentation/bloc/customer_bloc.dart';
@@ -30,6 +31,7 @@ import 'package:flutter_application_1/features/outward/presentation/bloc/outward
 import 'package:flutter_application_1/features/outward/presentation/pages/outward_page.dart';
 import 'package:flutter_application_1/features/pi/presentation/bloc/pi_bloc.dart';
 import 'package:flutter_application_1/features/pi/presentation/pages/pi_page.dart';
+import 'package:flutter_application_1/features/profile/presentation/pages/profile_page.dart';
 import 'package:flutter_application_1/features/reports/presentation/bloc/reports_bloc.dart';
 import 'package:flutter_application_1/features/reports/presentation/pages/reports_page.dart';
 import 'package:flutter_application_1/features/users/presentation/bloc/users_bloc.dart';
@@ -330,6 +332,62 @@ class _WarehouseShellViewState extends State<_WarehouseShellView>
     }
   }
 
+  void _openProfilePage() {
+    _setQuickMenuOpen(false);
+    final summary = context.read<DashboardBloc>().state.summary;
+    AuthBloc? authBloc;
+    try {
+      authBloc = context.read<AuthBloc>();
+    } catch (_) {
+      authBloc = null;
+    }
+    final allowMotion = AppMotion.enabled(context);
+    final profileWidget = ProfilePage(
+      session: widget.session,
+      soundService: sl<SoundEffectService>(),
+      summary: summary,
+      onOpenCustomers: _openCustomersPage,
+      onOpenUsers: _openUsersPage,
+      onOpenPi: _openPiPage,
+      onOpenInventory: _openInventoryPage,
+      onOpenEmployees: _openEmployeesPage,
+      onOpenReports: _openReportsPage,
+      onOpenHistory: _openHistoryPage,
+    );
+    Navigator.of(context).push(
+      PageRouteBuilder<void>(
+        transitionDuration:
+            allowMotion ? const Duration(milliseconds: 300) : Duration.zero,
+        reverseTransitionDuration:
+            allowMotion ? const Duration(milliseconds: 220) : Duration.zero,
+        pageBuilder: (routeContext, _, _) => authBloc != null
+            ? BlocProvider<AuthBloc>.value(
+                value: authBloc,
+                child: profileWidget,
+              )
+            : profileWidget,
+        transitionsBuilder: (context, animation, _, child) {
+          if (!allowMotion) return child;
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+            reverseCurve: Curves.easeInCubic,
+          );
+          return FadeTransition(
+            opacity: curved,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0, 0.06),
+                end: Offset.zero,
+              ).animate(curved),
+              child: child,
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   void _openCustomersPage() {
     _setQuickMenuOpen(false);
     Navigator.of(context).push(
@@ -339,7 +397,10 @@ class _WarehouseShellViewState extends State<_WarehouseShellView>
             BlocProvider.value(value: context.read<CustomerBloc>()),
             BlocProvider.value(value: context.read<CatalogBloc>()),
           ],
-          child: CustomersPage(onDataMutated: _refreshDashboard),
+          child: CustomersPage(
+            onDataMutated: _refreshDashboard,
+            onOpenProfile: _openProfilePage,
+          ),
         ),
       ),
     );
@@ -352,7 +413,7 @@ class _WarehouseShellViewState extends State<_WarehouseShellView>
       MaterialPageRoute<void>(
         builder: (_) => BlocProvider.value(
           value: context.read<UsersBloc>(),
-          child: const UsersPage(),
+          child: UsersPage(onOpenProfile: _openProfilePage),
         ),
       ),
     );
@@ -370,7 +431,10 @@ class _WarehouseShellViewState extends State<_WarehouseShellView>
             BlocProvider.value(value: context.read<CustomerBloc>()),
             BlocProvider.value(value: context.read<CatalogBloc>()),
           ],
-          child: PiPage(onDataMutated: _refreshDashboard),
+          child: PiPage(
+            onDataMutated: _refreshDashboard,
+            onOpenProfile: _openProfilePage,
+          ),
         ),
       ),
     );
@@ -387,7 +451,10 @@ class _WarehouseShellViewState extends State<_WarehouseShellView>
       MaterialPageRoute<void>(
         builder: (_) => BlocProvider.value(
           value: context.read<InventoryBloc>(),
-          child: InventoryPage(onDataMutated: _refreshDashboard),
+          child: InventoryPage(
+            onDataMutated: _refreshDashboard,
+            onOpenProfile: _openProfilePage,
+          ),
         ),
       ),
     );
@@ -401,7 +468,7 @@ class _WarehouseShellViewState extends State<_WarehouseShellView>
       MaterialPageRoute<void>(
         builder: (_) => BlocProvider.value(
           value: context.read<EmployeesBloc>(),
-          child: const EmployeesPage(),
+          child: EmployeesPage(onOpenProfile: _openProfilePage),
         ),
       ),
     );
@@ -418,7 +485,7 @@ class _WarehouseShellViewState extends State<_WarehouseShellView>
             BlocProvider.value(value: context.read<ReportsBloc>()),
             BlocProvider.value(value: context.read<CustomerBloc>()),
           ],
-          child: const ReportsPage(),
+          child: ReportsPage(onOpenProfile: _openProfilePage),
         ),
       ),
     );
@@ -432,7 +499,7 @@ class _WarehouseShellViewState extends State<_WarehouseShellView>
       MaterialPageRoute<void>(
         builder: (_) => BlocProvider.value(
           value: context.read<HistoryBloc>(),
-          child: const HistoryPage(),
+          child: HistoryPage(onOpenProfile: _openProfilePage),
         ),
       ),
     );
@@ -546,6 +613,13 @@ class _WarehouseShellViewState extends State<_WarehouseShellView>
           avatarFg: const Color(0xFFC2410C),
           onTap: _openUsersPage,
         ),
+      _QuickActionSpec(
+        icon: LucideGlyph.user,
+        label: 'Profile',
+        avatarBg: const Color(0xFFFCE7F3),
+        avatarFg: const Color(0xFFDB2777),
+        onTap: _openProfilePage,
+      ),
     ];
   }
 
@@ -566,14 +640,17 @@ class _WarehouseShellViewState extends State<_WarehouseShellView>
       PageAccessKey.inward => InwardPage(
           hubName: widget.session.hubName,
           onDataMutated: _refreshDashboard,
+          onOpenProfile: _openProfilePage,
         ),
       PageAccessKey.outward => OutwardPage(
           hubName: widget.session.hubName,
           onDataMutated: _refreshDashboard,
+          onOpenProfile: _openProfilePage,
         ),
       _ => CatalogPage(
           hubName: widget.session.hubName,
           onDataMutated: _refreshDashboard,
+          onOpenProfile: _openProfilePage,
         ),
     };
   }

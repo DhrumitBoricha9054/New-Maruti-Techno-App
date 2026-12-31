@@ -14,6 +14,7 @@ import 'package:flutter_application_1/core/widgets/state_cards.dart';
 import 'package:flutter_application_1/core/widgets/status_pill.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_card.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_dark_header.dart';
+import 'package:flutter_application_1/core/widgets/warehouse_date_field.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_search_bar.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_sheet.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_skeleton.dart';
@@ -30,9 +31,11 @@ class InventoryPage extends StatefulWidget {
   const InventoryPage({
     super.key,
     this.onDataMutated,
+    this.onOpenProfile,
   });
 
   final VoidCallback? onDataMutated;
+  final VoidCallback? onOpenProfile;
 
   @override
   State<InventoryPage> createState() => _InventoryPageState();
@@ -48,29 +51,112 @@ class _InventoryPageState extends State<InventoryPage> {
   }
 
   Future<void> _openStockHistory(InventoryStockItem item) async {
+    final isAlloy = item.isSystem;
+    final fromCtrl = TextEditingController();
+    final toCtrl = TextEditingController();
+    var activeTab = 0; // 0 = All History, 1 = Date Wise
+    var future = sl<GetInventoryHistoryDetail>()(
+      InventoryHistoryParams(itemId: item.id),
+    );
+
+    String fmtGrams(double kg) {
+      final gm = kg * 1000.0;
+      return '${gm == gm.roundToDouble() ? gm.toInt() : gm.toStringAsFixed(2)} gm';
+    }
+
+    String fmtDirectGrams(double gm) {
+      return '${gm == gm.roundToDouble() ? gm.toInt() : gm.toStringAsFixed(gm < 1 ? 3 : 2)} gm';
+    }
+
     await showWarehouseBottomSheet<void>(
       context: context,
       margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 18),
       builder: (sheetContext) {
-        return FutureBuilder(
-          future: sl<GetInventoryHistoryDetail>()(item.id),
-          builder: (context, snapshot) {
-            return ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.sizeOf(context).height * 0.78,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  WarehouseSheetHeader(
-                    title: '${item.name} · Stock History',
-                    subtitle: 'Current Balance: ${item.formattedStock}',
-                    onClose: () => Navigator.of(sheetContext).maybePop(),
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            return FutureBuilder(
+              future: future,
+              builder: (context, snapshot) {
+                return ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.sizeOf(context).height * 0.82,
                   ),
-                  const SizedBox(height: 10),
-                      if (!snapshot.hasData)
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      WarehouseSheetHeader(
+                        title: '${item.name} · Stock History',
+                        subtitle: isAlloy
+                            ? 'Current Balance: ${item.formattedStockGrams}'
+                            : 'Current Balance: ${item.formattedStock}',
+                        onClose: () => Navigator.of(sheetContext).maybePop(),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _HistoryTabButton(
+                              label: 'All History',
+                              selected: activeTab == 0,
+                              onTap: () => setModalState(() => activeTab = 0),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _HistoryTabButton(
+                              label: 'Date Wise',
+                              selected: activeTab == 1,
+                              onTap: () => setModalState(() => activeTab = 1),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      if (activeTab == 1) ...[
+                        Row(
+                          children: [
+                            Expanded(
+                              child: WarehouseDateField(
+                                controller: fromCtrl,
+                                hintText: 'From',
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: WarehouseDateField(
+                                controller: toCtrl,
+                                hintText: 'To',
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            PrimaryActionButton(
+                              expanded: false,
+                              height: 44,
+                              label: 'Apply',
+                              onPressed: () {
+                                setModalState(() {
+                                  future = sl<GetInventoryHistoryDetail>()(
+                                    InventoryHistoryParams(
+                                      itemId: item.id,
+                                      from: fromCtrl.text.trim().isEmpty
+                                          ? null
+                                          : fromCtrl.text.trim(),
+                                      to: toCtrl.text.trim().isEmpty
+                                          ? null
+                                          : toCtrl.text.trim(),
+                                    ),
+                                  );
+                                });
+                              },
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                      ],
+                      if (snapshot.connectionState == ConnectionState.waiting ||
+                          !snapshot.hasData)
                         const Padding(
                           padding: EdgeInsets.all(32),
                           child: Center(
@@ -81,13 +167,141 @@ class _InventoryPageState extends State<InventoryPage> {
                         )
                       else
                         snapshot.data!.fold(
-                          onFailure: (f) => Text(f.message, style: AppTypography.meta),
+                          onFailure: (f) =>
+                              Text(f.message, style: AppTypography.meta),
                           onSuccess: (detail) {
+                            if (activeTab == 1) {
+                              final usage = detail.dateWiseUsage;
+                              if (usage.isEmpty) {
+                                return Padding(
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 20),
+                                  child: Text(
+                                    'No date-wise usage recorded in this range.',
+                                    style: AppTypography.meta,
+                                  ),
+                                );
+                              }
+                              return Flexible(
+                                child: SingleChildScrollView(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 8,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: AppColors.background,
+                                          borderRadius:
+                                              BorderRadius.circular(10),
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                'Date',
+                                                style: AppTypography.meta
+                                                    .copyWith(
+                                                  fontWeight: FontWeight.w700,
+                                                  color: AppColors.textPrimary,
+                                                ),
+                                              ),
+                                            ),
+                                            Text(
+                                              'Total Used (gm)',
+                                              style:
+                                                  AppTypography.meta.copyWith(
+                                                fontWeight: FontWeight.w700,
+                                                color: AppColors.textPrimary,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      for (final u in usage) ...[
+                                        Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                            vertical: 10,
+                                          ),
+                                          child: Row(
+                                            children: [
+                                              Expanded(
+                                                child: Text(
+                                                  formatDisplayDate(u.date),
+                                                  style:
+                                                      AppTypography.cardTitle,
+                                                ),
+                                              ),
+                                              Text(
+                                                fmtDirectGrams(u.totalUsedGm),
+                                                style: AppTypography
+                                                    .cardQuantity
+                                                    .copyWith(
+                                                  fontSize: 13.5,
+                                                  color: AppColors.accentOrange,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        const Divider(
+                                          height: 1,
+                                          color: Color(0xFFF1F3F6),
+                                        ),
+                                      ],
+                                      const SizedBox(height: 8),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 10,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: AppColors.primaryTint,
+                                          borderRadius:
+                                              BorderRadius.circular(12),
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                'TOTAL',
+                                                style: AppTypography.cardTitle
+                                                    .copyWith(
+                                                  color: AppColors.accentOrange,
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                              ),
+                                            ),
+                                            Text(
+                                              fmtDirectGrams(
+                                                detail
+                                                    .dateWiseTotal.totalUsedGm,
+                                              ),
+                                              style: AppTypography.cardQuantity
+                                                  .copyWith(
+                                                fontSize: 14.5,
+                                                color: AppColors.accentOrange,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            }
+
                             final entries = detail.history;
                             final batches = detail.batches;
                             if (entries.isEmpty && batches.isEmpty) {
                               return Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 20),
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 20),
                                 child: Text(
                                   'No stock movements recorded yet.',
                                   style: AppTypography.meta,
@@ -107,7 +321,8 @@ class _InventoryPageState extends State<InventoryPage> {
                                       const SizedBox(height: 6),
                                       ...batches.map(
                                         (b) => Container(
-                                          margin: const EdgeInsets.only(bottom: 6),
+                                          margin:
+                                              const EdgeInsets.only(bottom: 6),
                                           padding: const EdgeInsets.symmetric(
                                             horizontal: 10,
                                             vertical: 8,
@@ -158,8 +373,9 @@ class _InventoryPageState extends State<InventoryPage> {
                                                 ),
                                               ),
                                               StatusPill(
-                                                label:
-                                                    '${StockModeX.formatDecimal(b.remainingQty)} / ${StockModeX.formatDecimal(b.initialQty)} ${b.unitFormat}',
+                                                label: isAlloy
+                                                    ? '${fmtGrams(b.remainingQty)} / ${fmtGrams(b.initialQty)}'
+                                                    : '${StockModeX.formatDecimal(b.remainingQty)} / ${StockModeX.formatDecimal(b.initialQty)} ${b.unitFormat}',
                                                 tone: b.remainingQty > 0
                                                     ? StatusTone.success
                                                     : StatusTone.neutral,
@@ -190,22 +406,43 @@ class _InventoryPageState extends State<InventoryPage> {
                                             fontSize: 11,
                                             color: AppColors.textPrimary,
                                           ),
-                                          columns: const [
-                                            DataColumn(label: Text('Action')),
-                                            DataColumn(label: Text('Change')),
-                                            DataColumn(label: Text('Balance')),
-                                            DataColumn(label: Text('Ref / Note')),
-                                            DataColumn(label: Text('User')),
+                                          columns: [
+                                            const DataColumn(
+                                              label: Text('Action'),
+                                            ),
+                                            DataColumn(
+                                              label: Text(
+                                                isAlloy
+                                                    ? 'Change (gm)'
+                                                    : 'Change',
+                                              ),
+                                            ),
+                                            DataColumn(
+                                              label: Text(
+                                                isAlloy
+                                                    ? 'Balance (KG)'
+                                                    : 'Balance',
+                                              ),
+                                            ),
+                                            const DataColumn(
+                                              label: Text('Ref / Note'),
+                                            ),
+                                            const DataColumn(
+                                              label: Text('User'),
+                                            ),
                                           ],
                                           rows: entries.map((e) {
                                             final sign =
                                                 e.qtyChange >= 0 ? '+' : '';
+                                            final changeText = isAlloy
+                                                ? '$sign${fmtGrams(e.qtyChange)}'
+                                                : '$sign${StockModeX.formatDecimal(e.qtyChange)}';
                                             return DataRow(
                                               cells: [
                                                 DataCell(Text(e.actionLabel)),
                                                 DataCell(
                                                   Text(
-                                                    '$sign${StockModeX.formatDecimal(e.qtyChange)}',
+                                                    changeText,
                                                     style: TextStyle(
                                                       fontWeight:
                                                           FontWeight.w700,
@@ -217,9 +454,12 @@ class _InventoryPageState extends State<InventoryPage> {
                                                 ),
                                                 DataCell(
                                                   Text(
-                                                    StockModeX.formatDecimal(
-                                                      e.balanceAfter,
-                                                    ),
+                                                    isAlloy
+                                                        ? '${StockModeX.formatDecimal(e.balanceAfter)} KG'
+                                                        : StockModeX
+                                                            .formatDecimal(
+                                                            e.balanceAfter,
+                                                          ),
                                                   ),
                                                 ),
                                                 DataCell(
@@ -250,13 +490,17 @@ class _InventoryPageState extends State<InventoryPage> {
                             );
                           },
                         ),
-                ],
-              ),
+                    ],
+                  ),
+                );
+              },
             );
           },
         );
       },
     );
+    fromCtrl.dispose();
+    toCtrl.dispose();
   }
 
   Future<void> _openAdjustSheet(InventoryStockItem item) async {
@@ -428,6 +672,7 @@ class _InventoryPageState extends State<InventoryPage> {
                     WarehouseSubPageHeader(
                       title: 'Inventory',
                       subtitle: 'Tap item name to view stock history ledger',
+                      onOpenProfile: widget.onOpenProfile,
                     ),
                     Expanded(
                       child: RefreshIndicator(
@@ -577,6 +822,41 @@ class _InventoryPageState extends State<InventoryPage> {
                 );
               },
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HistoryTabButton extends StatelessWidget {
+  const _HistoryTabButton({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        height: 40,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected ? AppColors.homeInk : const Color(0xFFF3F4F6),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Text(
+          label,
+          style: AppTypography.button.copyWith(
+            fontSize: 12.5,
+            color: selected ? Colors.white : AppColors.homeMuted,
           ),
         ),
       ),

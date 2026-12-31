@@ -186,12 +186,113 @@ class PiMonthlyPoint extends Equatable {
       ];
 }
 
+class OpenInwardCustomerItem extends Equatable {
+  const OpenInwardCustomerItem({
+    required this.customerId,
+    required this.customerName,
+    this.voucherCount = 0,
+    this.pendingCount = 0,
+    this.partialCount = 0,
+    this.totalPcs = 0,
+    this.totalNetKg = 0.0,
+    this.remainingPcs = 0,
+    this.remainingNetKg = 0.0,
+    this.inwardNos = const [],
+    this.status = 'pending',
+  });
+
+  final int customerId;
+  final String customerName;
+  final int voucherCount;
+  final int pendingCount;
+  final int partialCount;
+  final int totalPcs;
+  final double totalNetKg;
+  final int remainingPcs;
+  final double remainingNetKg;
+  final List<String> inwardNos;
+  final String status;
+
+  @override
+  List<Object?> get props => [
+        customerId,
+        customerName,
+        voucherCount,
+        pendingCount,
+        partialCount,
+        totalPcs,
+        totalNetKg,
+        remainingPcs,
+        remainingNetKg,
+        inwardNos,
+        status,
+      ];
+}
+
+class TodayPlatingUsedItem extends Equatable {
+  const TodayPlatingUsedItem({
+    required this.metalItemId,
+    required this.metalItemName,
+    this.process = '',
+    this.totalKg = 0.0,
+    this.totalGm = 0.0,
+    this.outwardCount = 0,
+  });
+
+  final int metalItemId;
+  final String metalItemName;
+  final String process;
+  final double totalKg;
+  final double totalGm;
+  final int outwardCount;
+
+  @override
+  List<Object?> get props => [
+        metalItemId,
+        metalItemName,
+        process,
+        totalKg,
+        totalGm,
+        outwardCount,
+      ];
+}
+
+class CustomerOpenDetails extends Equatable {
+  const CustomerOpenDetails({
+    required this.customerId,
+    required this.customerName,
+    this.phone = '',
+    this.email = '',
+    this.inwards = const [],
+    this.outwards = const [],
+  });
+
+  final int customerId;
+  final String customerName;
+  final String phone;
+  final String email;
+  final List<Map<String, dynamic>> inwards;
+  final List<Map<String, dynamic>> outwards;
+
+  @override
+  List<Object?> get props => [
+        customerId,
+        customerName,
+        phone,
+        email,
+        inwards,
+        outwards,
+      ];
+}
+
 class DashboardSummary extends Equatable {
   const DashboardSummary({
     required this.kpis,
     required this.stockBalance,
     required this.recentInwards,
     this.recentInwards24h = const [],
+    this.openInwardCustomers = const [],
+    this.todayPlatingUsed = const [],
     this.dailyActivity = const [],
     this.piMonthly = const [],
     this.inventoryAlerts = const [],
@@ -203,6 +304,8 @@ class DashboardSummary extends Equatable {
   final List<StockBalanceItem> stockBalance;
   final List<RecentInwardItem> recentInwards;
   final List<RecentInwardItem> recentInwards24h;
+  final List<OpenInwardCustomerItem> openInwardCustomers;
+  final List<TodayPlatingUsedItem> todayPlatingUsed;
   final List<DailyActivityPoint> dailyActivity;
   final List<PiMonthlyPoint> piMonthly;
   final List<InventoryAlertItem> inventoryAlerts;
@@ -221,6 +324,8 @@ class DashboardSummary extends Equatable {
         stockBalance,
         recentInwards,
         recentInwards24h,
+        openInwardCustomers,
+        todayPlatingUsed,
         dailyActivity,
         piMonthly,
         inventoryAlerts,

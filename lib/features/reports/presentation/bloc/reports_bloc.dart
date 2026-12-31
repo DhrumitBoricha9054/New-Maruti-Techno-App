@@ -29,6 +29,7 @@ final class ReportFiltersUpdated extends ReportsEvent {
     this.customerId,
     this.supplierId,
     this.search,
+    this.mode,
   });
 
   final String? from;
@@ -37,10 +38,11 @@ final class ReportFiltersUpdated extends ReportsEvent {
   final int? customerId;
   final int? supplierId;
   final String? search;
+  final String? mode;
 
   @override
   List<Object?> get props =>
-      [from, to, month, customerId, supplierId, search];
+      [from, to, month, customerId, supplierId, search, mode];
 }
 
 class ReportsState extends Equatable {
@@ -53,6 +55,7 @@ class ReportsState extends Equatable {
     this.customerId,
     this.supplierId,
     this.search = '',
+    this.mode = 'both',
     this.payload = const ReportPayload(),
     this.errorMessage,
   });
@@ -65,6 +68,7 @@ class ReportsState extends Equatable {
   final int? customerId;
   final int? supplierId;
   final String search;
+  final String mode;
   final ReportPayload payload;
   final String? errorMessage;
 
@@ -79,6 +83,7 @@ class ReportsState extends Equatable {
     int? supplierId,
     bool clearSupplier = false,
     String? search,
+    String? mode,
     ReportPayload? payload,
     String? errorMessage,
     bool clearError = false,
@@ -92,6 +97,7 @@ class ReportsState extends Equatable {
       customerId: clearCustomer ? null : (customerId ?? this.customerId),
       supplierId: clearSupplier ? null : (supplierId ?? this.supplierId),
       search: search ?? this.search,
+      mode: mode ?? this.mode,
       payload: payload ?? this.payload,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
     );
@@ -107,6 +113,7 @@ class ReportsState extends Equatable {
         customerId,
         supplierId,
         search,
+        mode,
         payload,
         errorMessage,
       ];
@@ -139,6 +146,7 @@ class ReportsBloc extends Bloc<ReportsEvent, ReportsState> {
       customerId: state.customerId,
       supplierId: state.supplierId,
       search: state.search,
+      mode: state.type == ReportType.matrix ? state.mode : null,
     );
     res.fold(
       onFailure: (f) =>
@@ -167,6 +175,7 @@ class ReportsBloc extends Bloc<ReportsEvent, ReportsState> {
         supplierId: event.supplierId,
         clearSupplier: event.supplierId == null,
         search: event.search ?? state.search,
+        mode: event.mode ?? state.mode,
       ),
     );
     add(const ReportsLoaded());

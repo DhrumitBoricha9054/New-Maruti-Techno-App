@@ -15,5 +15,9 @@ abstract interface class InventoryRepository {
     String note = '',
   });
 
-  Future<Result<InventoryStockHistoryDetail>> getHistoryDetail(int itemId);
+  Future<Result<InventoryStockHistoryDetail>> getHistoryDetail(
+    int itemId, {
+    String? from,
+    String? to,
+  });
 }

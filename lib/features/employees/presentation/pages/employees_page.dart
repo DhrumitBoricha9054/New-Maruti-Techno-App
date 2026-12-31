@@ -24,7 +24,9 @@ import 'package:flutter_application_1/features/employees/presentation/bloc/emplo
 
 /// Employees, Daily Attendance, Advances (Upad), and Salary Slips & PDFs (`/api/employees`).
 class EmployeesPage extends StatefulWidget {
-  const EmployeesPage({super.key});
+  const EmployeesPage({super.key, this.onOpenProfile});
+
+  final VoidCallback? onOpenProfile;
 
   @override
   State<EmployeesPage> createState() => _EmployeesPageState();
@@ -751,6 +753,7 @@ class _EmployeesPageState extends State<EmployeesPage> {
                     title: 'Employees & payroll',
                     subtitle:
                         '${state.employees.length} staff · Attendance, Upad & Slips',
+                    onOpenProfile: widget.onOpenProfile,
                   ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),

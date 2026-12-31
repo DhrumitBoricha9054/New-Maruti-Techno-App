@@ -6,6 +6,8 @@ class DashboardSummaryModel {
     required this.stockBalance,
     required this.recentInwards,
     required this.recentInwards24h,
+    required this.openInwardCustomers,
+    required this.todayPlatingUsed,
     required this.dailyActivity,
     required this.piMonthly,
     required this.inventoryAlerts,
@@ -17,6 +19,8 @@ class DashboardSummaryModel {
   final List<StockBalanceItem> stockBalance;
   final List<RecentInwardItem> recentInwards;
   final List<RecentInwardItem> recentInwards24h;
+  final List<OpenInwardCustomerItem> openInwardCustomers;
+  final List<TodayPlatingUsedItem> todayPlatingUsed;
   final List<DailyActivityPoint> dailyActivity;
   final List<PiMonthlyPoint> piMonthly;
   final List<InventoryAlertItem> inventoryAlerts;
@@ -28,6 +32,8 @@ class DashboardSummaryModel {
     final rawBalance = (json['stockBalance'] as List?) ?? const [];
     final rawRecent = (json['recentInwards'] as List?) ?? const [];
     final raw24h = (json['recentInwards24h'] as List?) ?? const [];
+    final rawOpenCust = (json['openInwardCustomers'] as List?) ?? const [];
+    final rawPlatingToday = (json['todayPlatingUsed'] as List?) ?? const [];
     final rawDaily = (json['dailyActivity'] as List?) ?? const [];
     final rawPiMonthly = (json['piMonthly'] as List?) ?? const [];
     final rawAlerts = (json['inventoryAlerts'] as List?) ?? const [];
@@ -73,6 +79,47 @@ class DashboardSummaryModel {
           .toList(),
       recentInwards: parseInwards(rawRecent),
       recentInwards24h: parseInwards(raw24h),
+      openInwardCustomers: rawOpenCust
+          .whereType<Map>()
+          .map(
+            (row) => OpenInwardCustomerItem(
+              customerId: _asInt(row['customerId'] ?? row['id']),
+              customerName: (row['customerName'] ?? '').toString(),
+              voucherCount: _asInt(row['voucherCount']),
+              pendingCount: _asInt(row['pendingCount']),
+              partialCount: _asInt(row['partialCount']),
+              totalPcs: _asInt(row['totalPcs']),
+              totalNetKg: _asDouble(row['totalNetKg']),
+              remainingPcs: _asInt(row['remainingPcs']),
+              remainingNetKg: _asDouble(row['remainingNetKg']),
+              inwardNos: ((row['inwardNos'] as List?) ?? const [])
+                  .map((e) => e.toString())
+                  .where((e) => e.isNotEmpty)
+                  .toList(),
+              status: (row['status'] ?? 'pending').toString(),
+            ),
+          )
+          .toList(),
+      todayPlatingUsed: rawPlatingToday
+          .whereType<Map>()
+          .map(
+            (row) {
+              final kg = _asDouble(row['totalKg']);
+              final gm = row['totalGm'] != null
+                  ? _asDouble(row['totalGm'])
+                  : kg * 1000.0;
+              return TodayPlatingUsedItem(
+                metalItemId: _asInt(row['metalItemId'] ?? row['itemId']),
+                metalItemName:
+                    (row['metalItemName'] ?? row['itemName'] ?? '').toString(),
+                process: (row['process'] ?? '').toString(),
+                totalKg: kg,
+                totalGm: gm,
+                outwardCount: _asInt(row['outwardCount']),
+              );
+            },
+          )
+          .toList(),
       dailyActivity: rawDaily
           .whereType<Map>()
           .map(
@@ -146,6 +193,8 @@ class DashboardSummaryModel {
       stockBalance: stockBalance,
       recentInwards: recentInwards,
       recentInwards24h: recentInwards24h,
+      openInwardCustomers: openInwardCustomers,
+      todayPlatingUsed: todayPlatingUsed,
       dailyActivity: dailyActivity,
       piMonthly: piMonthly,
       inventoryAlerts: inventoryAlerts,

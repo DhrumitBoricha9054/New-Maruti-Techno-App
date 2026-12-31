@@ -6,6 +6,8 @@ abstract interface class DashboardRemoteDataSource {
   Future<DashboardSummaryModel> getDashboard();
 
   Future<DashboardItemDrilldown> getItemDrilldown(int itemId);
+
+  Future<CustomerOpenDetails> getCustomerOpenDetails(int customerId);
 }
 
 class DashboardRemoteDataSourceImpl implements DashboardRemoteDataSource {
@@ -34,6 +36,32 @@ class DashboardRemoteDataSourceImpl implements DashboardRemoteDataSource {
       inwards: mapList(json['inwards']),
       outwards: mapList(json['outwards']),
       purchases: mapList(json['purchases']),
+    );
+  }
+
+  @override
+  Future<CustomerOpenDetails> getCustomerOpenDetails(int customerId) async {
+    final json = await _apiClient.get(
+      '/api/dashboard/customer/$customerId/open-details',
+    );
+    final cust = (json['customer'] as Map?) ?? const {};
+    List<Map<String, dynamic>> mapList(dynamic raw) {
+      if (raw is! List) return const [];
+      return raw
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+    }
+
+    return CustomerOpenDetails(
+      customerId: cust['id'] is int
+          ? cust['id'] as int
+          : int.tryParse((cust['id'] ?? customerId).toString()) ?? customerId,
+      customerName: (cust['name'] ?? '').toString(),
+      phone: (cust['phone'] ?? '').toString(),
+      email: (cust['email'] ?? '').toString(),
+      inwards: mapList(json['inwards']),
+      outwards: mapList(json['outwards']),
     );
   }
 }

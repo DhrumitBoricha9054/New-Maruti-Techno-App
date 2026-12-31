@@ -153,6 +153,7 @@ Future<void> initDependencies() async {
 
   sl.registerLazySingleton(() => GetDashboardSummary(sl()));
   sl.registerLazySingleton(() => GetDashboardItemDrilldown(sl()));
+  sl.registerLazySingleton(() => GetDashboardCustomerOpenDetails(sl()));
 
   sl.registerLazySingleton(() => GetCatalogItems(sl()));
   sl.registerLazySingleton(() => GetPlatingProcesses(sl()));

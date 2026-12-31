@@ -21,7 +21,9 @@ import 'package:flutter_application_1/features/users/presentation/bloc/users_blo
 
 /// Admin user & RBAC pageAccess management screen (`/api/users`).
 class UsersPage extends StatefulWidget {
-  const UsersPage({super.key});
+  const UsersPage({super.key, this.onOpenProfile});
+
+  final VoidCallback? onOpenProfile;
 
   @override
   State<UsersPage> createState() => _UsersPageState();
@@ -96,6 +98,7 @@ class _UsersPageState extends State<UsersPage> {
                 WarehouseSubPageHeader(
                   title: 'Users & access',
                   subtitle: '${state.users.length} accounts · RBAC control',
+                  onOpenProfile: widget.onOpenProfile,
                 ),
                 Expanded(
                   child: RefreshIndicator(

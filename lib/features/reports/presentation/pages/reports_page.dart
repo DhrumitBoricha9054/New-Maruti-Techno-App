@@ -26,7 +26,9 @@ import 'package:flutter_application_1/features/reports/presentation/bloc/reports
 
 /// Reports & Statement PDF viewer (`/api/reports/*` and `/api/reports/pdf/*`).
 class ReportsPage extends StatefulWidget {
-  const ReportsPage({super.key});
+  const ReportsPage({super.key, this.onOpenProfile});
+
+  final VoidCallback? onOpenProfile;
 
   @override
   State<ReportsPage> createState() => _ReportsPageState();
@@ -74,6 +76,7 @@ class _ReportsPageState extends State<ReportsPage> {
             : '/api/reports/pdf/summary';
     final query = <String, dynamic>{
       if (!isStatement && !isMatrixDetail) 'type': state.type.apiValue,
+      if (state.type == ReportType.matrix) 'mode': state.mode,
       if (_fromCtrl.text.trim().isNotEmpty) 'from': _fromCtrl.text.trim(),
       if (_toCtrl.text.trim().isNotEmpty) 'to': _toCtrl.text.trim(),
       if (isStatement && _monthCtrl.text.trim().isNotEmpty)
@@ -109,6 +112,7 @@ class _ReportsPageState extends State<ReportsPage> {
     if ((_customerId ?? 0) <= 0) return;
     setState(() => _downloading = true);
     final query = <String, dynamic>{
+      'mode': context.read<ReportsBloc>().state.mode,
       if (_fromCtrl.text.trim().isNotEmpty) 'from': _fromCtrl.text.trim(),
       if (_toCtrl.text.trim().isNotEmpty) 'to': _toCtrl.text.trim(),
     };
@@ -143,6 +147,7 @@ class _ReportsPageState extends State<ReportsPage> {
             : 'summary';
     final extra = <String, dynamic>{
       if (!isStatement && !isMatrixDetail) 'type': state.type.apiValue,
+      if (state.type == ReportType.matrix) 'mode': state.mode,
       if (_fromCtrl.text.trim().isNotEmpty) 'from': _fromCtrl.text.trim(),
       if (_toCtrl.text.trim().isNotEmpty) 'to': _toCtrl.text.trim(),
       if (isStatement && _monthCtrl.text.trim().isNotEmpty)
@@ -157,6 +162,7 @@ class _ReportsPageState extends State<ReportsPage> {
             : '/api/reports/pdf/summary';
     final fallbackQuery = <String, dynamic>{
       if (!isStatement && !isMatrixDetail) 'type': state.type.apiValue,
+      if (state.type == ReportType.matrix) 'mode': state.mode,
       if (_fromCtrl.text.trim().isNotEmpty) 'from': _fromCtrl.text.trim(),
       if (_toCtrl.text.trim().isNotEmpty) 'to': _toCtrl.text.trim(),
       if (isStatement && _monthCtrl.text.trim().isNotEmpty)
@@ -238,6 +244,7 @@ class _ReportsPageState extends State<ReportsPage> {
                   WarehouseSubPageHeader(
                     title: 'Reports & PDFs',
                     subtitle: 'Monthly, party, item, PI & statements',
+                    onOpenProfile: widget.onOpenProfile,
                     trailing: GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onTap: _downloading ? null : () => _downloadPdf(state),
@@ -482,6 +489,30 @@ class _ReportsPageState extends State<ReportsPage> {
                           ),
                           const SizedBox(height: 12),
 
+                          if (state.type == ReportType.matrix) ...[
+                            SegmentedFilterBar<String>(
+                              selected: state.mode,
+                              onSelected: (m) => context
+                                  .read<ReportsBloc>()
+                                  .add(ReportFiltersUpdated(mode: m)),
+                              items: const [
+                                FilterSegmentItem(
+                                  value: 'inward',
+                                  label: 'Inward',
+                                ),
+                                FilterSegmentItem(
+                                  value: 'outward',
+                                  label: 'Outward',
+                                ),
+                                FilterSegmentItem(
+                                  value: 'both',
+                                  label: 'Both',
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+
                           // Export / Share Action Row
                           if (state.type == ReportType.matrix &&
                               (_customerId ?? 0) > 0) ...[
@@ -688,6 +719,7 @@ class _ReportsPageState extends State<ReportsPage> {
                                   title: title,
                                   row: row,
                                   type: state.type,
+                                  matrixMode: state.mode,
                                   showChevron: canTapMatrixCustomer,
                                   onTap: canTapMatrixCustomer
                                       ? () {
@@ -703,6 +735,7 @@ class _ReportsPageState extends State<ReportsPage> {
                                                   customerId: rowCustomerId,
                                                   search:
                                                       _searchCtrl.text.trim(),
+                                                  mode: state.mode,
                                                 ),
                                               );
                                         }
@@ -710,6 +743,14 @@ class _ReportsPageState extends State<ReportsPage> {
                                 ),
                               );
                             }),
+                            if (state.type == ReportType.matrix &&
+                                state.mode == 'both' &&
+                                state.payload.rows.isNotEmpty) ...[
+                              const SizedBox(height: 6),
+                              _MatrixBothSummaryBar(
+                                rows: state.payload.rows,
+                              ),
+                            ],
                           ],
                         ],
                       ),
@@ -897,6 +938,7 @@ class _StructuredReportRowCard extends StatelessWidget {
     required this.title,
     required this.row,
     required this.type,
+    this.matrixMode = 'both',
     this.showChevron = false,
     this.onTap,
   });
@@ -904,8 +946,24 @@ class _StructuredReportRowCard extends StatelessWidget {
   final String title;
   final Map<String, dynamic> row;
   final ReportType type;
+  final String matrixMode;
   final bool showChevron;
   final VoidCallback? onTap;
+
+  static double _num(dynamic v) {
+    if (v is num) return v.toDouble();
+    return double.tryParse(v?.toString() ?? '') ?? 0.0;
+  }
+
+  static List<String> _strList(dynamic v) {
+    if (v is List) {
+      return v.map((e) => e.toString()).where((e) => e.isNotEmpty).toList();
+    }
+    if (v != null && v.toString().trim().isNotEmpty) {
+      return [v.toString().trim()];
+    }
+    return const [];
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -921,7 +979,24 @@ class _StructuredReportRowCard extends StatelessWidget {
       'date',
       'entryDate',
       'month',
+      'inwardNos',
+      'outwardNos',
     };
+
+    final inwardNos = _strList(row['inwardNos']);
+    final outwardNos = _strList(row['outwardNos']);
+    final isMatrixBoth = type == ReportType.matrix && matrixMode == 'both';
+    // Strict 30 Dec rule: in `both` mode show ONLY Inward No (hide Outward No).
+    final voucherLabel = isMatrixBoth || matrixMode == 'inward'
+        ? (inwardNos.isNotEmpty ? 'IN: ${inwardNos.join(', ')}' : '')
+        : (outwardNos.isNotEmpty ? 'OUT: ${outwardNos.join(', ')}' : '');
+
+    final inPcs = _num(row['inwardPcs'] ?? row['totalInwardPcs'] ?? row['inPcs']);
+    final outPcs = _num(row['outwardPcs'] ?? row['totalOutwardPcs'] ?? row['outPcs']);
+    final diffPcs = row['diffPcs'] != null ? _num(row['diffPcs']) : (inPcs - outPcs);
+    final inKg = _num(row['inwardKg'] ?? row['inwardNetKg'] ?? row['totalInwardKg'] ?? row['inKg']);
+    final outKg = _num(row['outwardKg'] ?? row['outwardNetKg'] ?? row['totalOutwardKg'] ?? row['outKg']);
+    final diffKg = row['diffKg'] != null ? _num(row['diffKg']) : (inKg - outKg);
 
     String badgeText = '';
     if (type == ReportType.pi) {
@@ -929,6 +1004,8 @@ class _StructuredReportRowCard extends StatelessWidget {
       if (total != null) {
         badgeText = _fmtCompactNum(total, currency: true);
       }
+    } else if (isMatrixBoth) {
+      badgeText = 'Diff ${_fmtCompactNum(diffPcs)}p / ${_fmtCompactNum(diffKg)}kg';
     } else {
       final pending = row['pendingNetKg'] ??
           row['pendingKg'] ??
@@ -957,15 +1034,29 @@ class _StructuredReportRowCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.cardTitle.copyWith(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.homeInk,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.cardTitle.copyWith(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.homeInk,
+                      ),
+                    ),
+                    if (voucherLabel.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        voucherLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.recordId.copyWith(fontSize: 11),
+                      ),
+                    ],
+                  ],
                 ),
               ),
               if (badgeText.isNotEmpty) ...[
@@ -974,7 +1065,11 @@ class _StructuredReportRowCard extends StatelessWidget {
                   label: badgeText,
                   tone: type == ReportType.pi
                       ? StatusTone.warning
-                      : StatusTone.neutral,
+                      : (isMatrixBoth
+                          ? (diffPcs > 0 || diffKg > 0
+                              ? StatusTone.info
+                              : StatusTone.success)
+                          : StatusTone.neutral),
                 ),
               ],
               if (showChevron) ...[
@@ -987,7 +1082,56 @@ class _StructuredReportRowCard extends StatelessWidget {
               ],
             ],
           ),
-          if (metrics.isNotEmpty) ...[
+          if (isMatrixBoth) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF6F7F9),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _MatrixMiniStat(
+                      label: 'IN',
+                      value: '${_fmtCompactNum(inPcs)}p · ${_fmtCompactNum(inKg)}kg',
+                      color: AppColors.homeOrangeStrong,
+                    ),
+                  ),
+                  Container(
+                    width: 1,
+                    height: 24,
+                    margin: const EdgeInsets.symmetric(horizontal: 6),
+                    color: const Color(0xFFE5E7EB),
+                  ),
+                  Expanded(
+                    child: _MatrixMiniStat(
+                      label: 'OUT',
+                      value: '${_fmtCompactNum(outPcs)}p · ${_fmtCompactNum(outKg)}kg',
+                      color: AppColors.info,
+                    ),
+                  ),
+                  Container(
+                    width: 1,
+                    height: 24,
+                    margin: const EdgeInsets.symmetric(horizontal: 6),
+                    color: const Color(0xFFE5E7EB),
+                  ),
+                  Expanded(
+                    child: _MatrixMiniStat(
+                      label: 'DIFF',
+                      value: '${_fmtCompactNum(diffPcs)}p · ${_fmtCompactNum(diffKg)}kg',
+                      color: (diffPcs > 0 || diffKg > 0)
+                          ? AppColors.warning
+                          : AppColors.success,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ] else if (metrics.isNotEmpty) ...[
             const SizedBox(height: 10),
             Container(
               width: double.infinity,
@@ -1562,6 +1706,120 @@ class _StatementListCard extends StatelessWidget {
                 },
               ),
             ],
+        ],
+      ),
+    );
+  }
+}
+
+class _MatrixMiniStat extends StatelessWidget {
+  const _MatrixMiniStat({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  final String label;
+  final String value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppTypography.badge.copyWith(
+            fontSize: 9.5,
+            fontWeight: FontWeight.w700,
+            color: color,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppTypography.meta.copyWith(
+            fontSize: 10.5,
+            fontWeight: FontWeight.w700,
+            color: AppColors.homeInk,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _MatrixBothSummaryBar extends StatelessWidget {
+  const _MatrixBothSummaryBar({required this.rows});
+
+  final List<Map<String, dynamic>> rows;
+
+  static double _num(dynamic v) {
+    if (v is num) return v.toDouble();
+    return double.tryParse(v?.toString() ?? '') ?? 0.0;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    double totalInPcs = 0;
+    double totalOutPcs = 0;
+    double totalInKg = 0;
+    double totalOutKg = 0;
+    for (final r in rows) {
+      totalInPcs += _num(r['inwardPcs'] ?? r['totalInwardPcs'] ?? r['inPcs']);
+      totalOutPcs += _num(r['outwardPcs'] ?? r['totalOutwardPcs'] ?? r['outPcs']);
+      totalInKg += _num(r['inwardKg'] ?? r['inwardNetKg'] ?? r['totalInwardKg'] ?? r['inKg']);
+      totalOutKg += _num(r['outwardKg'] ?? r['outwardNetKg'] ?? r['totalOutwardKg'] ?? r['outKg']);
+    }
+    final diffPcs = totalInPcs - totalOutPcs;
+    final diffKg = totalInKg - totalOutKg;
+
+    return WarehouseCard(
+      radius: 20,
+      padding: const EdgeInsets.all(14),
+      color: const Color(0xFFFFF4EA),
+      child: Row(
+        children: [
+          Expanded(
+            child: _MatrixMiniStat(
+              label: 'Total Inward',
+              value: '${_fmtCompactNum(totalInPcs)}p · ${_fmtCompactNum(totalInKg)}kg',
+              color: AppColors.homeOrangeStrong,
+            ),
+          ),
+          Container(
+            width: 1,
+            height: 28,
+            margin: const EdgeInsets.symmetric(horizontal: 8),
+            color: AppColors.homeOrange.withValues(alpha: 0.25),
+          ),
+          Expanded(
+            child: _MatrixMiniStat(
+              label: '− Total Outward',
+              value: '${_fmtCompactNum(totalOutPcs)}p · ${_fmtCompactNum(totalOutKg)}kg',
+              color: AppColors.info,
+            ),
+          ),
+          Container(
+            width: 1,
+            height: 28,
+            margin: const EdgeInsets.symmetric(horizontal: 8),
+            color: AppColors.homeOrange.withValues(alpha: 0.25),
+          ),
+          Expanded(
+            child: _MatrixMiniStat(
+              label: '= Difference',
+              value: '${_fmtCompactNum(diffPcs)}p · ${_fmtCompactNum(diffKg)}kg',
+              color: (diffPcs > 0 || diffKg > 0)
+                  ? AppColors.warning
+                  : AppColors.success,
+            ),
+          ),
         ],
       ),
     );

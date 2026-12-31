@@ -30,9 +30,11 @@ class PiPage extends StatefulWidget {
   const PiPage({
     super.key,
     this.onDataMutated,
+    this.onOpenProfile,
   });
 
   final VoidCallback? onDataMutated;
+  final VoidCallback? onOpenProfile;
 
   @override
   State<PiPage> createState() => _PiPageState();
@@ -309,6 +311,7 @@ class _PiPageState extends State<PiPage> {
                     WarehouseSubPageHeader(
                       title: 'Purchase (PI)',
                       subtitle: '${state.orders.length} supplier challans',
+                      onOpenProfile: widget.onOpenProfile,
                     ),
                     Expanded(
                       child: RefreshIndicator(

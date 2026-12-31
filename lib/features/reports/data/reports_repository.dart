@@ -44,6 +44,7 @@ abstract interface class ReportsRemoteDataSource {
     int? customerId,
     int? supplierId,
     String? search,
+    String? mode,
   });
 }
 
@@ -61,9 +62,13 @@ class ReportsRemoteDataSourceImpl implements ReportsRemoteDataSource {
     int? customerId,
     int? supplierId,
     String? search,
+    String? mode,
   }) async {
     final isMatrixDetail = type == ReportType.matrix && customerId != null && customerId > 0;
     final query = <String, dynamic>{};
+    if (type == ReportType.matrix && mode != null && mode.isNotEmpty) {
+      query['mode'] = mode;
+    }
     if (from != null && from.trim().isNotEmpty) query['from'] = from.trim();
     if (to != null && to.trim().isNotEmpty) query['to'] = to.trim();
     if (month != null && month.trim().isNotEmpty) query['month'] = month.trim();
@@ -135,6 +140,7 @@ abstract interface class ReportsRepository {
     int? customerId,
     int? supplierId,
     String? search,
+    String? mode,
   });
 }
 
@@ -152,6 +158,7 @@ class ReportsRepositoryImpl implements ReportsRepository {
     int? customerId,
     int? supplierId,
     String? search,
+    String? mode,
   }) async {
     try {
       return Success(
@@ -163,6 +170,7 @@ class ReportsRepositoryImpl implements ReportsRepository {
           customerId: customerId,
           supplierId: supplierId,
           search: search,
+          mode: mode,
         ),
       );
     } catch (e) {

@@ -9,6 +9,7 @@ class InventoryStockItem extends Equatable {
     required this.itemType,
     required this.unitFormat,
     required this.stockQty,
+    this.isSystem = false,
     this.txCount = 0,
     this.lastMovedAt = '',
   });
@@ -18,11 +19,17 @@ class InventoryStockItem extends Equatable {
   final ItemType itemType;
   final String unitFormat;
   final double stockQty;
+  final bool isSystem;
   final int txCount;
   final String lastMovedAt;
 
   String get formattedStock =>
       '${StockModeX.formatDecimal(stockQty)} $unitFormat';
+
+  String get formattedStockGrams {
+    final gm = stockQty * 1000.0;
+    return '${gm == gm.roundToDouble() ? gm.toInt() : gm.toStringAsFixed(2)} gm';
+  }
 
   @override
   List<Object?> get props => [
@@ -31,6 +38,7 @@ class InventoryStockItem extends Equatable {
         itemType,
         unitFormat,
         stockQty,
+        isSystem,
         txCount,
         lastMovedAt,
       ];
@@ -116,15 +124,51 @@ class InventoryStockBatch extends Equatable {
       ];
 }
 
+class DateWiseUsageItem extends Equatable {
+  const DateWiseUsageItem({
+    required this.date,
+    this.totalUsedKg = 0.0,
+    this.totalUsedGm = 0.0,
+  });
+
+  final String date;
+  final double totalUsedKg;
+  final double totalUsedGm;
+
+  @override
+  List<Object?> get props => [date, totalUsedKg, totalUsedGm];
+}
+
+class DateWiseUsageTotal extends Equatable {
+  const DateWiseUsageTotal({
+    this.from = '',
+    this.to = '',
+    this.totalUsedKg = 0.0,
+    this.totalUsedGm = 0.0,
+  });
+
+  final String from;
+  final String to;
+  final double totalUsedKg;
+  final double totalUsedGm;
+
+  @override
+  List<Object?> get props => [from, to, totalUsedKg, totalUsedGm];
+}
+
 class InventoryStockHistoryDetail extends Equatable {
   const InventoryStockHistoryDetail({
     required this.history,
     this.batches = const [],
+    this.dateWiseUsage = const [],
+    this.dateWiseTotal = const DateWiseUsageTotal(),
   });
 
   final List<InventoryHistoryEntry> history;
   final List<InventoryStockBatch> batches;
+  final List<DateWiseUsageItem> dateWiseUsage;
+  final DateWiseUsageTotal dateWiseTotal;
 
   @override
-  List<Object?> get props => [history, batches];
+  List<Object?> get props => [history, batches, dateWiseUsage, dateWiseTotal];
 }

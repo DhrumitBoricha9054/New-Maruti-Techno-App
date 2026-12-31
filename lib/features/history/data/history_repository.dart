@@ -37,11 +37,38 @@ class UserHistoryLog extends Equatable {
       ];
 }
 
+class HistoryPageResult extends Equatable {
+  const HistoryPageResult({
+    this.logs = const [],
+    this.total = 0,
+    this.limit = 200,
+    this.offset = 0,
+    this.hasMore = false,
+  });
+
+  final List<UserHistoryLog> logs;
+  final int total;
+  final int limit;
+  final int offset;
+  final bool hasMore;
+
+  @override
+  List<Object?> get props => [logs, total, limit, offset, hasMore];
+}
+
 abstract interface class HistoryRemoteDataSource {
   Future<List<UserHistoryLog>> getHistory({
     String? search,
     String? module,
     String? action,
+  });
+
+  Future<HistoryPageResult> getHistoryPage({
+    String? search,
+    String? module,
+    String? action,
+    int limit = 200,
+    int offset = 0,
   });
 }
 
@@ -56,7 +83,28 @@ class HistoryRemoteDataSourceImpl implements HistoryRemoteDataSource {
     String? module,
     String? action,
   }) async {
-    final query = <String, dynamic>{'limit': 300};
+    final page = await getHistoryPage(
+      search: search,
+      module: module,
+      action: action,
+      limit: 200,
+      offset: 0,
+    );
+    return page.logs;
+  }
+
+  @override
+  Future<HistoryPageResult> getHistoryPage({
+    String? search,
+    String? module,
+    String? action,
+    int limit = 200,
+    int offset = 0,
+  }) async {
+    final query = <String, dynamic>{
+      'limit': limit,
+      'offset': offset,
+    };
     if (search != null && search.trim().isNotEmpty) {
       query['search'] = search.trim();
     }
@@ -69,7 +117,7 @@ class HistoryRemoteDataSourceImpl implements HistoryRemoteDataSource {
         (json['entries'] as List?) ??
         const [];
 
-    return raw.whereType<Map>().map((row) {
+    final logs = raw.whereType<Map>().map((row) {
       final j = Map<String, dynamic>.from(row);
       final rawChanges = j['changes'];
       String summary = '';
@@ -93,6 +141,23 @@ class HistoryRemoteDataSourceImpl implements HistoryRemoteDataSource {
         createdAt: (j['createdAt'] ?? j['created_at'] ?? '').toString(),
       );
     }).toList();
+
+    int asInt(dynamic v, int fallback) =>
+        v is int ? v : (int.tryParse(v?.toString() ?? '') ?? fallback);
+
+    final total = asInt(json['total'], offset + logs.length);
+    final respLimit = asInt(json['limit'], limit);
+    final respOffset = asInt(json['offset'], offset);
+    final hasMore = json['hasMore'] == true ||
+        (respOffset + logs.length < total && logs.isNotEmpty);
+
+    return HistoryPageResult(
+      logs: logs,
+      total: total,
+      limit: respLimit,
+      offset: respOffset,
+      hasMore: hasMore,
+    );
   }
 }
 
@@ -101,6 +166,14 @@ abstract interface class HistoryRepository {
     String? search,
     String? module,
     String? action,
+  });
+
+  Future<Result<HistoryPageResult>> getHistoryPage({
+    String? search,
+    String? module,
+    String? action,
+    int limit = 200,
+    int offset = 0,
   });
 }
 
@@ -121,6 +194,29 @@ class HistoryRepositoryImpl implements HistoryRepository {
           search: search,
           module: module,
           action: action,
+        ),
+      );
+    } catch (e) {
+      return FailureResult(mapExceptionToFailure(e));
+    }
+  }
+
+  @override
+  Future<Result<HistoryPageResult>> getHistoryPage({
+    String? search,
+    String? module,
+    String? action,
+    int limit = 200,
+    int offset = 0,
+  }) async {
+    try {
+      return Success(
+        await _remote.getHistoryPage(
+          search: search,
+          module: module,
+          action: action,
+          limit: limit,
+          offset: offset,
         ),
       );
     } catch (e) {

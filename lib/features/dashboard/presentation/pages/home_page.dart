@@ -8,11 +8,11 @@ import 'package:flutter_application_1/core/theme/app_colors.dart';
 import 'package:flutter_application_1/core/theme/app_typography.dart';
 import 'package:flutter_application_1/core/utils/app_motion.dart';
 import 'package:flutter_application_1/core/utils/date_formatters.dart';
-import 'package:flutter_application_1/core/widgets/app_buttons.dart';
 import 'package:flutter_application_1/core/widgets/lucide_icon.dart';
 import 'package:flutter_application_1/core/widgets/state_cards.dart';
 import 'package:flutter_application_1/core/widgets/status_pill.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_card.dart';
+import 'package:flutter_application_1/core/widgets/warehouse_dark_header.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_sheet.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_skeleton.dart';
 import 'package:flutter_application_1/features/auth/domain/entities/user_session.dart';
@@ -71,12 +71,12 @@ class HomePage extends StatelessWidget {
 
           return Stack(
             children: [
-              // Seamless warm-orange ambient backdrop confined strictly to the upper header area.
+              // Seamless warm-peach curved-arc backdrop framing the header and greeting hero.
               Positioned(
                 top: 0,
                 left: 0,
                 right: 0,
-                height: topInset + 290,
+                height: topInset + 228,
                 child: const _WarmHeaderBackdrop(),
               ),
               Column(
@@ -84,15 +84,9 @@ class HomePage extends StatelessWidget {
                   // Pinned top row so pull-to-refresh glides cleanly beneath without a white gap.
                   Container(
                     width: double.infinity,
-                    padding: EdgeInsets.fromLTRB(16, topInset + 12, 16, 12),
-                    child: _TopBrandBar(
-                      session: session,
+                    padding: EdgeInsets.fromLTRB(16, topInset + 12, 16, 10),
+                    child: WarehouseBrandBar(
                       onOpenProfile: () => _showOperatorSheet(context),
-                      onOpenNotifications: () =>
-                          _showTopNotificationsPanel(context),
-                      onOpenCustomers: session.hasAccess(PageAccessKey.customer)
-                          ? onOpenCustomers
-                          : null,
                     ),
                   ),
                   Expanded(
@@ -146,17 +140,8 @@ class HomePage extends StatelessWidget {
 
     final kpis = summary.kpis;
     final sections = <Widget>[
-      _StockHeroCard(summary: summary),
+      _TimeGreetingHero(userName: session.firstName),
       const SizedBox(height: 18),
-      _QuickActionsRow(
-        session: session,
-        onNavigatePageKey: onNavigatePageKey,
-        onOpenCustomers: onOpenCustomers,
-        onOpenPi: onOpenPi,
-        onOpenReports: onOpenReports,
-        onOpenMore: () => _showOperatorSheet(context),
-      ),
-      const SizedBox(height: 20),
       _QuickOverviewGrid(
         kpis: kpis,
         dailyActivity: summary.dailyActivity,
@@ -208,19 +193,24 @@ class HomePage extends StatelessWidget {
         onTapItem: (item) =>
             _showItemDrilldownSheet(context, item.itemId, item.itemName),
       ),
-      if (summary.allItems.isNotEmpty) ...[
+      if (summary.todayPlatingUsed.isNotEmpty) ...[
         const SizedBox(height: 16),
-        _AllItemsActivityCard(
-          items: summary.allItems,
-          onTapItem: (item) =>
-              _showItemDrilldownSheet(context, item.id, item.name),
+        _TodayPlatingUsedCard(items: summary.todayPlatingUsed),
+      ],
+      if (summary.openInwardCustomers.isNotEmpty) ...[
+        const SizedBox(height: 16),
+        _OpenInwardCustomersCard(
+          customers: summary.openInwardCustomers,
+          onTapCustomer: (cust) => _showCustomerOpenDetailsSheet(
+            context,
+            cust.customerId,
+            cust.customerName,
+          ),
         ),
       ],
       const SizedBox(height: 16),
       _RecentInwardsCard(
-        recentInwards: summary.recentInwards24h.isNotEmpty
-            ? summary.recentInwards24h
-            : summary.recentInwards,
+        recentInwards: summary.recentInwards,
         onTapItem: (_) {
           if (session.hasAccess(PageAccessKey.inward)) {
             onNavigatePageKey(PageAccessKey.inward);
@@ -289,171 +279,6 @@ class HomePage extends StatelessWidget {
           );
         },
       ),
-    );
-  }
-
-  void _showTopNotificationsPanel(BuildContext context) {
-    final summary = context.read<DashboardBloc>().state.summary;
-    showGeneralDialog<void>(
-      context: context,
-      barrierDismissible: true,
-      barrierLabel: 'Dismiss notifications',
-      barrierColor: AppColors.homeInk.withValues(alpha: 0.35),
-      transitionDuration: const Duration(milliseconds: 260),
-      pageBuilder: (dialogContext, _, _) {
-        return SafeArea(
-          bottom: false,
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: Material(
-              type: MaterialType.transparency,
-              child: Container(
-                margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: AppColors.homeCanvas,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: AppColors.homeBorder),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.homeInk.withValues(alpha: 0.12),
-                      blurRadius: 24,
-                      offset: const Offset(0, 10),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          'Notifications',
-                          style: AppTypography.sectionTitle.copyWith(
-                            color: AppColors.homeInk,
-                          ),
-                        ),
-                        const Spacer(),
-                        IconButton(
-                          visualDensity: VisualDensity.compact,
-                          onPressed: () => Navigator.of(dialogContext).pop(),
-                          icon: const AppLucideIcon(
-                            LucideGlyph.x,
-                            size: 18,
-                            color: AppColors.homeMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    if (summary != null) ...[
-                      _NotificationAvatarRow(
-                        icon: LucideGlyph.arrowDownToLine,
-                        avatarBg: const Color(0xFFFFF1E6),
-                        avatarFg: const Color(0xFFEA580C),
-                        title: 'Pending',
-                        count: '${summary.kpis.pendingInwards}',
-                        onTap: session.hasAccess(PageAccessKey.inward)
-                            ? () {
-                                Navigator.of(dialogContext).pop();
-                                onNavigatePageKey(PageAccessKey.inward);
-                              }
-                            : null,
-                      ),
-                      const SizedBox(height: 10),
-                      _NotificationAvatarRow(
-                        icon: LucideGlyph.slidersHorizontal,
-                        avatarBg: const Color(0xFFFEF3C7),
-                        avatarFg: const Color(0xFFD97706),
-                        title: 'Partial',
-                        count: '${summary.kpis.partialInwards}',
-                        onTap: session.hasAccess(PageAccessKey.inward)
-                            ? () {
-                                Navigator.of(dialogContext).pop();
-                                onNavigatePageKey(PageAccessKey.inward);
-                              }
-                            : null,
-                      ),
-                      if (summary.inventoryAlerts.isNotEmpty) ...[
-                        const SizedBox(height: 10),
-                        _NotificationAvatarRow(
-                          icon: LucideGlyph.alertTriangle,
-                          avatarBg: const Color(0xFFFEE2E2),
-                          avatarFg: const Color(0xFFDC2626),
-                          title: 'Low Stock',
-                          count: '${summary.inventoryAlerts.length}',
-                          onTap: (session.hasAccess(PageAccessKey.inventory) ||
-                                  session.hasAccess(PageAccessKey.outward))
-                              ? () {
-                                  Navigator.of(dialogContext).pop();
-                                  onOpenInventory?.call();
-                                }
-                              : null,
-                        ),
-                      ],
-                      const SizedBox(height: 10),
-                      _NotificationAvatarRow(
-                        icon: LucideGlyph.boxes,
-                        avatarBg: const Color(0xFFE0F2FE),
-                        avatarFg: const Color(0xFF0284C7),
-                        title: 'Items',
-                        count: '${summary.kpis.totalItems}',
-                        onTap: session.hasAccess(PageAccessKey.item)
-                            ? () {
-                                Navigator.of(dialogContext).pop();
-                                onNavigatePageKey(PageAccessKey.item);
-                              }
-                            : null,
-                      ),
-                      const SizedBox(height: 10),
-                      _NotificationAvatarRow(
-                        icon: LucideGlyph.users,
-                        avatarBg: const Color(0xFFECFDF5),
-                        avatarFg: const Color(0xFF059669),
-                        title: 'Customers',
-                        count: '${summary.kpis.totalCustomers}',
-                        onTap: session.hasAccess(PageAccessKey.customer)
-                            ? () {
-                                Navigator.of(dialogContext).pop();
-                                onOpenCustomers();
-                              }
-                            : null,
-                      ),
-                    ] else
-                      Text(
-                        'Pull down to refresh.',
-                        style: AppTypography.bodyMuted,
-                      ),
-                    const SizedBox(height: 16),
-                    SecondaryActionButton(
-                      label: 'Dismiss',
-                      onPressed: () => Navigator.of(dialogContext).pop(),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        );
-      },
-      transitionBuilder: (context, animation, _, child) {
-        final curved = CurvedAnimation(
-          parent: animation,
-          curve: Curves.easeOutCubic,
-          reverseCurve: Curves.easeInCubic,
-        );
-        return FadeTransition(
-          opacity: curved,
-          child: SlideTransition(
-            position: Tween<Offset>(
-              begin: const Offset(0, -0.2),
-              end: Offset.zero,
-            ).animate(curved),
-            child: child,
-          ),
-        );
-      },
     );
   }
 }
@@ -574,535 +399,468 @@ class _WarmHeaderBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        const Positioned.fill(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                stops: [0.0, 0.48, 0.82, 1.0],
-                colors: [
-                  Color(0xFFFFE2CC),
-                  Color(0xFFFFF0E4),
-                  Color(0xFFFAF6F2),
-                  AppColors.homeCanvas,
-                ],
-              ),
-            ),
-          ),
-        ),
-        Positioned.fill(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: RadialGradient(
-                center: const Alignment(0.85, -0.75),
-                radius: 1.15,
-                colors: [
-                  const Color(0xFFFB7B1E).withValues(alpha: 0.24),
-                  const Color(0xFFFB7B1E).withValues(alpha: 0.0),
-                ],
-              ),
-            ),
-          ),
-        ),
-        Positioned.fill(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: RadialGradient(
-                center: const Alignment(-0.85, -0.5),
-                radius: 0.95,
-                colors: [
-                  const Color(0xFFEA580C).withValues(alpha: 0.12),
-                  const Color(0xFFEA580C).withValues(alpha: 0.0),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
+    return const CustomPaint(
+      painter: _PeachArcBackdropPainter(),
+      child: SizedBox.expand(),
     );
   }
 }
 
-class _TopBrandBar extends StatelessWidget {
-  const _TopBrandBar({
-    required this.session,
-    required this.onOpenProfile,
-    required this.onOpenNotifications,
-    this.onOpenCustomers,
-  });
-
-  final UserSession session;
-  final VoidCallback onOpenProfile;
-  final VoidCallback onOpenNotifications;
-  final VoidCallback? onOpenCustomers;
+class _PeachArcBackdropPainter extends CustomPainter {
+  const _PeachArcBackdropPainter();
 
   @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onOpenProfile,
-          child: Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF7C3A12).withValues(alpha: 0.10),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            alignment: Alignment.center,
-            child: Image.asset(
-              'assets/images/nmt_logo.png',
-              width: 28,
-              fit: BoxFit.contain,
-            ),
-          ),
-        ),
-        const SizedBox(width: 11),
-        Expanded(
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: onOpenProfile,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Welcome',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.meta.copyWith(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w400,
-                    color: const Color(0xFF7A5F4D),
-                    height: 1.2,
-                  ),
-                ),
-                const SizedBox(height: 1),
-                Text(
-                  session.firstName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.cardTitle.copyWith(
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.25,
-                    color: const Color(0xFF1A130E),
-                    height: 1.2,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        if (onOpenCustomers != null) ...[
-          _HeaderCircleButton(
-            glyph: LucideGlyph.users,
-            onTap: onOpenCustomers!,
-          ),
-          const SizedBox(width: 8),
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+
+    // Base warm cream-peach gradient fading cleanly into the #F6F7F9 canvas.
+    final basePaint = Paint()
+      ..shader = const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomCenter,
+        stops: [0.0, 0.55, 0.85, 1.0],
+        colors: [
+          Color(0xFFFFF8F2),
+          Color(0xFFFFF5EC),
+          Color(0xFFFAF6F3),
+          AppColors.homeCanvas,
         ],
-        Stack(
-          clipBehavior: Clip.none,
-          children: [
-            _HeaderCircleButton(
-              glyph: LucideGlyph.bell,
-              onTap: onOpenNotifications,
-            ),
-            Positioned(
-              top: 8,
-              right: 8,
-              child: Container(
-                width: 8,
-                height: 8,
-                decoration: BoxDecoration(
-                  color: AppColors.homeOrange,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: Colors.white,
-                    width: 1.4,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(width: 8),
-        _HeaderCircleButton(
-          glyph: LucideGlyph.moreHorizontal,
-          onTap: onOpenProfile,
-        ),
-      ],
+      ).createShader(Rect.fromLTWH(0, 0, w, h));
+    canvas.drawRect(Rect.fromLTWH(0, 0, w, h), basePaint);
+
+    // Sweeping upper-right warm peach radial glow matching the reference.
+    final upperArcRect = Rect.fromCircle(
+      center: Offset(w * 0.96, h * 0.14),
+      radius: w * 0.72,
     );
-  }
-}
-
-class _HeaderCircleButton extends StatelessWidget {
-  const _HeaderCircleButton({
-    required this.glyph,
-    required this.onTap,
-  });
-
-  final LucideGlyph glyph;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Container(
-        width: 38,
-        height: 38,
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.92),
-          shape: BoxShape.circle,
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF7C3A12).withValues(alpha: 0.08),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
-            ),
-          ],
-        ),
-        alignment: Alignment.center,
-        child: AppLucideIcon(
-          glyph,
-          size: 18,
-          strokeWidth: 1.75,
-          color: const Color(0xFF1A130E),
-        ),
-      ),
-    );
-  }
-}
-
-class _StockHeroCard extends StatelessWidget {
-  const _StockHeroCard({required this.summary});
-
-  final DashboardSummary summary;
-
-  @override
-  Widget build(BuildContext context) {
-    final kpis = summary.kpis;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(2, 6, 2, 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Remaining stock balance',
-            style: AppTypography.bodyMuted.copyWith(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w500,
-              color: const Color(0xFF7A5F4D),
-            ),
-          ),
-          const SizedBox(height: 6),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Flexible(
-                child: Text(
-                  '${summary.totalRemainingPcs} pcs',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.stockValueHero.copyWith(
-                    fontSize: 35,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -1.0,
-                    color: const Color(0xFF18120E),
-                    height: 1.1,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.78),
-                  borderRadius: BorderRadius.circular(999),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF7C3A12).withValues(alpha: 0.06),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: Text(
-                  '${summary.totalRemainingKg.toStringAsFixed(3)} kg',
-                  style: AppTypography.badge.copyWith(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.homeOrangeStrong,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            children: [
-              _HeroMetaChip(value: '${kpis.totalItems}', label: 'Items'),
-              _HeroMetaChip(
-                value: '${kpis.totalCustomers}',
-                label: 'Customers',
-              ),
-              _HeroMetaChip(
-                value: '${kpis.totalSuppliers}',
-                label: 'Suppliers',
-              ),
-            ],
-          ),
+    final upperGlow = Paint()
+      ..shader = RadialGradient(
+        center: const Alignment(0.35, -0.35),
+        radius: 0.92,
+        colors: [
+          const Color(0xFFFFBE8A).withValues(alpha: 0.62),
+          const Color(0xFFFFD8B8).withValues(alpha: 0.36),
+          const Color(0xFFFFF2E6).withValues(alpha: 0.0),
         ],
-      ),
+        stops: const [0.0, 0.55, 1.0],
+      ).createShader(upperArcRect);
+    canvas.drawCircle(
+      Offset(w * 0.96, h * 0.14),
+      w * 0.72,
+      upperGlow,
     );
-  }
-}
 
-class _HeroMetaChip extends StatelessWidget {
-  const _HeroMetaChip({required this.value, required this.label});
+    // Crisp translucent white curved arc sweeping from top-center to right.
+    final arcPath = Path()
+      ..moveTo(w * 0.50, 0)
+      ..quadraticBezierTo(w * 0.80, h * 0.24, w * 0.52, h * 0.62);
+    final arcPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..color = Colors.white.withValues(alpha: 0.62);
+    canvas.drawPath(arcPath, arcPaint);
 
-  final String value;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.70),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            value,
-            style: AppTypography.badge.copyWith(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w700,
-              color: const Color(0xFF1A130E),
-            ),
-          ),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: AppTypography.meta.copyWith(
-              fontSize: 11,
-              fontWeight: FontWeight.w500,
-              color: const Color(0xFF7A5F4D),
-            ),
-          ),
+    // Soft secondary lower-right peach curve sweeping smoothly beneath the stock row.
+    final lowerCenter = Offset(w * 1.08, h * 0.98);
+    final lowerRadius = w * 0.34;
+    final lowerPaint = Paint()
+      ..shader = RadialGradient(
+        center: const Alignment(-0.2, -0.2),
+        radius: 0.95,
+        colors: [
+          const Color(0xFFFFB278).withValues(alpha: 0.50),
+          const Color(0xFFFFD8B8).withValues(alpha: 0.22),
+          AppColors.homeCanvas.withValues(alpha: 0.0),
         ],
-      ),
-    );
+        stops: const [0.0, 0.62, 1.0],
+      ).createShader(Rect.fromCircle(center: lowerCenter, radius: lowerRadius));
+    canvas.drawCircle(lowerCenter, lowerRadius, lowerPaint);
+
+    // Subtle left corner warm ambient kiss.
+    final leftGlow = Paint()
+      ..shader = RadialGradient(
+        center: const Alignment(-0.85, -0.4),
+        radius: 0.85,
+        colors: [
+          const Color(0xFFFFDFC7).withValues(alpha: 0.28),
+          const Color(0xFFFFDFC7).withValues(alpha: 0.0),
+        ],
+      ).createShader(Rect.fromLTWH(0, 0, w * 0.6, h * 0.7));
+    canvas.drawRect(Rect.fromLTWH(0, 0, w * 0.6, h * 0.7), leftGlow);
   }
-}
-
-class _QuickActionsRow extends StatelessWidget {
-  const _QuickActionsRow({
-    required this.session,
-    required this.onNavigatePageKey,
-    required this.onOpenCustomers,
-    required this.onOpenMore,
-    this.onOpenPi,
-    this.onOpenReports,
-  });
-
-  final UserSession session;
-  final ValueChanged<String> onNavigatePageKey;
-  final VoidCallback onOpenCustomers;
-  final VoidCallback onOpenMore;
-  final VoidCallback? onOpenPi;
-  final VoidCallback? onOpenReports;
 
   @override
-  Widget build(BuildContext context) {
-    final actions = <_QuickActionSpec>[
-      if (session.hasAccess(PageAccessKey.inward))
-        _QuickActionSpec(
-          icon: LucideGlyph.arrowDownLeft,
-          label: 'Inward',
-          isPrimary: true,
-          onTap: () => onNavigatePageKey(PageAccessKey.inward),
-        ),
-      if (session.hasAccess(PageAccessKey.outward))
-        _QuickActionSpec(
-          icon: LucideGlyph.arrowUpRight,
-          label: 'Outward',
-          iconBg: const Color(0xFFE0F2FE),
-          iconColor: const Color(0xFF0284C7),
-          onTap: () => onNavigatePageKey(PageAccessKey.outward),
-        ),
-      if (session.hasAccess(PageAccessKey.item))
-        _QuickActionSpec(
-          icon: LucideGlyph.boxes,
-          label: 'Items',
-          iconBg: const Color(0xFFF3E8FF),
-          iconColor: const Color(0xFF7C3AED),
-          onTap: () => onNavigatePageKey(PageAccessKey.item),
-        ),
-      if (session.hasAccess(PageAccessKey.pi) && onOpenPi != null)
-        _QuickActionSpec(
-          icon: LucideGlyph.receipt,
-          label: 'PI',
-          iconBg: const Color(0xFFFEF3C7),
-          iconColor: const Color(0xFFD97706),
-          onTap: onOpenPi!,
-        )
-      else if (session.hasAccess(PageAccessKey.customer))
-        _QuickActionSpec(
-          icon: LucideGlyph.users,
-          label: 'Parties',
-          iconBg: const Color(0xFFDCFCE7),
-          iconColor: const Color(0xFF059669),
-          onTap: onOpenCustomers,
-        )
-      else if (session.hasAccess(PageAccessKey.report) && onOpenReports != null)
-        _QuickActionSpec(
-          icon: LucideGlyph.barChart2,
-          label: 'Reports',
-          iconBg: const Color(0xFFE0E7FF),
-          iconColor: const Color(0xFF2563EB),
-          onTap: onOpenReports!,
-        ),
-      _QuickActionSpec(
-        icon: LucideGlyph.user,
-        label: 'Profile',
-        iconBg: const Color(0xFFFCE7F3),
-        iconColor: const Color(0xFFDB2777),
-        onTap: onOpenMore,
-      ),
-    ];
-
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (final action in actions)
-          Expanded(
-            child: _QuickActionCircleButton(spec: action),
-          ),
-      ],
-    );
-  }
+  bool shouldRepaint(covariant _PeachArcBackdropPainter oldDelegate) => false;
 }
 
-class _QuickActionSpec {
-  const _QuickActionSpec({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.isPrimary = false,
-    this.iconBg,
-    this.iconColor,
-  });
+class _TimeGreetingHero extends StatefulWidget {
+  const _TimeGreetingHero({required this.userName});
 
-  final LucideGlyph icon;
-  final String label;
-  final VoidCallback onTap;
-  final bool isPrimary;
-  final Color? iconBg;
-  final Color? iconColor;
-}
-
-class _QuickActionCircleButton extends StatefulWidget {
-  const _QuickActionCircleButton({required this.spec});
-
-  final _QuickActionSpec spec;
+  final String userName;
 
   @override
-  State<_QuickActionCircleButton> createState() =>
-      _QuickActionCircleButtonState();
+  State<_TimeGreetingHero> createState() => _TimeGreetingHeroState();
 }
 
-class _QuickActionCircleButtonState extends State<_QuickActionCircleButton> {
-  bool _pressed = false;
+enum _DayPhase { morning, afternoon, evening, night }
+
+class _TimeGreetingHeroState extends State<_TimeGreetingHero>
+    with TickerProviderStateMixin {
+  late final AnimationController _ambientCtrl;
+  late final AnimationController _spinCtrl;
+  late final AnimationController _enterCtrl;
+
+  _DayPhase get _phase {
+    final hour = DateTime.now().hour;
+    if (hour >= 5 && hour < 12) return _DayPhase.morning;
+    if (hour >= 12 && hour < 17) return _DayPhase.afternoon;
+    if (hour >= 17 && hour < 21) return _DayPhase.evening;
+    return _DayPhase.night;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _ambientCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2800),
+    );
+    _spinCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 18),
+    );
+    _enterCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 520),
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (AppMotion.enabled(context)) {
+      _ambientCtrl.repeat(reverse: true);
+      _spinCtrl.repeat();
+      if (_enterCtrl.isDismissed) {
+        _enterCtrl.forward();
+      }
+    } else {
+      _ambientCtrl.stop();
+      _spinCtrl.stop();
+      _enterCtrl.value = 1.0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _ambientCtrl.dispose();
+    _spinCtrl.dispose();
+    _enterCtrl.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final motion = AppMotion.enabled(context);
-    final isPrimary = widget.spec.isPrimary;
-
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapDown: (_) => setState(() => _pressed = true),
-      onTapUp: (_) => setState(() => _pressed = false),
-      onTapCancel: () => setState(() => _pressed = false),
-      onTap: widget.spec.onTap,
-      child: AnimatedScale(
-        scale: (_pressed && motion) ? 0.93 : 1.0,
-        duration: motion ? const Duration(milliseconds: 120) : Duration.zero,
-        curve: Curves.easeOut,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 50,
-              height: 50,
-              decoration: BoxDecoration(
-                gradient: isPrimary ? AppColors.homeOrangeGradient : null,
-                color: isPrimary
-                    ? null
-                    : (widget.spec.iconBg ?? AppColors.homeCard),
-                shape: BoxShape.circle,
-                border: isPrimary
-                    ? null
-                    : Border.all(color: Colors.white, width: 1.4),
-                boxShadow: isPrimary
-                    ? [
-                        BoxShadow(
-                          color: AppColors.homeOrange.withValues(alpha: 0.28),
-                          blurRadius: 14,
-                          offset: const Offset(0, 6),
-                        ),
-                      ]
-                    : _kHomeCardShadow,
-              ),
-              alignment: Alignment.center,
-              child: AppLucideIcon(
-                widget.spec.icon,
-                size: 20,
-                color: isPrimary
-                    ? Colors.white
-                    : (widget.spec.iconColor ?? AppColors.homeInk),
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              widget.spec.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: AppTypography.meta.copyWith(
-                fontSize: 11,
-                fontWeight: isPrimary ? FontWeight.w600 : FontWeight.w500,
-                color: isPrimary
-                    ? AppColors.homeOrangeStrong
-                    : AppColors.homeInk,
-              ),
-            ),
-          ],
+    final phase = _phase;
+    final (greeting, accent, lineColor) = switch (phase) {
+      _DayPhase.morning => (
+          'Good Morning',
+          const Color(0xFFD97706),
+          const Color(0xFFF5B65A),
         ),
+      _DayPhase.afternoon => (
+          'Good Afternoon',
+          const Color(0xFFE56A1B),
+          const Color(0xFFF29D63),
+        ),
+      _DayPhase.evening => (
+          'Good Evening',
+          const Color(0xFFE56A1B),
+          const Color(0xFFF29D63),
+        ),
+      _DayPhase.night => (
+          'Good Night',
+          const Color(0xFF4338CA),
+          const Color(0xFF8B92E8),
+        ),
+    };
+
+    final displayName =
+        widget.userName.trim().isNotEmpty ? widget.userName.trim() : 'there';
+
+    final isSun = phase == _DayPhase.afternoon;
+
+    final hero = SizedBox(
+      width: double.infinity,
+      height: 118,
+      child: Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.centerLeft,
+        children: [
+          // Transparent warehouse & orange forklift illustration on the right.
+          Positioned(
+            right: -34,
+            bottom: -14,
+            width: 172,
+            child: IgnorePointer(
+              child: Image.asset(
+                'assets/images/hero_warehouse.png',
+                fit: BoxFit.contain,
+                alignment: Alignment.bottomRight,
+              ),
+            ),
+          ),
+
+          // Crisp open editorial greeting text directly on the warm peach backdrop.
+          Padding(
+            padding: const EdgeInsets.only(right: 140, top: 8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: AnimatedBuilder(
+                        animation: Listenable.merge([_ambientCtrl, _spinCtrl]),
+                        builder: (context, _) {
+                          final pulse = motion
+                              ? Curves.easeInOut.transform(_ambientCtrl.value)
+                              : 0.5;
+                          final floatY = motion ? (pulse - 0.5) * 2.0 : 0.0;
+                          final spinAngle = (motion && isSun)
+                              ? _spinCtrl.value * math.pi * 2
+                              : 0.0;
+                          final tiltAngle = (motion && !isSun)
+                              ? (pulse - 0.5) * 0.14
+                              : 0.0;
+
+                          return Transform.translate(
+                            offset: Offset(0, floatY),
+                            child: Transform.rotate(
+                              angle: isSun ? spinAngle : tiltAngle,
+                              child: CustomPaint(
+                                size: const Size.square(21),
+                                painter: _CelestialGlyphPainter(
+                                  phase: phase,
+                                  color: accent,
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 7),
+                    Text(
+                      greeting,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.cardTitle.copyWith(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: accent,
+                        letterSpacing: -0.1,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Container(
+                      width: 44,
+                      height: 1.2,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            lineColor,
+                            lineColor.withValues(alpha: 0.0),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Welcome back,',
+                  style: AppTypography.bodyMuted.copyWith(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w500,
+                    color: const Color(0xFF4B5563),
+                    height: 1.2,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  displayName,
+                  maxLines: 2,
+                  softWrap: true,
+                  style: AppTypography.screenTitle.copyWith(
+                    fontSize: 23,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.5,
+                    color: const Color(0xFF161B26),
+                    height: 1.15,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
+
+    if (!motion) return hero;
+    return AnimatedBuilder(
+      animation: _enterCtrl,
+      builder: (context, child) {
+        final t = Curves.easeOutCubic.transform(_enterCtrl.value);
+        return Opacity(
+          opacity: t,
+          child: Transform.translate(
+            offset: Offset(0, 10 * (1 - t)),
+            child: child,
+          ),
+        );
+      },
+      child: hero,
+    );
   }
+}
+
+class _CelestialGlyphPainter extends CustomPainter {
+  const _CelestialGlyphPainter({
+    required this.phase,
+    required this.color,
+  });
+
+  final _DayPhase phase;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final stroke = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.0
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final fill = Paint()
+      ..color = color.withValues(alpha: 0.22)
+      ..style = PaintingStyle.fill;
+    final solid = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill;
+
+    switch (phase) {
+      case _DayPhase.afternoon:
+        final c = Offset(w / 2, h / 2);
+        canvas.drawCircle(c, w * 0.22, fill);
+        canvas.drawCircle(c, w * 0.22, stroke);
+        for (var i = 0; i < 8; i++) {
+          final a = i * math.pi / 4;
+          final p1 = Offset(
+            c.dx + math.cos(a) * w * 0.34,
+            c.dy + math.sin(a) * w * 0.34,
+          );
+          final p2 = Offset(
+            c.dx + math.cos(a) * w * 0.44,
+            c.dy + math.sin(a) * w * 0.44,
+          );
+          canvas.drawLine(p1, p2, stroke);
+        }
+      case _DayPhase.morning:
+        final horizonY = h * 0.68;
+        final c = Offset(w / 2, horizonY);
+        canvas.drawArc(
+          Rect.fromCircle(center: c, radius: w * 0.24),
+          math.pi,
+          math.pi,
+          true,
+          fill,
+        );
+        canvas.drawArc(
+          Rect.fromCircle(center: c, radius: w * 0.24),
+          math.pi,
+          math.pi,
+          false,
+          stroke,
+        );
+        for (final deg in [-150.0, -120.0, -90.0, -60.0, -30.0]) {
+          final a = deg * math.pi / 180;
+          final p1 = Offset(
+            c.dx + math.cos(a) * w * 0.34,
+            c.dy + math.sin(a) * w * 0.34,
+          );
+          final p2 = Offset(
+            c.dx + math.cos(a) * w * 0.43,
+            c.dy + math.sin(a) * w * 0.43,
+          );
+          canvas.drawLine(p1, p2, stroke);
+        }
+        canvas.drawLine(
+          Offset(w * 0.14, horizonY),
+          Offset(w * 0.86, horizonY),
+          stroke,
+        );
+      case _DayPhase.evening:
+        final horizonY = h * 0.60;
+        final c = Offset(w / 2, horizonY);
+        canvas.drawArc(
+          Rect.fromCircle(center: c, radius: w * 0.24),
+          math.pi,
+          math.pi,
+          true,
+          fill,
+        );
+        canvas.drawArc(
+          Rect.fromCircle(center: c, radius: w * 0.24),
+          math.pi,
+          math.pi,
+          false,
+          stroke,
+        );
+        canvas.drawLine(
+          Offset(w * 0.14, horizonY),
+          Offset(w * 0.86, horizonY),
+          stroke,
+        );
+        canvas.drawLine(
+          Offset(w * 0.26, horizonY + h * 0.14),
+          Offset(w * 0.74, horizonY + h * 0.14),
+          stroke,
+        );
+        canvas.drawLine(
+          Offset(w * 0.36, horizonY + h * 0.26),
+          Offset(w * 0.64, horizonY + h * 0.26),
+          stroke,
+        );
+      case _DayPhase.night:
+        final outer = Path()
+          ..addOval(
+            Rect.fromCircle(center: Offset(w * 0.46, h * 0.54), radius: w * 0.32),
+          );
+        final cut = Path()
+          ..addOval(
+            Rect.fromCircle(center: Offset(w * 0.62, h * 0.42), radius: w * 0.28),
+          );
+        final moon = Path.combine(PathOperation.difference, outer, cut);
+        canvas.drawPath(moon, fill);
+        canvas.drawPath(moon, stroke);
+        canvas.drawCircle(Offset(w * 0.76, h * 0.26), w * 0.055, solid);
+        canvas.drawCircle(Offset(w * 0.84, h * 0.46), w * 0.038, solid);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _CelestialGlyphPainter oldDelegate) =>
+      oldDelegate.phase != phase || oldDelegate.color != color;
 }
 
 class _QuickOverviewGrid extends StatelessWidget {
@@ -3009,18 +2767,251 @@ class _StockBalanceCard extends StatelessWidget {
   }
 }
 
-class _AllItemsActivityCard extends StatelessWidget {
-  const _AllItemsActivityCard({
-    required this.items,
-    required this.onTapItem,
+Future<void> _showCustomerOpenDetailsSheet(
+  BuildContext context,
+  int customerId,
+  String customerName,
+) async {
+  final future = sl<GetDashboardCustomerOpenDetails>()(customerId);
+  var activeTab = 0; // 0 = Inward, 1 = Outward
+
+  await showWarehouseBottomSheet<void>(
+    context: context,
+    builder: (sheetContext) {
+      return StatefulBuilder(
+        builder: (context, setModalState) {
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              WarehouseSheetHeader(
+                title: customerName,
+                subtitle: 'Open inward & linked outward entries',
+                onClose: () => Navigator.of(sheetContext).maybePop(),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: _SheetTabPill(
+                      label: 'Inward',
+                      selected: activeTab == 0,
+                      onTap: () => setModalState(() => activeTab = 0),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _SheetTabPill(
+                      label: 'Outward',
+                      selected: activeTab == 1,
+                      onTap: () => setModalState(() => activeTab = 1),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Flexible(
+                child: FutureBuilder(
+                  future: future,
+                  builder: (context, snapshot) {
+                    if (!snapshot.hasData) {
+                      return const SizedBox(
+                        height: 150,
+                        child: Center(
+                          child: CircularProgressIndicator(
+                            color: AppColors.homeOrangeStrong,
+                          ),
+                        ),
+                      );
+                    }
+                    return snapshot.data!.fold(
+                      onFailure: (f) => Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: Text(f.message, style: AppTypography.meta),
+                      ),
+                      onSuccess: (details) {
+                        final rows = activeTab == 0
+                            ? details.inwards
+                            : details.outwards;
+                        if (rows.isEmpty) {
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 20),
+                            child: Center(
+                              child: Text(
+                                activeTab == 0
+                                    ? 'No open inward rows.'
+                                    : 'No linked outward rows.',
+                                style: AppTypography.meta,
+                              ),
+                            ),
+                          );
+                        }
+                        return SingleChildScrollView(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              for (var i = 0; i < rows.length; i++) ...[
+                                if (i > 0)
+                                  const Divider(
+                                    height: 14,
+                                    color: Color(0xFFF1F3F6),
+                                  ),
+                                Builder(
+                                  builder: (_) {
+                                    final r = rows[i];
+                                    final ref = (r['inwardNo'] ??
+                                            r['outwardNo'] ??
+                                            '')
+                                        .toString();
+                                    final date = formatDisplayDate(
+                                      (r['entryDate'] ?? '').toString(),
+                                    );
+                                    final item =
+                                        (r['itemName'] ?? '').toString();
+                                    final pcs = r['pcsQty'] ?? 0;
+                                    final netKg = r['netWeight'] ?? 0;
+                                    final remPcs = r['remainingPcs'];
+                                    final remKg = r['remainingNetKg'];
+                                    final linkedIn =
+                                        (r['inwardNos'] ?? '').toString();
+                                    return Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                item.isNotEmpty ? item : ref,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: AppTypography.cardTitle,
+                                              ),
+                                              const SizedBox(height: 2),
+                                              Text(
+                                                [
+                                                  if (ref.isNotEmpty) ref,
+                                                  if (date.isNotEmpty) date,
+                                                ].join(' · '),
+                                                style: AppTypography.recordId,
+                                              ),
+                                              if (activeTab == 1 &&
+                                                  linkedIn.isNotEmpty)
+                                                Text(
+                                                  'Inward: $linkedIn',
+                                                  style: AppTypography.meta
+                                                      .copyWith(fontSize: 10.5),
+                                                ),
+                                            ],
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.end,
+                                          children: [
+                                            Text(
+                                              '$pcs pcs · $netKg kg',
+                                              style: AppTypography.meta
+                                                  .copyWith(
+                                                fontWeight: FontWeight.w700,
+                                                color: AppColors.homeInk,
+                                              ),
+                                            ),
+                                            if (activeTab == 0 &&
+                                                remPcs != null)
+                                              Text(
+                                                'Rem: $remPcs p · ${remKg ?? 0} kg',
+                                                style: AppTypography.meta
+                                                    .copyWith(
+                                                  fontSize: 10.5,
+                                                  color: AppColors
+                                                      .homeOrangeStrong,
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                      ],
+                                    );
+                                  },
+                                ),
+                              ],
+                            ],
+                          ),
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          );
+        },
+      );
+    },
+  );
+}
+
+class _SheetTabPill extends StatelessWidget {
+  const _SheetTabPill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
   });
 
-  final List<DashboardItemSummary> items;
-  final ValueChanged<DashboardItemSummary> onTapItem;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final visible = items.take(8).toList();
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        height: 40,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected ? AppColors.homeInk : const Color(0xFFF3F4F6),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Text(
+          label,
+          style: AppTypography.button.copyWith(
+            fontSize: 12.5,
+            color: selected ? Colors.white : AppColors.homeMuted,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TodayPlatingUsedCard extends StatefulWidget {
+  const _TodayPlatingUsedCard({required this.items});
+
+  final List<TodayPlatingUsedItem> items;
+
+  @override
+  State<_TodayPlatingUsedCard> createState() => _TodayPlatingUsedCardState();
+}
+
+class _TodayPlatingUsedCardState extends State<_TodayPlatingUsedCard> {
+  bool _expanded = false;
+
+  static String _fmtGm(double gm) {
+    if (gm == gm.roundToDouble()) return '${gm.toInt()} gm';
+    return '${gm.toStringAsFixed(gm < 1 ? 3 : 2)} gm';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hasMore = widget.items.length > 2;
+    final visible =
+        _expanded ? widget.items : widget.items.take(2).toList();
+
     return WarehouseCard(
       color: AppColors.homeCard,
       boxShadow: _kHomeCardShadow,
@@ -3031,9 +3022,26 @@ class _AllItemsActivityCard extends StatelessWidget {
         children: [
           Row(
             children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFCCFBF1),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                alignment: Alignment.center,
+                child: const AppLucideIcon(
+                  LucideGlyph.zap,
+                  size: 16,
+                  color: Color(0xFF0F766E),
+                ),
+              ),
+              const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Item Activity',
+                  "Today's Plating Used",
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: AppTypography.sectionTitle.copyWith(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
@@ -3041,13 +3049,24 @@ class _AllItemsActivityCard extends StatelessWidget {
                   ),
                 ),
               ),
-              Text(
-                '${items.length} items',
-                style: AppTypography.meta.copyWith(
-                  fontSize: 11.5,
-                  color: AppColors.homeMuted,
+              if (hasMore)
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => setState(() => _expanded = !_expanded),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 4,
+                    ),
+                    child: Text(
+                      _expanded ? 'Show less' : 'More (${widget.items.length - 2})',
+                      style: AppTypography.badge.copyWith(
+                        fontSize: 11.5,
+                        color: AppColors.homeOrangeStrong,
+                      ),
+                    ),
+                  ),
                 ),
-              ),
             ],
           ),
           const SizedBox(height: 12),
@@ -3061,62 +3080,179 @@ class _AllItemsActivityCard extends StatelessWidget {
                   color: Color(0xFFF1F2F4),
                 ),
               ),
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        visible[i].metalItemName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.cardTitle.copyWith(
+                          fontSize: 13,
+                          color: AppColors.homeInk,
+                        ),
+                      ),
+                      if (visible[i].process.isNotEmpty)
+                        Text(
+                          visible[i].process,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.meta.copyWith(
+                            fontSize: 11,
+                            color: AppColors.homeMuted,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFCCFBF1),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    _fmtGm(visible[i].totalGm),
+                    style: AppTypography.badge.copyWith(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: const Color(0xFF0F766E),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _OpenInwardCustomersCard extends StatelessWidget {
+  const _OpenInwardCustomersCard({
+    required this.customers,
+    required this.onTapCustomer,
+  });
+
+  final List<OpenInwardCustomerItem> customers;
+  final ValueChanged<OpenInwardCustomerItem> onTapCustomer;
+
+  @override
+  Widget build(BuildContext context) {
+    return WarehouseCard(
+      color: AppColors.homeCard,
+      boxShadow: _kHomeCardShadow,
+      radius: 22,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: AppColors.homeOrangeTint,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                alignment: Alignment.center,
+                child: const AppLucideIcon(
+                  LucideGlyph.users,
+                  size: 16,
+                  color: AppColors.homeOrangeStrong,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Open Inward Customers',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.sectionTitle.copyWith(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.homeInk,
+                  ),
+                ),
+              ),
+              Text(
+                '${customers.length} parties',
+                style: AppTypography.meta.copyWith(
+                  fontSize: 11.5,
+                  color: AppColors.homeMuted,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          for (var i = 0; i < customers.length; i++) ...[
+            if (i > 0)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 8),
+                child: Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: Color(0xFFF1F2F4),
+                ),
+              ),
             InkWell(
-              borderRadius: BorderRadius.circular(10),
-              onTap: () => onTapItem(visible[i]),
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => onTapCustomer(customers[i]),
               child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 2),
+                padding: const EdgeInsets.symmetric(vertical: 3),
                 child: Row(
                   children: [
-                    Container(
-                      width: 34,
-                      height: 34,
-                      decoration: const BoxDecoration(
-                        color: AppColors.homeSoftSurface,
-                        shape: BoxShape.circle,
-                      ),
-                      alignment: Alignment.center,
-                      child: const AppLucideIcon(
-                        LucideGlyph.package2,
-                        size: 16,
-                        color: AppColors.homeOrangeStrong,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            visible[i].name,
+                            customers[i].customerName,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: AppTypography.cardTitle.copyWith(
-                              fontSize: 12.5,
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
                               color: AppColors.homeInk,
                             ),
                           ),
+                          const SizedBox(height: 2),
                           Text(
-                            visible[i].itemType.toUpperCase(),
+                            '${customers[i].voucherCount} voucher${customers[i].voucherCount == 1 ? '' : 's'} · Rem ${customers[i].remainingPcs}p / ${customers[i].remainingNetKg.toStringAsFixed(2)}kg',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: AppTypography.meta.copyWith(
-                              fontSize: 10,
+                              fontSize: 11,
                               color: AppColors.homeMuted,
                             ),
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 8),
                     _MiniMetricPill(
-                      label: 'IN ${visible[i].inwardCount}',
-                      bg: AppColors.homeOrangeTint,
-                      fg: AppColors.homeOrangeStrong,
+                      label: customers[i].status.toUpperCase(),
+                      bg: customers[i].status == 'partial'
+                          ? AppColors.infoTint
+                          : AppColors.homeOrangeTint,
+                      fg: customers[i].status == 'partial'
+                          ? AppColors.info
+                          : AppColors.homeOrangeStrong,
                     ),
                     const SizedBox(width: 4),
-                    _MiniMetricPill(
-                      label: 'OUT ${visible[i].outwardCount}',
-                      bg: AppColors.homeSoftSurface,
-                      fg: AppColors.homeInk,
+                    const AppLucideIcon(
+                      LucideGlyph.chevronRight,
+                      size: 16,
+                      color: AppColors.homeMuted,
                     ),
                   ],
                 ),
@@ -3436,96 +3572,6 @@ class _HomeAnimatedBodyState extends State<_HomeAnimatedBody>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: animatedChildren,
-    );
-  }
-}
-
-class _NotificationAvatarRow extends StatelessWidget {
-  const _NotificationAvatarRow({
-    required this.icon,
-    required this.avatarBg,
-    required this.avatarFg,
-    required this.title,
-    required this.count,
-    this.onTap,
-  });
-
-  final LucideGlyph icon;
-  final Color avatarBg;
-  final Color avatarFg;
-  final String title;
-  final String count;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x0A111827),
-              blurRadius: 10,
-              offset: Offset(0, 3),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: avatarBg,
-                shape: BoxShape.circle,
-              ),
-              alignment: Alignment.center,
-              child: AppLucideIcon(icon, size: 19, color: avatarFg),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.cardTitle.copyWith(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.homeInk,
-                ),
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: avatarBg,
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: Text(
-                count,
-                style: AppTypography.badge.copyWith(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                  color: avatarFg,
-                ),
-              ),
-            ),
-            if (onTap != null) ...[
-              const SizedBox(width: 6),
-              const AppLucideIcon(
-                LucideGlyph.chevronRight,
-                size: 16,
-                color: AppColors.homeMuted,
-              ),
-            ],
-          ],
-        ),
-      ),
     );
   }
 }

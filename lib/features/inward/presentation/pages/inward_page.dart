@@ -27,10 +27,12 @@ class InwardPage extends StatefulWidget {
     super.key,
     required this.hubName,
     required this.onDataMutated,
+    this.onOpenProfile,
   });
 
   final String hubName;
   final VoidCallback onDataMutated;
+  final VoidCallback? onOpenProfile;
 
   @override
   State<InwardPage> createState() => _InwardPageState();
@@ -203,6 +205,7 @@ class _InwardPageState extends State<InwardPage> {
                 title: 'Inward receipts',
                 subtitle:
                     '${state.pendingCount} pending · ${state.partialCount} partial · ${widget.hubName}',
+                onOpenProfile: widget.onOpenProfile,
                 onLogoTap: () =>
                     context.read<InwardBloc>().add(const InwardReceiptsLoaded()),
               ),

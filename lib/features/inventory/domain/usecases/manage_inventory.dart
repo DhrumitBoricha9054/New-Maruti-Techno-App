@@ -73,14 +73,35 @@ class AdjustInventoryStock
   }
 }
 
+class InventoryHistoryParams extends Equatable {
+  const InventoryHistoryParams({
+    required this.itemId,
+    this.from,
+    this.to,
+  });
+
+  final int itemId;
+  final String? from;
+  final String? to;
+
+  @override
+  List<Object?> get props => [itemId, from, to];
+}
+
 class GetInventoryHistoryDetail
-    implements UseCase<InventoryStockHistoryDetail, int> {
+    implements UseCase<InventoryStockHistoryDetail, InventoryHistoryParams> {
   const GetInventoryHistoryDetail(this._repository);
 
   final InventoryRepository _repository;
 
   @override
-  Future<Result<InventoryStockHistoryDetail>> call(int itemId) {
-    return _repository.getHistoryDetail(itemId);
+  Future<Result<InventoryStockHistoryDetail>> call(
+    InventoryHistoryParams params,
+  ) {
+    return _repository.getHistoryDetail(
+      params.itemId,
+      from: params.from,
+      to: params.to,
+    );
   }
 }

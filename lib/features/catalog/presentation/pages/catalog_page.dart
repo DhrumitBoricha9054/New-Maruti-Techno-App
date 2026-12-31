@@ -26,10 +26,12 @@ class CatalogPage extends StatefulWidget {
     super.key,
     required this.hubName,
     required this.onDataMutated,
+    this.onOpenProfile,
   });
 
   final String hubName;
   final VoidCallback onDataMutated;
+  final VoidCallback? onOpenProfile;
 
   @override
   State<CatalogPage> createState() => _CatalogPageState();
@@ -152,6 +154,7 @@ class _CatalogPageState extends State<CatalogPage> {
               WarehouseTabHeader(
                 title: 'Item catalog',
                 subtitle: '${state.items.length} items · ${widget.hubName}',
+                onOpenProfile: widget.onOpenProfile,
                 onLogoTap: () =>
                     context.read<CatalogBloc>().add(const CatalogItemsLoaded()),
               ),

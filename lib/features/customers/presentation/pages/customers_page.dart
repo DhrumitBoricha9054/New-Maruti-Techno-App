@@ -24,9 +24,11 @@ class CustomersPage extends StatefulWidget {
   const CustomersPage({
     super.key,
     required this.onDataMutated,
+    this.onOpenProfile,
   });
 
   final VoidCallback onDataMutated;
+  final VoidCallback? onOpenProfile;
 
   @override
   State<CustomersPage> createState() => _CustomersPageState();
@@ -103,6 +105,7 @@ class _CustomersPageState extends State<CustomersPage> {
                       title: 'Parties',
                       subtitle:
                           '${state.customers.length} parties · Customer & Supplier',
+                      onOpenProfile: widget.onOpenProfile,
                     ),
                     Expanded(
                       child: RefreshIndicator(

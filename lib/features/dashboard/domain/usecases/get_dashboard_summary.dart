@@ -24,3 +24,15 @@ class GetDashboardItemDrilldown
     return _repository.getItemDrilldown(itemId);
   }
 }
+
+class GetDashboardCustomerOpenDetails
+    implements UseCase<CustomerOpenDetails, int> {
+  const GetDashboardCustomerOpenDetails(this._repository);
+
+  final DashboardRepository _repository;
+
+  @override
+  Future<Result<CustomerOpenDetails>> call(int customerId) {
+    return _repository.getCustomerOpenDetails(customerId);
+  }
+}

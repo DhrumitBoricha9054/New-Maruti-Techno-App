@@ -28,4 +28,16 @@ class DashboardRepositoryImpl implements DashboardRepository {
       return FailureResult(mapExceptionToFailure(e));
     }
   }
+
+  @override
+  Future<Result<CustomerOpenDetails>> getCustomerOpenDetails(
+    int customerId,
+  ) async {
+    try {
+      final details = await _remoteDataSource.getCustomerOpenDetails(customerId);
+      return Success(details);
+    } catch (e) {
+      return FailureResult(mapExceptionToFailure(e));
+    }
+  }
 }

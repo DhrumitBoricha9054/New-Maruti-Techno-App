@@ -8,6 +8,7 @@ class InventoryStockItemModel {
     required this.itemType,
     required this.unitFormat,
     required this.stockQty,
+    this.isSystem = false,
     required this.txCount,
     required this.lastMovedAt,
   });
@@ -17,16 +18,20 @@ class InventoryStockItemModel {
   final ItemType itemType;
   final String unitFormat;
   final double stockQty;
+  final bool isSystem;
   final int txCount;
   final String lastMovedAt;
 
   factory InventoryStockItemModel.fromJson(Map<String, dynamic> json) {
+    final rawSys = json['isSystem'] ?? json['is_system'];
+    final isSys = rawSys == true || rawSys == 1 || rawSys?.toString() == 'true';
     return InventoryStockItemModel(
       id: _asInt(json['id'] ?? json['itemId']),
       name: (json['name'] ?? json['itemName'] ?? '').toString(),
       itemType: ItemTypeX.fromApi(json['itemType']?.toString()),
       unitFormat: (json['unitFormat'] ?? 'PCS').toString(),
       stockQty: _asDouble(json['stockQty']),
+      isSystem: isSys,
       txCount: _asInt(json['txCount']),
       lastMovedAt: (json['lastMovedAt'] ?? '').toString(),
     );
@@ -39,6 +44,7 @@ class InventoryStockItemModel {
       itemType: itemType,
       unitFormat: unitFormat,
       stockQty: stockQty,
+      isSystem: isSystem,
       txCount: txCount,
       lastMovedAt: lastMovedAt,
     );
@@ -185,15 +191,21 @@ class InventoryStockHistoryDetailModel {
   const InventoryStockHistoryDetailModel({
     required this.history,
     required this.batches,
+    this.dateWiseUsage = const [],
+    this.dateWiseTotal = const DateWiseUsageTotal(),
   });
 
   final List<InventoryHistoryEntryModel> history;
   final List<InventoryStockBatchModel> batches;
+  final List<DateWiseUsageItem> dateWiseUsage;
+  final DateWiseUsageTotal dateWiseTotal;
 
   InventoryStockHistoryDetail toEntity() {
     return InventoryStockHistoryDetail(
       history: history.map((e) => e.toEntity()).toList(),
       batches: batches.map((e) => e.toEntity()).toList(),
+      dateWiseUsage: dateWiseUsage,
+      dateWiseTotal: dateWiseTotal,
     );
   }
 }

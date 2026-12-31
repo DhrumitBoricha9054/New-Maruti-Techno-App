@@ -5,6 +5,7 @@ import 'package:flutter_application_1/core/theme/app_colors.dart';
 import 'package:flutter_application_1/core/theme/app_spacing.dart';
 import 'package:flutter_application_1/core/theme/app_typography.dart';
 import 'package:flutter_application_1/core/utils/date_formatters.dart';
+import 'package:flutter_application_1/core/widgets/app_buttons.dart';
 import 'package:flutter_application_1/core/widgets/state_cards.dart';
 import 'package:flutter_application_1/core/widgets/status_pill.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_card.dart';
@@ -15,7 +16,9 @@ import 'package:flutter_application_1/features/history/presentation/bloc/history
 
 /// Admin-only audit history screen (`/api/history`).
 class HistoryPage extends StatefulWidget {
-  const HistoryPage({super.key});
+  const HistoryPage({super.key, this.onOpenProfile});
+
+  final VoidCallback? onOpenProfile;
 
   @override
   State<HistoryPage> createState() => _HistoryPageState();
@@ -35,6 +38,9 @@ class _HistoryPageState extends State<HistoryPage> {
     'pi',
     'inventory',
     'employees',
+    'report',
+    'share',
+    'backup',
   ];
 
   @override
@@ -68,7 +74,10 @@ class _HistoryPageState extends State<HistoryPage> {
                 children: [
                   WarehouseSubPageHeader(
                     title: 'User History',
-                    subtitle: '${state.logs.length} audit events',
+                    subtitle: state.total > state.logs.length
+                        ? '${state.logs.length} of ${state.total} audit events'
+                        : '${state.logs.length} audit events',
+                    onOpenProfile: widget.onOpenProfile,
                   ),
                   Expanded(
                     child: RefreshIndicator(
@@ -155,12 +164,20 @@ class _HistoryPageState extends State<HistoryPage> {
                                           const SizedBox(width: 6),
                                           StatusPill(
                                             label: log.action,
-                                            tone: log.action == 'delete'
+                                            tone: (log.action == 'delete' ||
+                                                    log.action == 'reset')
                                                 ? StatusTone.critical
-                                                : (log.action == 'login' ||
-                                                        log.action == 'logout'
-                                                    ? StatusTone.info
-                                                    : StatusTone.success),
+                                                : (log.action == 'restore'
+                                                    ? StatusTone.warning
+                                                    : (log.action == 'login' ||
+                                                            log.action ==
+                                                                'logout' ||
+                                                            log.action ==
+                                                                'export' ||
+                                                            log.action ==
+                                                                'share'
+                                                        ? StatusTone.info
+                                                        : StatusTone.success)),
                                           ),
                                         ],
                                       ),
@@ -193,6 +210,20 @@ class _HistoryPageState extends State<HistoryPage> {
                                 ),
                               ),
                             ),
+                            if (state.hasMore)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: SecondaryActionButton(
+                                  label: state.loadingMore
+                                      ? 'Loading...'
+                                      : 'Load more (${state.total - state.logs.length} left)',
+                                  onPressed: state.loadingMore
+                                      ? null
+                                      : () => context
+                                          .read<HistoryBloc>()
+                                          .add(const HistoryLoadMoreRequested()),
+                                ),
+                              ),
                         ],
                       ),
                     ),
