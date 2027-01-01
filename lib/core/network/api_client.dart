@@ -46,7 +46,9 @@ class ApiClient {
           final path = error.requestOptions.path;
           if (status == 401 &&
               path != '/api/auth/login' &&
-              path != '/api/auth/mobile/login') {
+              path != '/api/auth/mobile/login' &&
+              path != '/api/auth/mobile/pin/verify' &&
+              path != '/api/auth/mobile/pin') {
             try {
               await _tokenStorage.clearToken();
             } catch (_) {}
@@ -196,7 +198,18 @@ class ApiClient {
           }
         }
       }
-      if (base != null && base.isNotEmpty) return base;
+      if (base != null && base.isNotEmpty) {
+        final attemptsLeft = data['attemptsLeft'];
+        if (statusCode == 401 &&
+            attemptsLeft != null &&
+            !base.toLowerCase().contains('attempt')) {
+          final n = int.tryParse(attemptsLeft.toString());
+          if (n != null) {
+            return '$base ($n attempt${n == 1 ? '' : 's'} left)';
+          }
+        }
+        return base;
+      }
     }
 
     return switch (statusCode) {

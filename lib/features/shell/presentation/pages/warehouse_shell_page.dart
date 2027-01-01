@@ -238,11 +238,16 @@ class _WarehouseShellViewState extends State<_WarehouseShellView>
     try {
       final changed = await sl<SyncVersionService>().detectChangedModules();
       if (!mounted || changed.isEmpty) return;
+      final itemsChanged =
+          changed.contains('items') || changed.contains('item');
+      final customersChanged =
+          changed.contains('customers') || changed.contains('customer');
+
       if (widget.session.hasAccess(PageAccessKey.dashboard) &&
           (changed.contains('inward') ||
               changed.contains('outward') ||
-              changed.contains('item') ||
-              changed.contains('customer') ||
+              itemsChanged ||
+              customersChanged ||
               changed.contains('pi') ||
               changed.contains('employees'))) {
         context.read<DashboardBloc>().add(const DashboardLoaded());
@@ -255,11 +260,10 @@ class _WarehouseShellViewState extends State<_WarehouseShellView>
           widget.session.hasAccess(PageAccessKey.outward)) {
         context.read<OutwardBloc>().add(const OutwardOrdersLoaded());
       }
-      if (changed.contains('item') &&
-          widget.session.hasAccess(PageAccessKey.item)) {
+      if (itemsChanged && widget.session.hasAccess(PageAccessKey.item)) {
         context.read<CatalogBloc>().add(const CatalogItemsLoaded());
       }
-      if (changed.contains('customer') &&
+      if (customersChanged &&
           widget.session.hasAccess(PageAccessKey.customer)) {
         context.read<CustomerBloc>().add(const CustomersLoaded());
       }

@@ -118,47 +118,75 @@ class _CatalogPageState extends State<CatalogPage> {
 
   @override
   Widget build(BuildContext context) {
-    return MultiBlocListener(
-      listeners: [
-        BlocListener<CatalogBloc, CatalogState>(
-          listenWhen: (prev, curr) => prev.bannerTick != curr.bannerTick,
-          listener: (context, state) {
-            if (state.bannerTitle != null) {
-              showWarehouseSuccessBanner(
-                context,
-                title: state.bannerTitle!,
-                subtitle: 'Items synced',
-              );
-              widget.onDataMutated();
-            }
-          },
-        ),
-        BlocListener<CatalogBloc, CatalogState>(
-          listenWhen: (prev, curr) => prev.errorTick != curr.errorTick,
-          listener: (context, state) {
-            if (state.errorMessage != null) {
-              showWarehouseAlertBanner(
-                context,
-                title: 'Item Error',
-                subtitle: state.errorMessage!,
-              );
-            }
-          },
-        ),
-      ],
-      child: BlocBuilder<CatalogBloc, CatalogState>(
-        builder: (context, state) {
-          final filtered = state.filteredItems;
+    final isPushed = !(ModalRoute.of(context)?.isFirst ?? true);
 
-          return Column(
-            children: [
-              WarehouseTabHeader(
-                title: 'Item catalog',
-                subtitle: '${state.items.length} items · ${widget.hubName}',
-                onOpenProfile: widget.onOpenProfile,
-                onLogoTap: () =>
-                    context.read<CatalogBloc>().add(const CatalogItemsLoaded()),
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      floatingActionButton: isPushed
+          ? Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: FloatingActionButton(
+                backgroundColor: AppColors.accentOrange,
+                foregroundColor: Colors.white,
+                elevation: 4,
+                onPressed: () => showAddSkuSheet(context),
+                child: const AppLucideIcon(
+                  LucideGlyph.plus,
+                  size: 22,
+                  color: Colors.white,
+                ),
               ),
+            )
+          : null,
+      body: MultiBlocListener(
+        listeners: [
+          BlocListener<CatalogBloc, CatalogState>(
+            listenWhen: (prev, curr) => prev.bannerTick != curr.bannerTick,
+            listener: (context, state) {
+              if (state.bannerTitle != null) {
+                showWarehouseSuccessBanner(
+                  context,
+                  title: state.bannerTitle!,
+                  subtitle: 'Items synced',
+                );
+                widget.onDataMutated();
+              }
+            },
+          ),
+          BlocListener<CatalogBloc, CatalogState>(
+            listenWhen: (prev, curr) => prev.errorTick != curr.errorTick,
+            listener: (context, state) {
+              if (state.errorMessage != null) {
+                showWarehouseAlertBanner(
+                  context,
+                  title: 'Item Error',
+                  subtitle: state.errorMessage!,
+                );
+              }
+            },
+          ),
+        ],
+        child: BlocBuilder<CatalogBloc, CatalogState>(
+          builder: (context, state) {
+            final filtered = state.filteredItems;
+
+            return Column(
+              children: [
+                if (isPushed)
+                  WarehouseSubPageHeader(
+                    title: 'Item catalog',
+                    subtitle: '${state.items.length} items · ${widget.hubName}',
+                    onOpenProfile: widget.onOpenProfile,
+                  )
+                else
+                  WarehouseTabHeader(
+                    title: 'Item catalog',
+                    subtitle: '${state.items.length} items · ${widget.hubName}',
+                    onOpenProfile: widget.onOpenProfile,
+                    onLogoTap: () => context
+                        .read<CatalogBloc>()
+                        .add(const CatalogItemsLoaded()),
+                  ),
               Expanded(
                 child: RefreshIndicator(
                   color: AppColors.primary,
@@ -329,6 +357,7 @@ class _CatalogPageState extends State<CatalogPage> {
             ],
           );
         },
+      ),
       ),
     );
   }

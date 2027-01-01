@@ -51,6 +51,7 @@ enum _PinStep { verifyOld, enterNew, confirmNew, unlock, disableConfirm }
 class _PinLockPageState extends State<PinLockPage>
     with SingleTickerProviderStateMixin {
   static const int _pinLength = 4;
+  static const int _maxAttempts = 5;
 
   late _PinStep _step;
   late final AnimationController _shakeCtrl;
@@ -60,6 +61,7 @@ class _PinLockPageState extends State<PinLockPage>
   String? _errorText;
   bool _busy = false;
   bool _isLocked = false;
+  int _wrongAttempts = 0;
   bool _bioAvailable = false;
   bool _enableBiometric = false;
   bool _autoPromptedBio = false;
@@ -195,6 +197,164 @@ class _PinLockPageState extends State<PinLockPage>
     });
   }
 
+  Future<void> _showPinExceededDialog(String backendMessage) async {
+    if (!mounted) return;
+    final allowMotion = AppMotion.enabled(context);
+
+    await showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      barrierLabel: 'PIN Attempts Exceeded',
+      barrierColor: Colors.black.withValues(alpha: 0.42),
+      transitionDuration:
+          allowMotion ? const Duration(milliseconds: 260) : Duration.zero,
+      pageBuilder: (dialogContext, _, _) => PopScope(
+        canPop: false,
+        child: Center(
+          child: Material(
+            color: Colors.transparent,
+            child: Container(
+              width: 324,
+              margin: const EdgeInsets.symmetric(horizontal: 24),
+              padding: const EdgeInsets.fromLTRB(22, 24, 22, 20),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(26),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF111827).withValues(alpha: 0.18),
+                    blurRadius: 32,
+                    offset: const Offset(0, 14),
+                  ),
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CircleAvatar(
+                    radius: 26,
+                    backgroundColor: const Color(0xFFFFF1E6),
+                    child: const AppLucideIcon(
+                      LucideGlyph.lock,
+                      size: 24,
+                      color: AppColors.accentOrange,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    'Too Many Wrong PINs',
+                    style: AppTypography.sectionTitle.copyWith(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.homeInk,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Please sign in with your username & password, or reset your PIN if you forgot it.',
+                    textAlign: TextAlign.center,
+                    style: AppTypography.bodyMuted.copyWith(
+                      fontSize: 13,
+                      height: 1.45,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: SecondaryActionButton(
+                          height: 46,
+                          label: 'Forgot PIN',
+                          onPressed: () {
+                            Navigator.of(dialogContext).pop();
+                            _showResetPinWithPasswordDialog();
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: PrimaryActionButton(
+                          height: 46,
+                          label: 'Sign In',
+                          onPressed: () {
+                            Navigator.of(dialogContext).pop();
+                            if (widget.onForgotPin != null) {
+                              widget.onForgotPin!();
+                            } else {
+                              widget.onSessionExpired?.call();
+                            }
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+      transitionBuilder: (_, anim, _, child) {
+        if (!allowMotion) return child;
+        final curved = CurvedAnimation(
+          parent: anim,
+          curve: Curves.easeOutBack,
+          reverseCurve: Curves.easeIn,
+        );
+        return FadeTransition(
+          opacity: anim,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.88, end: 1.0).animate(curved),
+            child: child,
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _showResetPinWithPasswordDialog() async {
+    if (!mounted) return;
+    final resetOk = await showGeneralDialog<bool>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Reset PIN',
+      barrierColor: Colors.black.withValues(alpha: 0.42),
+      transitionDuration: const Duration(milliseconds: 240),
+      pageBuilder: (_, _, _) => _ResetPinPasswordDialog(
+        pinService: widget.pinService,
+      ),
+    );
+    if (resetOk == true && mounted) {
+      setState(() {
+        _wrongAttempts = 0;
+        _isLocked = false;
+        _busy = false;
+        _digits = '';
+        _errorText = null;
+        _step = _PinStep.enterNew;
+      });
+    }
+  }
+
+  Future<void> _handleWrongPin(String serverMessage) async {
+    _wrongAttempts++;
+    final remaining = _maxAttempts - _wrongAttempts;
+    if (remaining <= 0) {
+      _triggerError(
+        'Too many wrong PIN attempts.',
+        lock: true,
+      );
+      await _showPinExceededDialog(serverMessage);
+      return;
+    }
+    final hasAttemptInfo = serverMessage.toLowerCase().contains('attempt') ||
+        RegExp(r'\d').hasMatch(serverMessage);
+    final displayMsg = hasAttemptInfo
+        ? serverMessage
+        : 'Wrong PIN. $remaining attempt${remaining == 1 ? '' : 's'} left.';
+    _triggerError(displayMsg);
+  }
+
   Future<void> _submitPin(String pin) async {
     switch (_step) {
       case _PinStep.unlock:
@@ -202,15 +362,17 @@ class _PinLockPageState extends State<PinLockPage>
         if (!mounted) return;
         switch (res) {
           case PinVerifySuccess():
+            _wrongAttempts = 0;
             HapticFeedback.mediumImpact();
             widget.onSuccess();
           case PinVerifyWrong(:final message):
-            _triggerError(message);
+            await _handleWrongPin(message);
           case PinVerifyLocked(:final message):
             _triggerError(message, lock: true);
+            await _showPinExceededDialog(message);
           case PinVerifyRateLimited(:final message):
             _triggerError(message, lock: true);
-            widget.onForgotPin?.call();
+            await _showPinExceededDialog(message);
           case PinVerifySessionExpired():
             setState(() => _busy = false);
             widget.onSessionExpired?.call();
@@ -223,6 +385,7 @@ class _PinLockPageState extends State<PinLockPage>
         if (!mounted) return;
         switch (res) {
           case PinVerifySuccess():
+            _wrongAttempts = 0;
             setState(() {
               _step = _PinStep.enterNew;
               _digits = '';
@@ -230,12 +393,13 @@ class _PinLockPageState extends State<PinLockPage>
               _busy = false;
             });
           case PinVerifyWrong(:final message):
-            _triggerError(message);
+            await _handleWrongPin(message);
           case PinVerifyLocked(:final message):
             _triggerError(message, lock: true);
+            await _showPinExceededDialog(message);
           case PinVerifyRateLimited(:final message):
             _triggerError(message, lock: true);
-            widget.onForgotPin?.call();
+            await _showPinExceededDialog(message);
           case PinVerifySessionExpired():
             setState(() => _busy = false);
             widget.onSessionExpired?.call();
@@ -998,4 +1162,140 @@ class _BackspaceKeycapPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _BackspaceKeycapPainter old) =>
       old.color != color;
+}
+
+class _ResetPinPasswordDialog extends StatefulWidget {
+  const _ResetPinPasswordDialog({required this.pinService});
+
+  final PinLockService pinService;
+
+  @override
+  State<_ResetPinPasswordDialog> createState() =>
+      _ResetPinPasswordDialogState();
+}
+
+class _ResetPinPasswordDialogState extends State<_ResetPinPasswordDialog> {
+  final _passwordCtrl = TextEditingController();
+  bool _obscure = true;
+  bool _submitting = false;
+  String? _errorMsg;
+
+  @override
+  void dispose() {
+    _passwordCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final pwd = _passwordCtrl.text.trim();
+    if (pwd.isEmpty) {
+      setState(() => _errorMsg = 'Enter your password');
+      return;
+    }
+    setState(() {
+      _submitting = true;
+      _errorMsg = null;
+    });
+    try {
+      await widget.pinService.disablePin(password: pwd);
+      if (!mounted) return;
+      Navigator.of(context).pop(true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _submitting = false;
+        _errorMsg = e.toString().replaceFirst('Exception: ', '');
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    return Center(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(24, 24, 24, 24 + bottomInset),
+        child: Material(
+          color: Colors.transparent,
+          child: Container(
+            width: 324,
+            padding: const EdgeInsets.fromLTRB(22, 22, 22, 20),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(26),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF111827).withValues(alpha: 0.18),
+                  blurRadius: 32,
+                  offset: const Offset(0, 14),
+                ),
+              ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Reset Quick PIN',
+                  style: AppTypography.sectionTitle.copyWith(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.homeInk,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Enter your account password to clear the old PIN and set a new one.',
+                  style: AppTypography.bodyMuted.copyWith(fontSize: 12.5),
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: _passwordCtrl,
+                  obscureText: _obscure,
+                  autofocus: true,
+                  decoration: InputDecoration(
+                    filled: true,
+                    fillColor: AppColors.background,
+                    hintText: 'Account password',
+                    errorText: _errorMsg,
+                    suffixIcon: IconButton(
+                      onPressed: () => setState(() => _obscure = !_obscure),
+                      icon: AppLucideIcon(
+                        _obscure ? LucideGlyph.eye : LucideGlyph.eyeOff,
+                        size: 18,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SecondaryActionButton(
+                        height: 44,
+                        label: 'Cancel',
+                        onPressed: _submitting
+                            ? null
+                            : () => Navigator.of(context).pop(false),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: PrimaryActionButton(
+                        height: 44,
+                        label: 'Reset PIN',
+                        isLoading: _submitting,
+                        onPressed: _submitting ? null : _submit,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

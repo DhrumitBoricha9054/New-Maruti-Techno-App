@@ -145,7 +145,31 @@ class RemotePinLockService implements PinLockService {
           user: rawUser is Map ? Map<String, dynamic>.from(rawUser) : null,
         );
       }
-      return const PinVerifyWrong(message: 'Wrong PIN. Please try again.');
+      final attemptsLeft = int.tryParse('${json['attemptsLeft'] ?? ''}');
+      final serverMsg =
+          (json['error'] ?? json['message'] ?? '').toString().trim();
+      if (json['locked'] == true ||
+          json['pinLocked'] == true ||
+          (attemptsLeft != null && attemptsLeft <= 0)) {
+        return PinVerifyLocked(
+          message: serverMsg.isNotEmpty
+              ? serverMsg
+              : 'Too many wrong PIN attempts.',
+        );
+      }
+      if (attemptsLeft != null) {
+        return PinVerifyWrong(
+          message: serverMsg.isNotEmpty &&
+                  serverMsg.toLowerCase().contains('attempt')
+              ? serverMsg
+              : 'Wrong PIN. $attemptsLeft attempt${attemptsLeft == 1 ? '' : 's'} left.',
+        );
+      }
+      return PinVerifyWrong(
+        message: serverMsg.isNotEmpty
+            ? serverMsg
+            : 'Wrong PIN. Please try again.',
+      );
     } on PinLockedException catch (e) {
       return PinVerifyLocked(
         message: e.message.isNotEmpty

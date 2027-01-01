@@ -234,7 +234,7 @@ class _PinLockGateState extends State<_PinLockGate>
         session: widget.session,
       ),
     };
-
+ 
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 340),
       switchInCurve: Curves.easeOutCubic,
