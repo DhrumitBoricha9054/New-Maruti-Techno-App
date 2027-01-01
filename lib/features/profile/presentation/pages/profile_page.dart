@@ -202,7 +202,6 @@ class _ProfilePageState extends State<ProfilePage>
   @override
   Widget build(BuildContext context) {
     final session = widget.session;
-    final summary = widget.summary;
     final topInset = MediaQuery.paddingOf(context).top;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     final muted = widget.soundService.isMuted;
@@ -238,8 +237,8 @@ class _ProfilePageState extends State<ProfilePage>
           widget.onOpenEmployees != null)
         _ProfileMenuItemSpec(
           icon: LucideGlyph.users,
-          title: 'Employees & Payroll',
-          subtitle: 'Attendance, Upad & salary slips',
+          title: 'Staff Attendance',
+          subtitle: 'Mark daily staff hours',
           onTap: () {
             Navigator.of(context).pop();
             widget.onOpenEmployees!();
@@ -276,7 +275,7 @@ class _ProfilePageState extends State<ProfilePage>
             widget.onOpenHistory!();
           },
         ),
-      if (session.isAdmin)
+      if (session.hasAccess(PageAccessKey.users))
         _ProfileMenuItemSpec(
           icon: LucideGlyph.shieldCheck,
           title: 'Users & Access Control',
@@ -529,35 +528,6 @@ class _ProfilePageState extends State<ProfilePage>
                                     ),
                                   ],
                                 ),
-                                if (summary != null) ...[
-                                  const SizedBox(height: 16),
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: _ProfileStatTile(
-                                          value:
-                                              '${summary.kpis.totalInwards}',
-                                          label: 'Inwards',
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: _ProfileStatTile(
-                                          value:
-                                              '${summary.kpis.totalOutwards}',
-                                          label: 'Outwards',
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: _ProfileStatTile(
-                                          value: '${summary.kpis.totalItems}',
-                                          label: 'Items',
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
                                 const SizedBox(height: 14),
                                 // Sleek status / sound banner inspired by reference dark pill strip.
                                 Container(
@@ -898,12 +868,33 @@ class _ProfilePageState extends State<ProfilePage>
                             ),
                           ],
                           const SizedBox(height: 18),
-                          SecondaryActionButton(
-                            height: 52,
-                            label: 'Sign Out',
-                            accentColor: AppColors.critical,
-                            tintColor: AppColors.criticalTint,
-                            onPressed: _confirmSignOut,
+                          GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: _confirmSignOut,
+                            child: Container(
+                              width: double.infinity,
+                              height: 52,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFFEDE0),
+                                borderRadius: BorderRadius.circular(999),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: AppColors.accentOrange
+                                        .withValues(alpha: 0.10),
+                                    blurRadius: 14,
+                                    offset: const Offset(0, 5),
+                                  ),
+                                ],
+                              ),
+                              alignment: Alignment.center,
+                              child: Text(
+                                'Sign Out',
+                                style: AppTypography.button.copyWith(
+                                  color: AppColors.accentOrange,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
                           ),
                         ],
                       ),
@@ -914,47 +905,6 @@ class _ProfilePageState extends State<ProfilePage>
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _ProfileStatTile extends StatelessWidget {
-  const _ProfileStatTile({required this.value, required this.label});
-
-  final String value;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF6F7F9),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        children: [
-          Text(
-            value,
-            style: AppTypography.statValue.copyWith(
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
-              height: 1.15,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTypography.meta.copyWith(
-              fontSize: 11,
-              color: AppColors.textSecondary,
-            ),
-          ),
-        ],
       ),
     );
   }

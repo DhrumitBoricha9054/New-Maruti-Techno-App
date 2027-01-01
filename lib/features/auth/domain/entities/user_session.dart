@@ -69,7 +69,7 @@ class UserSession extends Equatable {
   bool get isAdmin => role.toLowerCase() == 'admin';
 
   bool hasAccess(String pageKey) {
-    if (pageKey == PageAccessKey.users || pageKey == PageAccessKey.history) {
+    if (pageKey == PageAccessKey.history) {
       return isAdmin;
     }
     return isAdmin || pageAccess.contains(pageKey);

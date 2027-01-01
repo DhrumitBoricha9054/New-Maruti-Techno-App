@@ -156,7 +156,7 @@ class PdfDownloadService {
   }) async {
     try {
       final body = <String, dynamic>{
-        'pdfType': pdfType,
+        'type': pdfType,
         'outwardId': ?outwardId,
         'piId': ?piId,
         'employeeId': ?employeeId,

@@ -13,6 +13,7 @@ import 'package:flutter_application_1/core/widgets/lucide_icon.dart';
 import 'package:flutter_application_1/core/widgets/segmented_filter_bar.dart';
 import 'package:flutter_application_1/core/widgets/state_cards.dart';
 import 'package:flutter_application_1/core/widgets/status_pill.dart';
+import 'package:flutter_application_1/core/widgets/swipe_action_card.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_card.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_dark_header.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_date_field.dart';
@@ -460,9 +461,27 @@ class _OutwardPageState extends State<OutwardPage> {
                         ...filtered.map((order) {
                           return Padding(
                             padding: const EdgeInsets.only(bottom: 12),
-                            child: WarehouseCard(
-                              onTap: () => _openOrderDetail(order),
-                              padding: const EdgeInsets.all(15),
+                            child: SwipeActionCard(
+                              onEdit: () => showCreateDispatchSheet(
+                                context,
+                                existing: order,
+                              ),
+                              onDelete: () async {
+                                final outwardBloc = context.read<OutwardBloc>();
+                                final ok = await showWarehouseConfirmDialog(
+                                  context,
+                                  title: 'Delete ${order.outwardNo}?',
+                                  subtitle:
+                                      'Restores all allocated quantities back to inward stock.',
+                                  confirmLabel: 'Delete',
+                                );
+                                if (ok && mounted) {
+                                  outwardBloc.add(OutwardOrderDeleted(order.id));
+                                }
+                              },
+                              child: WarehouseCard(
+                                onTap: () => _openOrderDetail(order),
+                                padding: const EdgeInsets.all(15),
                               child: Row(
                                 crossAxisAlignment: CrossAxisAlignment.center,
                                 children: [
@@ -541,6 +560,7 @@ class _OutwardPageState extends State<OutwardPage> {
                                   ),
                                 ],
                               ),
+                            ),
                             ),
                           );
                         }),
@@ -968,13 +988,9 @@ Future<void> showCreateDispatchSheet(
                                                     : '';
                                             final summary = [
                                               if (s.pcs > 0)
-                                                '${StockModeX.formatDecimal(s.pcs)}p',
+                                                '${StockModeX.formatDecimal(s.pcs)} pcs',
                                               if (s.kg > 0)
-                                                '${s.kg.toStringAsFixed(3)}kg',
-                                              if (s.netWeight > 0)
-                                                'Net ${s.netWeight.toStringAsFixed(3)}kg',
-                                              if (s.bothPcs > 0 || s.bothKg > 0)
-                                                'B:${StockModeX.formatDecimal(s.bothPcs)}p/${s.bothKg.toStringAsFixed(2)}kg',
+                                                '${s.kg.toStringAsFixed(3)} kg',
                                             ].join(' · ');
                                             return SearchableDropdownOption<
                                                 int>(
@@ -1013,7 +1029,7 @@ Future<void> showCreateDispatchSheet(
                                   if (stock != null) ...[
                                     const SizedBox(height: 6),
                                     Text(
-                                      'Stock: ${StockModeX.formatDecimal(stock.pcs)} pcs · ${stock.kg.toStringAsFixed(3)} kg${stock.netWeight > 0 ? ' · Net ${stock.netWeight.toStringAsFixed(3)} kg' : ''} · Both: ${StockModeX.formatDecimal(stock.bothPcs)} pcs / ${stock.bothKg.toStringAsFixed(3)} kg',
+                                      'Stock: ${StockModeX.formatDecimal(stock.pcs)} pcs · ${stock.kg.toStringAsFixed(3)} kg',
                                       style: AppTypography.recordId,
                                     ),
                                   ],

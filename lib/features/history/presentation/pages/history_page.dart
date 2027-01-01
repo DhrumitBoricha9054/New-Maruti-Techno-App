@@ -105,20 +105,51 @@ class _HistoryPageState extends State<HistoryPage> {
                           const SizedBox(height: 10),
                           SingleChildScrollView(
                             scrollDirection: Axis.horizontal,
+                            physics: const BouncingScrollPhysics(),
                             child: Row(
                               children: _modules.map((mod) {
                                 final selected = state.moduleFilter == mod;
+                                final label =
+                                    mod.isEmpty ? 'All' : mod.toUpperCase();
                                 return Padding(
-                                  padding: const EdgeInsets.only(right: 6),
-                                  child: ChoiceChip(
-                                    label: Text(
-                                      mod.isEmpty ? 'All' : mod.toUpperCase(),
-                                    ),
-                                    selected: selected,
-                                    selectedColor: AppColors.primaryTint,
-                                    onSelected: (_) => context
+                                  padding: const EdgeInsets.only(right: 8),
+                                  child: GestureDetector(
+                                    onTap: () => context
                                         .read<HistoryBloc>()
                                         .add(HistoryModuleChanged(mod)),
+                                    child: AnimatedContainer(
+                                      duration:
+                                          const Duration(milliseconds: 180),
+                                      height: 38,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: selected
+                                            ? const Color(0xFFFFF1E6)
+                                            : AppColors.surface,
+                                        borderRadius: BorderRadius.circular(14),
+                                        border: Border.all(
+                                          color: selected
+                                              ? AppColors.accentOrange
+                                              : AppColors.border,
+                                          width: selected ? 1.4 : 1.0,
+                                        ),
+                                      ),
+                                      alignment: Alignment.center,
+                                      child: Text(
+                                        label,
+                                        style: AppTypography.badge.copyWith(
+                                          fontSize: 11.5,
+                                          fontWeight: selected
+                                              ? FontWeight.w700
+                                              : FontWeight.w600,
+                                          color: selected
+                                              ? AppColors.accentOrange
+                                              : AppColors.textSecondary,
+                                        ),
+                                      ),
+                                    ),
                                   ),
                                 );
                               }).toList(),

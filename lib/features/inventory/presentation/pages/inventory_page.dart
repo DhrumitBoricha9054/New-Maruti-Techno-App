@@ -16,6 +16,7 @@ import 'package:flutter_application_1/core/widgets/warehouse_card.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_dark_header.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_date_field.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_search_bar.dart';
+import 'package:flutter_application_1/core/widgets/warehouse_searchable_dropdown.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_sheet.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_skeleton.dart';
 import 'package:flutter_application_1/features/auth/domain/entities/user_session.dart';
@@ -43,6 +44,24 @@ class InventoryPage extends StatefulWidget {
 
 class _InventoryPageState extends State<InventoryPage> {
   final _searchCtrl = TextEditingController();
+  String _stockStatusFilter = 'all';
+  String _unitFilter = 'all';
+
+  static int _compareDatesDesc(String a, String b) {
+    final da = DateTime.tryParse(a.trim());
+    final db = DateTime.tryParse(b.trim());
+    if (da != null && db != null) return db.compareTo(da);
+    if (db != null) return 1;
+    if (da != null) return -1;
+    return b.trim().compareTo(a.trim());
+  }
+
+  static String _formatDateOnly(String raw) {
+    final d = formatDisplayDate(raw);
+    if (d.isEmpty) return '';
+    final dmyMatch = RegExp(r'^(\d{2}-\d{2}-\d{4})').firstMatch(d);
+    return dmyMatch != null ? dmyMatch.group(1)! : d;
+  }
 
   @override
   void dispose() {
@@ -171,7 +190,9 @@ class _InventoryPageState extends State<InventoryPage> {
                               Text(f.message, style: AppTypography.meta),
                           onSuccess: (detail) {
                             if (activeTab == 1) {
-                              final usage = detail.dateWiseUsage;
+                              final usage = List<DateWiseUsageItem>.from(
+                                detail.dateWiseUsage,
+                              )..sort((a, b) => _compareDatesDesc(a.date, b.date));
                               if (usage.isEmpty) {
                                 return Padding(
                                   padding:
@@ -296,8 +317,28 @@ class _InventoryPageState extends State<InventoryPage> {
                               );
                             }
 
-                            final entries = detail.history;
-                            final batches = detail.batches;
+                            final entries = List<InventoryHistoryEntry>.from(
+                              detail.history,
+                            )..sort(
+                                (a, b) {
+                                  final cmp = _compareDatesDesc(
+                                    a.createdAt,
+                                    b.createdAt,
+                                  );
+                                  return cmp != 0 ? cmp : b.id.compareTo(a.id);
+                                },
+                              );
+                            final batches = List<InventoryStockBatch>.from(
+                              detail.batches,
+                            )..sort(
+                                (a, b) {
+                                  final cmp = _compareDatesDesc(
+                                    a.entryDate,
+                                    b.entryDate,
+                                  );
+                                  return cmp != 0 ? cmp : b.id.compareTo(a.id);
+                                },
+                              );
                             if (entries.isEmpty && batches.isEmpty) {
                               return Padding(
                                 padding:
@@ -408,6 +449,9 @@ class _InventoryPageState extends State<InventoryPage> {
                                           ),
                                           columns: [
                                             const DataColumn(
+                                              label: Text('Date'),
+                                            ),
+                                            const DataColumn(
                                               label: Text('Action'),
                                             ),
                                             DataColumn(
@@ -439,6 +483,15 @@ class _InventoryPageState extends State<InventoryPage> {
                                                 : '$sign${StockModeX.formatDecimal(e.qtyChange)}';
                                             return DataRow(
                                               cells: [
+                                                DataCell(
+                                                  Text(
+                                                    e.createdAt.isEmpty
+                                                        ? '-'
+                                                        : _formatDateOnly(
+                                                            e.createdAt,
+                                                          ),
+                                                  ),
+                                                ),
                                                 DataCell(Text(e.actionLabel)),
                                                 DataCell(
                                                   Text(
@@ -499,8 +552,10 @@ class _InventoryPageState extends State<InventoryPage> {
         );
       },
     );
-    fromCtrl.dispose();
-    toCtrl.dispose();
+    Future<void>.delayed(const Duration(milliseconds: 450), () {
+      fromCtrl.dispose();
+      toCtrl.dispose();
+    });
   }
 
   Future<void> _openAdjustSheet(InventoryStockItem item) async {
@@ -665,7 +720,28 @@ class _InventoryPageState extends State<InventoryPage> {
             ],
             child: BlocBuilder<InventoryBloc, InventoryState>(
               builder: (context, state) {
-                final filtered = state.filteredItems;
+                final filtered = state.filteredItems.where((item) {
+                  if (_stockStatusFilter == 'in_stock' && item.stockQty <= 0) {
+                    return false;
+                  }
+                  if (_stockStatusFilter == 'low_stock' &&
+                      (item.stockQty <= 0 || item.stockQty > 5)) {
+                    return false;
+                  }
+                  if (_stockStatusFilter == 'out_of_stock' &&
+                      item.stockQty > 0) {
+                    return false;
+                  }
+                  if (_unitFilter != 'all' &&
+                      item.unitFormat.toUpperCase() != _unitFilter) {
+                    return false;
+                  }
+                  return true;
+                }).toList()
+                  ..sort((a, b) {
+                    final cmp = _compareDatesDesc(a.lastMovedAt, b.lastMovedAt);
+                    return cmp != 0 ? cmp : b.id.compareTo(a.id);
+                  });
 
                 return Column(
                   children: [
@@ -717,6 +793,106 @@ class _InventoryPageState extends State<InventoryPage> {
                                 FilterSegmentItem(
                                   value: ItemType.customer,
                                   label: 'Customer Items',
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'STOCK STATUS',
+                                        style: AppTypography.badge.copyWith(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w700,
+                                          letterSpacing: 0.5,
+                                          color: AppColors.textSecondary,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 6),
+                                      WarehouseSearchableDropdown<String>(
+                                        compact: true,
+                                        value: _stockStatusFilter,
+                                        hintText: 'All Stock',
+                                        sheetTitle: 'Stock Status',
+                                        searchHint: 'Search stock status...',
+                                        icon: LucideGlyph.warehouse,
+                                        allowClear:
+                                            _stockStatusFilter != 'all',
+                                        options: const [
+                                          SearchableDropdownOption(
+                                            value: 'all',
+                                            label: 'All Stock',
+                                          ),
+                                          SearchableDropdownOption(
+                                            value: 'in_stock',
+                                            label: 'In Stock (> 0)',
+                                          ),
+                                          SearchableDropdownOption(
+                                            value: 'low_stock',
+                                            label: 'Low Stock (≤ 5)',
+                                          ),
+                                          SearchableDropdownOption(
+                                            value: 'out_of_stock',
+                                            label: 'Out of Stock (≤ 0)',
+                                          ),
+                                        ],
+                                        onChanged: (v) => setState(
+                                          () =>
+                                              _stockStatusFilter = v ?? 'all',
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'UNIT',
+                                        style: AppTypography.badge.copyWith(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w700,
+                                          letterSpacing: 0.5,
+                                          color: AppColors.textSecondary,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 6),
+                                      WarehouseSearchableDropdown<String>(
+                                        compact: true,
+                                        value: _unitFilter,
+                                        hintText: 'All Units',
+                                        sheetTitle: 'Unit',
+                                        searchHint: 'Search unit...',
+                                        icon: LucideGlyph.boxes,
+                                        allowClear: _unitFilter != 'all',
+                                        options: const [
+                                          SearchableDropdownOption(
+                                            value: 'all',
+                                            label: 'All Units',
+                                          ),
+                                          SearchableDropdownOption(
+                                            value: 'KG',
+                                            label: 'KG',
+                                          ),
+                                          SearchableDropdownOption(
+                                            value: 'PCS',
+                                            label: 'PCS',
+                                          ),
+                                        ],
+                                        onChanged: (v) => setState(
+                                          () => _unitFilter = v ?? 'all',
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ],
                             ),
@@ -783,7 +959,7 @@ class _InventoryPageState extends State<InventoryPage> {
                                                   ),
                                                   const SizedBox(height: 2),
                                                   Text(
-                                                    '${item.txCount} txns${item.lastMovedAt.isNotEmpty ? ' · ${item.lastMovedAt}' : ''}',
+                                                    '${item.txCount} txns${item.lastMovedAt.isNotEmpty ? ' · ${_formatDateOnly(item.lastMovedAt)}' : ''}',
                                                     style: AppTypography.meta,
                                                   ),
                                                 ],

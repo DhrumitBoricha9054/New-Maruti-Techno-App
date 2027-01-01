@@ -30,15 +30,21 @@ class DashboardSummaryModel {
   factory DashboardSummaryModel.fromJson(Map<String, dynamic> json) {
     final kpisMap = (json['kpis'] as Map?) ?? const {};
     final rawBalance = (json['stockBalance'] as List?) ?? const [];
-    final rawRecent = (json['recentInwards'] as List?) ?? const [];
-    final raw24h = (json['recentInwards24h'] as List?) ?? const [];
+    final rawRecent =
+        ((json['recentInwards'] ?? json['openInwards']) as List?) ?? const [];
+    final raw24h =
+        ((json['recentInwards24h'] ?? json['last24hInwards']) as List?) ??
+            const [];
     final rawOpenCust = (json['openInwardCustomers'] as List?) ?? const [];
     final rawPlatingToday = (json['todayPlatingUsed'] as List?) ?? const [];
     final rawDaily = (json['dailyActivity'] as List?) ?? const [];
-    final rawPiMonthly = (json['piMonthly'] as List?) ?? const [];
+    final rawPiMonthly =
+        ((json['piMonthly'] ?? json['monthlyPurchase']) as List?) ?? const [];
     final rawAlerts = (json['inventoryAlerts'] as List?) ?? const [];
     final rawAllItems = (json['allItems'] as List?) ?? const [];
-    final empMap = (json['employeesToday'] as Map?) ?? const {};
+    final empMap =
+        ((json['employeesToday'] ?? json['employeeSummary']) as Map?) ??
+            const {};
 
     List<RecentInwardItem> parseInwards(List<dynamic> list) {
       return list

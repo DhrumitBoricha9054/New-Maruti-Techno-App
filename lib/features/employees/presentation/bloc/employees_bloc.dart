@@ -277,18 +277,14 @@ class EmployeesBloc extends Bloc<EmployeesEvent, EmployeesState> {
     final date = event.attendanceDate ?? state.attendanceDate;
     emit(state.copyWith(loading: true, attendanceDate: date, clearError: true));
 
-    final empRes = await _repo.getEmployees(includeInactive: true);
+    final empRes = await _repo.getEmployees(includeInactive: false);
     final attRes = await _repo.getAttendance(date);
-    final advRes = await _repo.getAdvances();
-    final slipRes = await _repo.getSettlements();
 
     emit(
       state.copyWith(
         loading: false,
         employees: empRes.fold(onFailure: (_) => state.employees, onSuccess: (v) => v),
         attendance: attRes.fold(onFailure: (_) => state.attendance, onSuccess: (v) => v),
-        advances: advRes.fold(onFailure: (_) => state.advances, onSuccess: (v) => v),
-        settlements: slipRes.fold(onFailure: (_) => state.settlements, onSuccess: (v) => v),
         errorMessage: empRes.fold(onFailure: (f) => f.message, onSuccess: (_) => null),
         errorTick: empRes.isFailure ? state.errorTick + 1 : state.errorTick,
       ),

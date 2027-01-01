@@ -11,6 +11,7 @@ import 'package:flutter_application_1/core/widgets/app_buttons.dart';
 import 'package:flutter_application_1/core/widgets/lucide_icon.dart';
 import 'package:flutter_application_1/core/widgets/state_cards.dart';
 import 'package:flutter_application_1/core/widgets/status_pill.dart';
+import 'package:flutter_application_1/core/widgets/swipe_action_card.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_card.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_dark_header.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_date_field.dart';
@@ -385,8 +386,28 @@ class _PiPageState extends State<PiPage> {
                               ...filtered.map(
                                 (order) => Padding(
                                   padding: const EdgeInsets.only(bottom: 12),
-                                  child: WarehouseCard(
-                                    onTap: () => _openDetail(order),
+                                  child: SwipeActionCard(
+                                    radius: 20,
+                                    onEdit: () => showPurchaseFormSheet(
+                                      context,
+                                      existing: order,
+                                    ),
+                                    onDelete: () async {
+                                      final piBloc = context.read<PiBloc>();
+                                      final ok =
+                                          await showWarehouseConfirmDialog(
+                                        context,
+                                        title: 'Delete ${order.challanNo}?',
+                                        subtitle:
+                                            'Deducts purchased stock from inventory (blocked if negative).',
+                                        confirmLabel: 'Delete',
+                                      );
+                                      if (ok && mounted) {
+                                        piBloc.add(PiDeleted(order.id));
+                                      }
+                                    },
+                                    child: WarehouseCard(
+                                      onTap: () => _openDetail(order),
                                     child: Row(
                                       children: [
                                         Container(
@@ -476,6 +497,7 @@ class _PiPageState extends State<PiPage> {
                                       ],
                                     ),
                                   ),
+                                ),
                                 ),
                               ),
                           ],

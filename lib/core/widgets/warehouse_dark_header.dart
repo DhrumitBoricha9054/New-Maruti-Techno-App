@@ -261,9 +261,9 @@ class WarehouseTabHeader extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: AppTypography.screenTitle.copyWith(
                     color: const Color(0xFF1A130E),
-                    fontSize: 20,
+                    fontSize: 16.5,
                     fontWeight: FontWeight.w700,
-                    letterSpacing: -0.4,
+                    letterSpacing: -0.3,
                     height: 1.15,
                   ),
                 ),
@@ -295,6 +295,7 @@ class WarehouseSubPageHeader extends StatelessWidget {
     required this.title,
     required this.subtitle,
     this.onBack,
+    this.backLabel,
     this.trailing,
     this.onOpenProfile,
   });
@@ -302,11 +303,15 @@ class WarehouseSubPageHeader extends StatelessWidget {
   final String title;
   final String subtitle;
   final VoidCallback? onBack;
+  final String? backLabel;
   final Widget? trailing;
   final VoidCallback? onOpenProfile;
 
   @override
   Widget build(BuildContext context) {
+    final isRootRoute = ModalRoute.of(context)?.isFirst ?? true;
+    final showBack = onBack != null || !isRootRoute;
+
     return WarehouseDarkAppBar(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       child: Column(
@@ -320,37 +325,60 @@ class WarehouseSubPageHeader extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: onBack ?? () => Navigator.of(context).pop(),
-                child: Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.94),
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: AppColors.homeOrange.withValues(alpha: 0.14),
-                      width: 1,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF7C3A12).withValues(alpha: 0.08),
-                        blurRadius: 10,
-                        offset: const Offset(0, 3),
+              if (showBack) ...[
+                GestureDetector(
+                  key: const ValueKey('subpage-back-btn'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onBack ?? () => Navigator.of(context).maybePop(),
+                  child: Container(
+                    height: 36,
+                    padding: backLabel != null
+                        ? const EdgeInsets.symmetric(horizontal: 12)
+                        : EdgeInsets.zero,
+                    width: backLabel != null ? null : 36,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.94),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: AppColors.homeOrange.withValues(alpha: 0.16),
+                        width: 1,
                       ),
-                    ],
-                  ),
-                  alignment: Alignment.center,
-                  child: const AppLucideIcon(
-                    LucideGlyph.chevronLeft,
-                    size: 19,
-                    strokeWidth: 2.0,
-                    color: Color(0xFF1A130E),
+                      boxShadow: [
+                        BoxShadow(
+                          color:
+                              const Color(0xFF7C3A12).withValues(alpha: 0.08),
+                          blurRadius: 10,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
+                    ),
+                    alignment: Alignment.center,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const AppLucideIcon(
+                          LucideGlyph.chevronLeft,
+                          size: 18,
+                          strokeWidth: 2.0,
+                          color: Color(0xFF1A130E),
+                        ),
+                        if (backLabel != null) ...[
+                          const SizedBox(width: 2),
+                          Text(
+                            backLabel!,
+                            style: AppTypography.badge.copyWith(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: const Color(0xFF1A130E),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 10),
+                const SizedBox(width: 10),
+              ],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -362,9 +390,9 @@ class WarehouseSubPageHeader extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: AppTypography.screenTitle.copyWith(
                         color: const Color(0xFF1A130E),
-                        fontSize: 18.5,
+                        fontSize: 16,
                         fontWeight: FontWeight.w700,
-                        letterSpacing: -0.35,
+                        letterSpacing: -0.25,
                         height: 1.15,
                       ),
                     ),

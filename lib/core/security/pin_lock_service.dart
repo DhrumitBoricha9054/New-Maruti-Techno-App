@@ -54,6 +54,11 @@ final class PinVerifyLocked extends PinVerifyResult {
   final String message;
 }
 
+final class PinVerifyRateLimited extends PinVerifyResult {
+  const PinVerifyRateLimited({required this.message});
+  final String message;
+}
+
 final class PinVerifySessionExpired extends PinVerifyResult {
   const PinVerifySessionExpired({required this.message});
   final String message;
@@ -142,13 +147,24 @@ class RemotePinLockService implements PinLockService {
       }
       return const PinVerifyWrong(message: 'Wrong PIN. Please try again.');
     } on PinLockedException catch (e) {
-      return PinVerifyLocked(message: e.message);
+      return PinVerifyLocked(
+        message: e.message.isNotEmpty
+            ? e.message
+            : 'PIN locked. Sign in with username & password.',
+      );
     } on AuthException catch (e) {
-      final lower = e.message.toLowerCase();
-      if (lower.contains('pin') || lower.contains('attempt')) {
-        return PinVerifyWrong(message: e.message);
+      // 401 on /api/auth/mobile/pin/verify means wrong PIN (attemptsLeft);
+      // never wipe the saved JWT token here.
+      return PinVerifyWrong(message: e.message);
+    } on ServerException catch (e) {
+      if (e.statusCode == 429) {
+        return PinVerifyRateLimited(
+          message: e.message.isNotEmpty
+              ? e.message
+              : 'Too many PIN attempts. Sign in with username & password.',
+        );
       }
-      return PinVerifySessionExpired(message: e.message);
+      return PinVerifyError(message: e.message);
     } on NetworkException catch (e) {
       return PinVerifyError(message: e.message);
     } catch (e) {

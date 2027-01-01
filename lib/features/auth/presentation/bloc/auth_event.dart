@@ -33,3 +33,7 @@ final class AuthLogoutRequested extends AuthEvent {
 final class AuthSessionExpired extends AuthEvent {
   const AuthSessionExpired();
 }
+
+final class AuthSessionRefreshed extends AuthEvent {
+  const AuthSessionRefreshed();
+}

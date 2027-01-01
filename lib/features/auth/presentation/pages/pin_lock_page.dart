@@ -208,6 +208,9 @@ class _PinLockPageState extends State<PinLockPage>
             _triggerError(message);
           case PinVerifyLocked(:final message):
             _triggerError(message, lock: true);
+          case PinVerifyRateLimited(:final message):
+            _triggerError(message, lock: true);
+            widget.onForgotPin?.call();
           case PinVerifySessionExpired():
             setState(() => _busy = false);
             widget.onSessionExpired?.call();
@@ -230,6 +233,9 @@ class _PinLockPageState extends State<PinLockPage>
             _triggerError(message);
           case PinVerifyLocked(:final message):
             _triggerError(message, lock: true);
+          case PinVerifyRateLimited(:final message):
+            _triggerError(message, lock: true);
+            widget.onForgotPin?.call();
           case PinVerifySessionExpired():
             setState(() => _busy = false);
             widget.onSessionExpired?.call();

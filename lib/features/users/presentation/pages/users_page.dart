@@ -451,6 +451,7 @@ class _UsersPageState extends State<UsersPage> {
           selectedPages.length != initialPages.length ||
           !selectedPages.containsAll(initialPages),
       builder: (sheetContext) {
+        var obscurePassword = true;
         return StatefulBuilder(
           builder: (context, setModalState) {
             return SingleChildScrollView(
@@ -486,11 +487,26 @@ class _UsersPageState extends State<UsersPage> {
                           const SizedBox(height: 10),
                           TextField(
                             controller: passwordCtrl,
-                            obscureText: true,
-                            decoration: const InputDecoration(
+                            obscureText: obscurePassword,
+                            decoration: InputDecoration(
                               filled: true,
                               fillColor: AppColors.background,
                               hintText: 'Password (min 6 chars)',
+                              suffixIcon: IconButton(
+                                tooltip: obscurePassword
+                                    ? 'Show password'
+                                    : 'Hide password',
+                                onPressed: () => setModalState(
+                                  () => obscurePassword = !obscurePassword,
+                                ),
+                                icon: AppLucideIcon(
+                                  obscurePassword
+                                      ? LucideGlyph.eye
+                                      : LucideGlyph.eyeOff,
+                                  size: 18,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
                             ),
                           ),
                         ],
@@ -551,39 +567,188 @@ class _UsersPageState extends State<UsersPage> {
                           ],
                         ),
                         const SizedBox(height: 12),
-                        Text('Page Access', style: AppTypography.fieldLabel),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: allPages
-                              .where(
-                                (p) =>
-                                    role == 'admin' ||
-                                    (p != PageAccessKey.users &&
-                                        p != PageAccessKey.history),
-                              )
-                              .map((p) {
-                            final selected = role == 'admin' ||
-                                selectedPages.contains(p);
-                            return FilterChip(
-                              label: Text(p),
-                              selected: selected,
-                              selectedColor: AppColors.primaryTint,
-                              checkmarkColor: AppColors.primary,
-                              onSelected: role == 'admin'
-                                  ? null
-                                  : (val) {
-                                      setModalState(() {
-                                        if (val) {
-                                          selectedPages.add(p);
-                                        } else {
-                                          selectedPages.remove(p);
-                                        }
-                                      });
-                                    },
-                            );
-                          }).toList(),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF9FAFB),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      'Page Access',
+                                      style: AppTypography.fieldLabel,
+                                    ),
+                                  ),
+                                  if (role != 'admin') ...[
+                                    GestureDetector(
+                                      onTap: () => setModalState(() {
+                                        selectedPages
+                                          ..clear()
+                                          ..addAll(
+                                            allPages.where(
+                                              (p) =>
+                                                  p != PageAccessKey.users &&
+                                                  p != PageAccessKey.history,
+                                            ),
+                                          );
+                                      }),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 4,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white,
+                                          borderRadius:
+                                              BorderRadius.circular(999),
+                                          border: Border.all(
+                                            color: AppColors.border,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          'Select all',
+                                          style: AppTypography.badge.copyWith(
+                                            fontSize: 10.5,
+                                            color: AppColors.textPrimary,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    GestureDetector(
+                                      onTap: () => setModalState(() {
+                                        selectedPages
+                                          ..clear()
+                                          ..addAll(const [
+                                            PageAccessKey.dashboard,
+                                            PageAccessKey.inward,
+                                            PageAccessKey.outward,
+                                            PageAccessKey.item,
+                                          ]);
+                                      }),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 4,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white,
+                                          borderRadius:
+                                              BorderRadius.circular(999),
+                                          border: Border.all(
+                                            color: AppColors.border,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          'Default',
+                                          style: AppTypography.badge.copyWith(
+                                            fontSize: 10.5,
+                                            color: AppColors.textSecondary,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: allPages
+                                    .where(
+                                      (p) =>
+                                          role == 'admin' ||
+                                          (p != PageAccessKey.users &&
+                                              p != PageAccessKey.history),
+                                    )
+                                    .map((p) {
+                                  final selected = role == 'admin' ||
+                                      selectedPages.contains(p);
+                                  final label = switch (p) {
+                                    PageAccessKey.dashboard => 'Dashboard',
+                                    PageAccessKey.inward => 'Inward',
+                                    PageAccessKey.outward => 'Outward',
+                                    PageAccessKey.pi => 'Purchase (PI)',
+                                    PageAccessKey.inventory => 'Inventory',
+                                    PageAccessKey.employees => 'Employees',
+                                    PageAccessKey.item => 'Items',
+                                    PageAccessKey.customer => 'Parties',
+                                    PageAccessKey.report => 'Reports',
+                                    PageAccessKey.users => 'Users',
+                                    PageAccessKey.history => 'User History',
+                                    _ => p,
+                                  };
+                                  return GestureDetector(
+                                    onTap: role == 'admin'
+                                        ? null
+                                        : () {
+                                            setModalState(() {
+                                              if (selected) {
+                                                selectedPages.remove(p);
+                                              } else {
+                                                selectedPages.add(p);
+                                              }
+                                            });
+                                          },
+                                    child: AnimatedContainer(
+                                      duration:
+                                          const Duration(milliseconds: 160),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 11,
+                                        vertical: 8,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: selected
+                                            ? const Color(0xFFFFF1E6)
+                                            : Colors.white,
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(
+                                          color: selected
+                                              ? AppColors.accentOrange
+                                              : AppColors.border,
+                                        ),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          AppLucideIcon(
+                                            selected
+                                                ? LucideGlyph.checkCircle2
+                                                : LucideGlyph.plus,
+                                            size: 13.5,
+                                            color: selected
+                                                ? AppColors.accentOrange
+                                                : AppColors.textTertiary,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            label,
+                                            style: AppTypography.badge.copyWith(
+                                              fontSize: 11.5,
+                                              fontWeight: selected
+                                                  ? FontWeight.w700
+                                                  : FontWeight.w500,
+                                              color: selected
+                                                  ? AppColors.accentOrange
+                                                  : AppColors.textSecondary,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                }).toList(),
+                              ),
+                            ],
+                          ),
                         ),
                         const SizedBox(height: 16),
                         Row(

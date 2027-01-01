@@ -82,7 +82,10 @@ class InventoryRemoteDataSourceImpl implements InventoryRemoteDataSource {
       '/api/inventory/$itemId/history',
       queryParameters: query.isEmpty ? null : query,
     );
-    final rawHistory = (json['history'] as List?) ?? const [];
+    final rawHistory =
+        (json['transactions'] as List?) ??
+        (json['history'] as List?) ??
+        const [];
     final rawBatches = (json['batches'] as List?) ?? const [];
     final rawDateWise = (json['dateWiseUsage'] as List?) ?? const [];
     final rawTotal = (json['dateWiseTotal'] as Map?) ?? const {};

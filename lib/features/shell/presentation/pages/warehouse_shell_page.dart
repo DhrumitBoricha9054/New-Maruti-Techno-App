@@ -10,9 +10,11 @@ import 'package:flutter_application_1/core/sound/sound_effect_service.dart';
 import 'package:flutter_application_1/core/theme/app_colors.dart';
 import 'package:flutter_application_1/core/theme/app_typography.dart';
 import 'package:flutter_application_1/core/utils/app_motion.dart';
+import 'package:flutter_application_1/core/widgets/app_buttons.dart';
 import 'package:flutter_application_1/core/widgets/lucide_icon.dart';
 import 'package:flutter_application_1/features/auth/domain/entities/user_session.dart';
 import 'package:flutter_application_1/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:flutter_application_1/features/auth/presentation/bloc/auth_event.dart';
 import 'package:flutter_application_1/features/catalog/presentation/bloc/catalog_bloc.dart';
 import 'package:flutter_application_1/features/catalog/presentation/pages/catalog_page.dart';
 import 'package:flutter_application_1/features/customers/presentation/bloc/customer_bloc.dart';
@@ -176,7 +178,7 @@ class _WarehouseShellViewState extends State<_WarehouseShellView>
   late final AnimationController _quickMenuCtrl;
   Timer? _syncTimer;
 
-  late final List<_NavTabSpec> _tabs = _buildAllowedTabs();
+  late List<_NavTabSpec> _tabs = _buildAllowedTabs();
 
   @override
   void initState() {
@@ -196,9 +198,38 @@ class _WarehouseShellViewState extends State<_WarehouseShellView>
   }
 
   @override
+  void didUpdateWidget(covariant _WarehouseShellView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.session != widget.session) {
+      final previousKey = _tabs[_currentIndex].pageKey;
+      final updatedTabs = _buildAllowedTabs();
+      final nextIndex = updatedTabs.indexWhere((t) => t.pageKey == previousKey);
+      setState(() {
+        _tabs = updatedTabs;
+        _currentIndex = nextIndex != -1 ? nextIndex : 0;
+        _previousIndex = _currentIndex;
+        if (_currentIndex >= _tabs.length) {
+          _currentIndex = 0;
+          _previousIndex = 0;
+        }
+      });
+    }
+  }
+
+  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      _refreshSessionAccess();
       _checkSyncVersions();
+    }
+  }
+
+  void _refreshSessionAccess() {
+    if (!mounted) return;
+    try {
+      context.read<AuthBloc>().add(const AuthSessionRefreshed());
+    } catch (_) {
+      // AuthBloc may not be provided in isolated widget tests.
     }
   }
 
@@ -271,7 +302,8 @@ class _WarehouseShellViewState extends State<_WarehouseShellView>
   }
 
   List<_NavTabSpec> _buildAllowedTabs() {
-    const allTabs = [
+    // Standard 4-tab layout when Dashboard is enabled.
+    const dashboardTabs = [
       _NavTabSpec(
         pageKey: PageAccessKey.dashboard,
         label: 'Home',
@@ -302,10 +334,101 @@ class _WarehouseShellViewState extends State<_WarehouseShellView>
       ),
     ];
 
-    final allowed = allTabs
+    // Exact Page Access order (excluding Backup & Reset) used to fill the
+    // bottom bar dynamically so whichever screens the admin enables appear
+    // in order, starting with the first permitted screen.
+    const pageAccessOrderTabs = [
+      _NavTabSpec(
+        pageKey: PageAccessKey.inward,
+        label: 'Inward',
+        icon: LucideGlyph.arrowDownToLine,
+        actionLabel: 'Receive',
+        actionIcon: LucideGlyph.packagePlus,
+      ),
+      _NavTabSpec(
+        pageKey: PageAccessKey.outward,
+        label: 'Outward',
+        icon: LucideGlyph.truck,
+        actionLabel: 'Dispatch',
+        actionIcon: LucideGlyph.truck,
+      ),
+      _NavTabSpec(
+        pageKey: PageAccessKey.pi,
+        label: 'PI',
+        icon: LucideGlyph.receipt,
+        actionLabel: 'New',
+        actionIcon: LucideGlyph.plus,
+      ),
+      _NavTabSpec(
+        pageKey: PageAccessKey.inventory,
+        label: 'Inventory',
+        icon: LucideGlyph.warehouse,
+        actionLabel: 'New',
+        actionIcon: LucideGlyph.plus,
+      ),
+      _NavTabSpec(
+        pageKey: PageAccessKey.employees,
+        label: 'Attendance',
+        icon: LucideGlyph.users,
+        actionLabel: 'New',
+        actionIcon: LucideGlyph.plus,
+      ),
+      _NavTabSpec(
+        pageKey: PageAccessKey.item,
+        label: 'Items',
+        icon: LucideGlyph.boxes,
+        actionLabel: 'Add Item',
+        actionIcon: LucideGlyph.plus,
+      ),
+      _NavTabSpec(
+        pageKey: PageAccessKey.customer,
+        label: 'Parties',
+        icon: LucideGlyph.user,
+        actionLabel: 'New',
+        actionIcon: LucideGlyph.plus,
+      ),
+      _NavTabSpec(
+        pageKey: PageAccessKey.report,
+        label: 'Reports',
+        icon: LucideGlyph.barChart2,
+        actionLabel: 'New',
+        actionIcon: LucideGlyph.plus,
+      ),
+      _NavTabSpec(
+        pageKey: PageAccessKey.users,
+        label: 'Users',
+        icon: LucideGlyph.shieldCheck,
+        actionLabel: 'New',
+        actionIcon: LucideGlyph.plus,
+      ),
+      _NavTabSpec(
+        pageKey: PageAccessKey.history,
+        label: 'History',
+        icon: LucideGlyph.history,
+        actionLabel: 'New',
+        actionIcon: LucideGlyph.plus,
+      ),
+    ];
+
+    final hasDashboard = widget.session.hasAccess(PageAccessKey.dashboard);
+    final allowed = (hasDashboard ? dashboardTabs : pageAccessOrderTabs)
         .where((t) => widget.session.hasAccess(t.pageKey))
         .toList();
-    return allowed.isEmpty ? [allTabs.first] : allowed;
+
+    if (hasDashboard) {
+      for (final tab in pageAccessOrderTabs) {
+        if (allowed.length >= 4) break;
+        if (widget.session.hasAccess(tab.pageKey) &&
+            !allowed.any((t) => t.pageKey == tab.pageKey)) {
+          allowed.add(tab);
+        }
+      }
+    }
+
+    if (allowed.length > 4) {
+      return allowed.take(4).toList();
+    }
+    return allowed.isEmpty ? [dashboardTabs.first] : allowed;
   }
 
   void _selectTab(int index) {
@@ -419,8 +542,33 @@ class _WarehouseShellViewState extends State<_WarehouseShellView>
     );
   }
 
+  void _openCatalogPage() {
+    if (!widget.session.hasAccess(PageAccessKey.item)) return;
+    _setQuickMenuOpen(false);
+    if (_tabs.any((t) => t.pageKey == PageAccessKey.item)) {
+      _selectPageKey(PageAccessKey.item);
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => BlocProvider.value(
+          value: context.read<CatalogBloc>(),
+          child: CatalogPage(
+            hubName: widget.session.hubName,
+            onDataMutated: _refreshDashboard,
+            onOpenProfile: _openProfilePage,
+          ),
+        ),
+      ),
+    );
+  }
+
   void _openPiPage() {
     if (!widget.session.hasAccess(PageAccessKey.pi)) return;
+    if (_tabs.any((t) => t.pageKey == PageAccessKey.pi)) {
+      _selectPageKey(PageAccessKey.pi);
+      return;
+    }
     _setQuickMenuOpen(false);
     context.read<PiBloc>().add(const PiLoaded());
     Navigator.of(context).push(
@@ -445,6 +593,10 @@ class _WarehouseShellViewState extends State<_WarehouseShellView>
         !widget.session.hasAccess(PageAccessKey.outward)) {
       return;
     }
+    if (_tabs.any((t) => t.pageKey == PageAccessKey.inventory)) {
+      _selectPageKey(PageAccessKey.inventory);
+      return;
+    }
     _setQuickMenuOpen(false);
     context.read<InventoryBloc>().add(const InventoryLoaded());
     Navigator.of(context).push(
@@ -462,6 +614,10 @@ class _WarehouseShellViewState extends State<_WarehouseShellView>
 
   void _openEmployeesPage() {
     if (!widget.session.hasAccess(PageAccessKey.employees)) return;
+    if (_tabs.any((t) => t.pageKey == PageAccessKey.employees)) {
+      _selectPageKey(PageAccessKey.employees);
+      return;
+    }
     _setQuickMenuOpen(false);
     context.read<EmployeesBloc>().add(const EmployeesLoaded());
     Navigator.of(context).push(
@@ -476,6 +632,10 @@ class _WarehouseShellViewState extends State<_WarehouseShellView>
 
   void _openReportsPage() {
     if (!widget.session.hasAccess(PageAccessKey.report)) return;
+    if (_tabs.any((t) => t.pageKey == PageAccessKey.report)) {
+      _selectPageKey(PageAccessKey.report);
+      return;
+    }
     _setQuickMenuOpen(false);
     context.read<ReportsBloc>().add(const ReportsLoaded());
     Navigator.of(context).push(
@@ -493,6 +653,10 @@ class _WarehouseShellViewState extends State<_WarehouseShellView>
 
   void _openHistoryPage() {
     if (!widget.session.isAdmin) return;
+    if (_tabs.any((t) => t.pageKey == PageAccessKey.history)) {
+      _selectPageKey(PageAccessKey.history);
+      return;
+    }
     _setQuickMenuOpen(false);
     context.read<HistoryBloc>().add(const HistoryLoaded());
     Navigator.of(context).push(
@@ -508,14 +672,14 @@ class _WarehouseShellViewState extends State<_WarehouseShellView>
   void _handleFabPressed() {
     final activeKey = _tabs[_currentIndex].pageKey;
     switch (activeKey) {
-      case PageAccessKey.dashboard:
-        _setQuickMenuOpen(!_quickMenuOpen);
       case PageAccessKey.inward:
         showReceiveReceiptSheet(context);
       case PageAccessKey.outward:
         showCreateDispatchSheet(context);
       case PageAccessKey.item:
         showAddSkuSheet(context);
+      default:
+        _setQuickMenuOpen(!_quickMenuOpen);
     }
   }
 
@@ -523,14 +687,11 @@ class _WarehouseShellViewState extends State<_WarehouseShellView>
     return <_QuickActionSpec>[
       if (widget.session.hasAccess(PageAccessKey.item))
         _QuickActionSpec(
-          icon: LucideGlyph.packagePlus,
-          label: 'Add Item',
+          icon: LucideGlyph.boxes,
+          label: 'Items',
           avatarBg: const Color(0xFFFFF1E6),
           avatarFg: const Color(0xFFEA580C),
-          onTap: () {
-            _selectPageKey(PageAccessKey.item);
-            showAddSkuSheet(context);
-          },
+          onTap: _openCatalogPage,
         ),
       if (widget.session.hasAccess(PageAccessKey.outward))
         _QuickActionSpec(
@@ -584,7 +745,7 @@ class _WarehouseShellViewState extends State<_WarehouseShellView>
       if (widget.session.hasAccess(PageAccessKey.employees))
         _QuickActionSpec(
           icon: LucideGlyph.user,
-          label: 'Employees',
+          label: 'Attendance',
           avatarBg: const Color(0xFFF3E8FF),
           avatarFg: const Color(0xFF7C3AED),
           onTap: _openEmployeesPage,
@@ -647,6 +808,19 @@ class _WarehouseShellViewState extends State<_WarehouseShellView>
           onDataMutated: _refreshDashboard,
           onOpenProfile: _openProfilePage,
         ),
+      PageAccessKey.pi => PiPage(onOpenProfile: _openProfilePage),
+      PageAccessKey.inventory => InventoryPage(
+          onDataMutated: _refreshDashboard,
+          onOpenProfile: _openProfilePage,
+        ),
+      PageAccessKey.employees => EmployeesPage(onOpenProfile: _openProfilePage),
+      PageAccessKey.customer => CustomersPage(
+          onDataMutated: _refreshDashboard,
+          onOpenProfile: _openProfilePage,
+        ),
+      PageAccessKey.report => ReportsPage(onOpenProfile: _openProfilePage),
+      PageAccessKey.users => UsersPage(onOpenProfile: _openProfilePage),
+      PageAccessKey.history => HistoryPage(onOpenProfile: _openProfilePage),
       _ => CatalogPage(
           hubName: widget.session.hubName,
           onDataMutated: _refreshDashboard,
@@ -661,7 +835,115 @@ class _WarehouseShellViewState extends State<_WarehouseShellView>
     final slideForward = _currentIndex >= _previousIndex;
     final motion = AppMotion.enabled(context);
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        if (_quickMenuOpen) {
+          _setQuickMenuOpen(false);
+          return;
+        }
+        final allowMotion = AppMotion.enabled(context);
+        final shouldExit = await showGeneralDialog<bool>(
+          context: context,
+          barrierDismissible: true,
+          barrierLabel: 'Exit App',
+          barrierColor: Colors.black.withValues(alpha: 0.38),
+          transitionDuration: allowMotion
+              ? const Duration(milliseconds: 260)
+              : Duration.zero,
+          pageBuilder: (dialogContext, _, _) => Center(
+            child: Material(
+              color: Colors.transparent,
+              child: Container(
+                width: 310,
+                margin: const EdgeInsets.symmetric(horizontal: 24),
+                padding: const EdgeInsets.fromLTRB(22, 24, 22, 20),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(26),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF111827).withValues(alpha: 0.16),
+                      blurRadius: 32,
+                      offset: const Offset(0, 14),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CircleAvatar(
+                      radius: 26,
+                      backgroundColor: const Color(0xFFFFF1E6),
+                      child: const AppLucideIcon(
+                        LucideGlyph.alertTriangle,
+                        size: 24,
+                        color: AppColors.accentOrange,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      'Exit App?',
+                      style: AppTypography.sectionTitle.copyWith(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Are you sure you want to exit the app?',
+                      textAlign: TextAlign.center,
+                      style: AppTypography.bodyMuted.copyWith(fontSize: 13),
+                    ),
+                    const SizedBox(height: 20),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: SecondaryActionButton(
+                            height: 46,
+                            label: 'No',
+                            onPressed: () =>
+                                Navigator.of(dialogContext).pop(false),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: PrimaryActionButton(
+                            height: 46,
+                            label: 'Yes',
+                            onPressed: () =>
+                                Navigator.of(dialogContext).pop(true),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          transitionBuilder: (_, anim, _, child) {
+            if (!allowMotion) return child;
+            final curved = CurvedAnimation(
+              parent: anim,
+              curve: Curves.easeOutBack,
+              reverseCurve: Curves.easeIn,
+            );
+            return FadeTransition(
+              opacity: anim,
+              child: ScaleTransition(
+                scale: Tween<double>(begin: 0.88, end: 1.0).animate(curved),
+                child: child,
+              ),
+            );
+          },
+        );
+        if (shouldExit == true && mounted) {
+          await SystemNavigator.pop();
+        }
+      },
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
         statusBarIconBrightness: Brightness.dark,
@@ -778,6 +1060,7 @@ class _WarehouseShellViewState extends State<_WarehouseShellView>
           ],
         ),
       ),
+    ),
     );
   }
 }

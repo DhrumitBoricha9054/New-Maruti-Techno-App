@@ -9,6 +9,7 @@ import 'package:flutter_application_1/core/widgets/lucide_icon.dart';
 import 'package:flutter_application_1/core/widgets/segmented_filter_bar.dart';
 import 'package:flutter_application_1/core/widgets/state_cards.dart';
 import 'package:flutter_application_1/core/widgets/status_pill.dart';
+import 'package:flutter_application_1/core/widgets/swipe_action_card.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_card.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_dark_header.dart';
 import 'package:flutter_application_1/core/widgets/warehouse_date_field.dart';
@@ -315,9 +316,30 @@ class _InwardPageState extends State<InwardPage> {
 
                           return Padding(
                             padding: const EdgeInsets.only(bottom: 12),
-                            child: WarehouseCard(
-                              onTap: () => _openDetail(receipt),
-                              padding: const EdgeInsets.all(15),
+                            child: SwipeActionCard(
+                              onEdit: () => showReceiveReceiptSheet(
+                                context,
+                                existing: receipt,
+                              ),
+                              onDelete: () async {
+                                final inwardBloc = context.read<InwardBloc>();
+                                final ok = await showWarehouseConfirmDialog(
+                                  context,
+                                  title: 'Delete ${receipt.inwardNo}?',
+                                  subtitle: receipt.hasDispatchedStock
+                                      ? 'Some stock has been dispatched; server protects used lines.'
+                                      : 'This inward entry will be removed.',
+                                  confirmLabel: 'Delete',
+                                );
+                                if (ok && mounted) {
+                                  inwardBloc.add(
+                                    InwardReceiptDeleted(receipt.id),
+                                  );
+                                }
+                              },
+                              child: WarehouseCard(
+                                onTap: () => _openDetail(receipt),
+                                padding: const EdgeInsets.all(15),
                               child: Row(
                                 crossAxisAlignment: CrossAxisAlignment.center,
                                 children: [
@@ -371,6 +393,7 @@ class _InwardPageState extends State<InwardPage> {
                                   ),
                                 ],
                               ),
+                            ),
                             ),
                           );
                         }),

@@ -19,6 +19,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     on<AuthLoginSubmitted>(_onLoginSubmitted);
     on<AuthLogoutRequested>(_onLogoutRequested);
     on<AuthSessionExpired>(_onSessionExpired);
+    on<AuthSessionRefreshed>(_onSessionRefreshed);
   }
 
   final CheckSession _checkSession;
@@ -124,6 +125,28 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         errorMessage: 'Session expired or deactivated. Please sign in again.',
         errorTick: state.errorTick + 1,
       ),
+    );
+  }
+
+  Future<void> _onSessionRefreshed(
+    AuthSessionRefreshed event,
+    Emitter<AuthState> emit,
+  ) async {
+    if (state.status != AuthStatus.authenticated) return;
+    final result = await _checkSession(const NoParams());
+    result.fold(
+      onFailure: (_) {},
+      onSuccess: (session) {
+        if (session != null && session != state.session) {
+          emit(
+            state.copyWith(
+              status: AuthStatus.authenticated,
+              session: session,
+              clearError: true,
+            ),
+          );
+        }
+      },
     );
   }
 }
