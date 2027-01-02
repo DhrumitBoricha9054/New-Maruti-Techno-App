@@ -4,6 +4,7 @@ import 'package:flutter_application_1/core/utils/stock_mode.dart';
 class OutwardAllocation extends Equatable {
   const OutwardAllocation({
     required this.inwardNo,
+    this.referenceNo = '',
     required this.inwardDate,
     required this.qty,
     this.pcs = 0.0,
@@ -11,10 +12,14 @@ class OutwardAllocation extends Equatable {
   });
 
   final String inwardNo;
+  final String referenceNo;
   final String inwardDate;
   final double qty;
   final double pcs;
   final double kg;
+
+  String get displayRefNo =>
+      referenceNo.trim().isNotEmpty ? referenceNo.trim() : inwardNo;
 
   String formattedForMode(StockMode mode) {
     if (mode == StockMode.both) {
@@ -24,7 +29,7 @@ class OutwardAllocation extends Equatable {
   }
 
   @override
-  List<Object?> get props => [inwardNo, inwardDate, qty, pcs, kg];
+  List<Object?> get props => [inwardNo, referenceNo, inwardDate, qty, pcs, kg];
 }
 
 class OutwardLineItem extends Equatable {

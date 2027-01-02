@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_application_1/core/sound/sound_effect_service.dart';
+import 'package:flutter_application_1/core/utils/search_utils.dart';
 import 'package:flutter_application_1/features/inward/domain/entities/inward_receipt.dart';
 import 'package:flutter_application_1/features/inward/domain/usecases/get_inward_receipts.dart';
 import 'package:flutter_application_1/features/inward/domain/usecases/manage_inward_receipts.dart';
@@ -52,6 +53,7 @@ final class InwardDatePartyFilterUpdated extends InwardEvent {
 final class InwardReceiptCreated extends InwardEvent {
   const InwardReceiptCreated({
     this.inwardNo,
+    this.referenceNo = '',
     required this.entryDate,
     required this.customerId,
     this.note = '',
@@ -59,19 +61,22 @@ final class InwardReceiptCreated extends InwardEvent {
   });
 
   final String? inwardNo;
+  final String referenceNo;
   final String entryDate;
   final int customerId;
   final String note;
   final List<InwardLineInput> items;
 
   @override
-  List<Object?> get props => [inwardNo, entryDate, customerId, note, items];
+  List<Object?> get props =>
+      [inwardNo, referenceNo, entryDate, customerId, note, items];
 }
 
 final class InwardReceiptUpdated extends InwardEvent {
   const InwardReceiptUpdated({
     required this.id,
     this.inwardNo,
+    this.referenceNo = '',
     required this.entryDate,
     required this.customerId,
     this.note = '',
@@ -80,13 +85,15 @@ final class InwardReceiptUpdated extends InwardEvent {
 
   final int id;
   final String? inwardNo;
+  final String referenceNo;
   final String entryDate;
   final int customerId;
   final String note;
   final List<InwardLineInput> items;
 
   @override
-  List<Object?> get props => [id, inwardNo, entryDate, customerId, note, items];
+  List<Object?> get props =>
+      [id, inwardNo, referenceNo, entryDate, customerId, note, items];
 }
 
 final class InwardReceiptDeleted extends InwardEvent {
@@ -132,7 +139,6 @@ class InwardState extends Equatable {
       fromDate.isNotEmpty || toDate.isNotEmpty || customerId != null;
 
   List<InwardReceipt> get filteredReceipts {
-    final q = searchQuery.trim().toLowerCase();
     return receipts.where((r) {
       final matchesFilter = switch (filter) {
         InwardFilter.all => true,
@@ -141,11 +147,13 @@ class InwardState extends Equatable {
         InwardFilter.completed => r.status == InwardStatus.completed,
       };
       if (!matchesFilter) return false;
-      if (q.isEmpty) return true;
-      return r.inwardNo.toLowerCase().contains(q) ||
-          r.customerName.toLowerCase().contains(q) ||
-          r.note.toLowerCase().contains(q) ||
-          r.items.any((l) => l.itemName.toLowerCase().contains(q));
+      return matchesMultiPartSearch(searchQuery, [
+        r.inwardNo,
+        r.referenceNo,
+        r.customerName,
+        r.note,
+        ...r.items.map((l) => l.itemName),
+      ]);
     }).toList();
   }
 
@@ -295,6 +303,7 @@ class InwardBloc extends Bloc<InwardEvent, InwardState> {
     final result = await _createReceipt(
       InwardEntryParams(
         inwardNo: event.inwardNo,
+        referenceNo: event.referenceNo,
         entryDate: event.entryDate,
         customerId: event.customerId,
         note: event.note,
@@ -333,6 +342,7 @@ class InwardBloc extends Bloc<InwardEvent, InwardState> {
       InwardEntryParams(
         id: event.id,
         inwardNo: event.inwardNo,
+        referenceNo: event.referenceNo,
         entryDate: event.entryDate,
         customerId: event.customerId,
         note: event.note,

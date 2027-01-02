@@ -4,6 +4,7 @@ import 'package:flutter_application_1/features/outward/domain/entities/outward_o
 class OutwardAllocationModel {
   const OutwardAllocationModel({
     required this.inwardNo,
+    this.referenceNo = '',
     required this.inwardDate,
     required this.qty,
     required this.pcs,
@@ -11,6 +12,7 @@ class OutwardAllocationModel {
   });
 
   final String inwardNo;
+  final String referenceNo;
   final String inwardDate;
   final double qty;
   final double pcs;
@@ -19,6 +21,7 @@ class OutwardAllocationModel {
   factory OutwardAllocationModel.fromJson(Map<String, dynamic> json) {
     return OutwardAllocationModel(
       inwardNo: (json['inwardNo'] ?? '').toString(),
+      referenceNo: (json['referenceNo'] ?? '').toString(),
       inwardDate: (json['inwardDate'] ?? '').toString(),
       qty: OutwardOrderModel._asDouble(json['qty']),
       pcs: OutwardOrderModel._asDouble(json['pcs']),
@@ -29,6 +32,7 @@ class OutwardAllocationModel {
   OutwardAllocation toEntity() {
     return OutwardAllocation(
       inwardNo: inwardNo,
+      referenceNo: referenceNo,
       inwardDate: inwardDate,
       qty: qty,
       pcs: pcs,

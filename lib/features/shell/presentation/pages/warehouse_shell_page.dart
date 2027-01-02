@@ -23,8 +23,6 @@ import 'package:flutter_application_1/features/dashboard/presentation/bloc/dashb
 import 'package:flutter_application_1/features/dashboard/presentation/pages/home_page.dart';
 import 'package:flutter_application_1/features/employees/presentation/bloc/employees_bloc.dart';
 import 'package:flutter_application_1/features/employees/presentation/pages/employees_page.dart';
-import 'package:flutter_application_1/features/history/presentation/bloc/history_bloc.dart';
-import 'package:flutter_application_1/features/history/presentation/pages/history_page.dart';
 import 'package:flutter_application_1/features/inventory/presentation/bloc/inventory_bloc.dart';
 import 'package:flutter_application_1/features/inventory/presentation/pages/inventory_page.dart';
 import 'package:flutter_application_1/features/inward/presentation/bloc/inward_bloc.dart';
@@ -138,7 +136,6 @@ class WarehouseShellPage extends StatelessWidget {
           },
         ),
         BlocProvider(create: (_) => sl<ReportsBloc>()),
-        BlocProvider(create: (_) => sl<HistoryBloc>()),
       ],
       child: _WarehouseShellView(session: session),
     );
@@ -405,13 +402,6 @@ class _WarehouseShellViewState extends State<_WarehouseShellView>
         actionLabel: 'New',
         actionIcon: LucideGlyph.plus,
       ),
-      _NavTabSpec(
-        pageKey: PageAccessKey.history,
-        label: 'History',
-        icon: LucideGlyph.history,
-        actionLabel: 'New',
-        actionIcon: LucideGlyph.plus,
-      ),
     ];
 
     final hasDashboard = widget.session.hasAccess(PageAccessKey.dashboard);
@@ -479,7 +469,6 @@ class _WarehouseShellViewState extends State<_WarehouseShellView>
       onOpenInventory: _openInventoryPage,
       onOpenEmployees: _openEmployeesPage,
       onOpenReports: _openReportsPage,
-      onOpenHistory: _openHistoryPage,
     );
     Navigator.of(context).push(
       PageRouteBuilder<void>(
@@ -655,24 +644,6 @@ class _WarehouseShellViewState extends State<_WarehouseShellView>
     );
   }
 
-  void _openHistoryPage() {
-    if (!widget.session.isAdmin) return;
-    if (_tabs.any((t) => t.pageKey == PageAccessKey.history)) {
-      _selectPageKey(PageAccessKey.history);
-      return;
-    }
-    _setQuickMenuOpen(false);
-    context.read<HistoryBloc>().add(const HistoryLoaded());
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => BlocProvider.value(
-          value: context.read<HistoryBloc>(),
-          child: HistoryPage(onOpenProfile: _openProfilePage),
-        ),
-      ),
-    );
-  }
-
   void _handleFabPressed() {
     final activeKey = _tabs[_currentIndex].pageKey;
     switch (activeKey) {
@@ -764,14 +735,6 @@ class _WarehouseShellViewState extends State<_WarehouseShellView>
         ),
       if (widget.session.isAdmin)
         _QuickActionSpec(
-          icon: LucideGlyph.history,
-          label: 'Activity History',
-          avatarBg: const Color(0xFFFFE4E6),
-          avatarFg: const Color(0xFFBE123C),
-          onTap: _openHistoryPage,
-        ),
-      if (widget.session.isAdmin)
-        _QuickActionSpec(
           icon: LucideGlyph.shieldCheck,
           label: 'Users & RBAC',
           avatarBg: const Color(0xFFFFEDD5),
@@ -800,7 +763,6 @@ class _WarehouseShellViewState extends State<_WarehouseShellView>
           onOpenInventory: _openInventoryPage,
           onOpenEmployees: _openEmployeesPage,
           onOpenReports: _openReportsPage,
-          onOpenHistory: _openHistoryPage,
         ),
       PageAccessKey.inward => InwardPage(
           hubName: widget.session.hubName,
@@ -824,7 +786,6 @@ class _WarehouseShellViewState extends State<_WarehouseShellView>
         ),
       PageAccessKey.report => ReportsPage(onOpenProfile: _openProfilePage),
       PageAccessKey.users => UsersPage(onOpenProfile: _openProfilePage),
-      PageAccessKey.history => HistoryPage(onOpenProfile: _openProfilePage),
       _ => CatalogPage(
           hubName: widget.session.hubName,
           onDataMutated: _refreshDashboard,

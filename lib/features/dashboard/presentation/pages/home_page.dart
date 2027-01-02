@@ -47,7 +47,6 @@ class HomePage extends StatelessWidget {
     this.onOpenInventory,
     this.onOpenEmployees,
     this.onOpenReports,
-    this.onOpenHistory,
   });
 
   final UserSession session;
@@ -59,7 +58,6 @@ class HomePage extends StatelessWidget {
   final VoidCallback? onOpenInventory;
   final VoidCallback? onOpenEmployees;
   final VoidCallback? onOpenReports;
-  final VoidCallback? onOpenHistory;
 
   @override
   Widget build(BuildContext context) {
@@ -217,7 +215,6 @@ class HomePage extends StatelessWidget {
       onOpenInventory: onOpenInventory,
       onOpenEmployees: onOpenEmployees,
       onOpenReports: onOpenReports,
-      onOpenHistory: onOpenHistory,
     );
 
     Navigator.of(context).push(
@@ -1218,36 +1215,103 @@ class _DailyActivityChartCardState extends State<_DailyActivityChartCard>
   }
 
   @override
+  void didUpdateWidget(covariant _DailyActivityChartCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.points != widget.points) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _syncScrollButtons());
+    }
+  }
+
+  @override
   void dispose() {
     _scrollCtrl.dispose();
     _ctrl.dispose();
     super.dispose();
   }
 
-  String _shortDayLabel(DailyActivityPoint p) {
-    final raw = p.label.isNotEmpty ? p.label : p.date;
-    if (raw.length >= 10 && raw.contains('-')) {
-      return raw.substring(5);
+  static const List<String> _monthNames = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+
+  static String _monthKeyFromPoint(DailyActivityPoint p) {
+    final date = p.date.trim();
+    if (date.length >= 7 && RegExp(r'^\d{4}-\d{2}').hasMatch(date)) {
+      return date.substring(0, 7);
     }
-    return raw.length > 6 ? raw.substring(0, 6) : raw;
+    return p.label.isNotEmpty ? p.label : date;
+  }
+
+  static String _formatMonthLabel(String key) {
+    if (key.length >= 7 && RegExp(r'^\d{4}-\d{2}').hasMatch(key)) {
+      final year = key.substring(2, 4);
+      final month = int.tryParse(key.substring(5, 7)) ?? 1;
+      final idx = (month - 1).clamp(0, 11);
+      return '${_monthNames[idx]} $year';
+    }
+    return key.length > 7 ? key.substring(0, 7) : key;
+  }
+
+  static String _currentMonthKey() {
+    final now = DateTime.now();
+    return '${now.year}-${now.month.toString().padLeft(2, '0')}';
+  }
+
+  List<DailyActivityPoint> _aggregateMonthly(List<DailyActivityPoint> raw) {
+    final grouped = <String, ({int inward, int outward})>{};
+    for (final p in raw) {
+      final key = _monthKeyFromPoint(p);
+      final prev = grouped[key];
+      grouped[key] = (
+        inward: (prev?.inward ?? 0) + p.inwardCount,
+        outward: (prev?.outward ?? 0) + p.outwardCount,
+      );
+    }
+    final currentKey = _currentMonthKey();
+    grouped.putIfAbsent(currentKey, () => (inward: 0, outward: 0));
+    final keys = grouped.keys.toList()..sort();
+    return [
+      for (final k in keys)
+        DailyActivityPoint(
+          date: k,
+          label: _formatMonthLabel(k),
+          inwardCount: grouped[k]!.inward,
+          outwardCount: grouped[k]!.outward,
+        ),
+    ];
+  }
+
+  String _shortDayLabel(DailyActivityPoint p) {
+    if (p.label.isNotEmpty) return p.label;
+    return _formatMonthLabel(p.date);
   }
 
   @override
   Widget build(BuildContext context) {
-    final points = widget.points;
+    final points = _aggregateMonthly(widget.points);
     final allowMotion = AppMotion.enabled(context);
+    final currentIdx = points.indexWhere((p) => p.date == _currentMonthKey());
+    final defaultIdx = currentIdx != -1 ? currentIdx : points.length - 1;
     final selectedIdx = _selectedIdx != null && _selectedIdx! < points.length
         ? _selectedIdx!
-        : points.length - 1;
+        : defaultIdx;
     final selectedPoint = points[selectedIdx];
     final maxVal = points
         .map((p) =>
             p.inwardCount > p.outwardCount ? p.inwardCount : p.outwardCount)
         .fold<int>(1, (a, b) => b > a ? b : a);
     const barCurve = Cubic(0.2, 0.8, 0.2, 1.0);
-    final displayDate = selectedPoint.date.isNotEmpty
-        ? formatDisplayDate(selectedPoint.date)
-        : _shortDayLabel(selectedPoint);
+    final displayDate = _shortDayLabel(selectedPoint);
 
     final highestTotal = points
         .map((p) => p.inwardCount + p.outwardCount)
@@ -1292,7 +1356,7 @@ class _DailyActivityChartCardState extends State<_DailyActivityChartCard>
                       ),
                     ),
                     Text(
-                      'Daily voucher counts (Last ${points.length} days)',
+                      'Monthly voucher counts (${points.length} ${points.length == 1 ? 'month' : 'months'})',
                       style: AppTypography.meta.copyWith(
                         fontSize: 11,
                         color: AppColors.homeMuted,
@@ -1319,7 +1383,7 @@ class _DailyActivityChartCardState extends State<_DailyActivityChartCard>
                 ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           AnimatedBuilder(
             animation: _ctrl,
             builder: (context, _) {
@@ -1332,9 +1396,8 @@ class _DailyActivityChartCardState extends State<_DailyActivityChartCard>
                 },
                 child: Stack(
                   children: [
-                    // Subtle horizontal chart guides like clean minimalist reports.
                     Positioned.fill(
-                      top: 26,
+                      top: 24,
                       bottom: 24,
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1356,17 +1419,18 @@ class _DailyActivityChartCardState extends State<_DailyActivityChartCard>
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: List.generate(points.length, (i) {
                           final p = points[i];
-                          final start = (i * 0.03).clamp(0.0, 0.35);
+                          final start = (i * 0.04).clamp(0.0, 0.35);
                           final local = ((rawT - start) / (1.0 - start))
                               .clamp(0.0, 1.0);
                           final t =
                               allowMotion ? barCurve.transform(local) : 1.0;
+                          final labelOpacity =
+                              ((local - 0.35) / 0.65).clamp(0.0, 1.0);
                           final inH = ((p.inwardCount / maxVal) * 88 * t)
                               .clamp(6.0, 88.0);
                           final outH = ((p.outwardCount / maxVal) * 88 * t)
                               .clamp(6.0, 88.0);
                           final isSelected = i == selectedIdx;
-                          final total = p.inwardCount + p.outwardCount;
 
                           return GestureDetector(
                             behavior: HitTestBehavior.opaque,
@@ -1374,9 +1438,9 @@ class _DailyActivityChartCardState extends State<_DailyActivityChartCard>
                             child: Container(
                               margin: EdgeInsets.only(
                                 left: 2,
-                                right: i < points.length - 1 ? 10 : 2,
+                                right: i < points.length - 1 ? 12 : 2,
                               ),
-                              padding: const EdgeInsets.fromLTRB(7, 4, 7, 6),
+                              padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
                               decoration: BoxDecoration(
                                 color: isSelected
                                     ? const Color(0xFFFFF4EC)
@@ -1387,114 +1451,123 @@ class _DailyActivityChartCardState extends State<_DailyActivityChartCard>
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   SizedBox(
-                                    height: 22,
-                                    child: isSelected
-                                        ? Center(
-                                            child: Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                horizontal: 7,
-                                                vertical: 2.5,
-                                              ),
-                                              decoration: BoxDecoration(
-                                                color: const Color(0xFFEA580C),
-                                                borderRadius:
-                                                    BorderRadius.circular(999),
-                                              ),
-                                              child: Text(
-                                                '$total',
-                                                style: AppTypography.badge
-                                                    .copyWith(
-                                                  fontSize: 10,
-                                                  fontWeight: FontWeight.w700,
-                                                  color: Colors.white,
-                                                ),
-                                              ),
-                                            ),
-                                          )
-                                        : null,
-                                  ),
-                                  const SizedBox(height: 6),
-                                  SizedBox(
-                                    height: 90,
+                                    height: 112,
                                     child: Row(
                                       mainAxisAlignment:
                                           MainAxisAlignment.center,
                                       crossAxisAlignment:
                                           CrossAxisAlignment.end,
                                       children: [
-                                        Stack(
-                                          alignment: Alignment.bottomCenter,
+                                        Column(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.end,
                                           children: [
-                                            Container(
-                                              width: 7,
-                                              height: 88,
-                                              decoration: BoxDecoration(
-                                                color: const Color(0xFFF3F4F6),
-                                                borderRadius:
-                                                    BorderRadius.circular(999),
+                                            Opacity(
+                                              opacity: labelOpacity,
+                                              child: Text(
+                                                '${p.inwardCount}',
+                                                style: AppTypography.badge
+                                                    .copyWith(
+                                                  fontSize: 9.5,
+                                                  fontWeight: FontWeight.w700,
+                                                  color:
+                                                      const Color(0xFFEA580C),
+                                                ),
                                               ),
                                             ),
-                                            Container(
-                                              width: 7,
-                                              height: inH,
-                                              decoration: BoxDecoration(
-                                                gradient: isSelected
-                                                    ? const LinearGradient(
-                                                        begin:
-                                                            Alignment.topCenter,
-                                                        end: Alignment
-                                                            .bottomCenter,
-                                                        colors: [
-                                                          Color(0xFFFF8C3A),
-                                                          Color(0xFFEA580C),
-                                                        ],
-                                                      )
-                                                    : null,
-                                                color: isSelected
-                                                    ? null
-                                                    : const Color(0xFFF8CBAE),
-                                                borderRadius:
-                                                    BorderRadius.circular(999),
-                                              ),
+                                            const SizedBox(height: 3),
+                                            Stack(
+                                              alignment: Alignment.bottomCenter,
+                                              children: [
+                                                Container(
+                                                  width: 10,
+                                                  height: 88,
+                                                  decoration: BoxDecoration(
+                                                    color:
+                                                        const Color(0xFFF3F4F6),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            999),
+                                                  ),
+                                                ),
+                                                Container(
+                                                  width: 10,
+                                                  height: inH,
+                                                  decoration: BoxDecoration(
+                                                    gradient:
+                                                        const LinearGradient(
+                                                      begin:
+                                                          Alignment.topCenter,
+                                                      end: Alignment
+                                                          .bottomCenter,
+                                                      colors: [
+                                                        Color(0xFFFF8C3A),
+                                                        Color(0xFFEA580C),
+                                                      ],
+                                                    ),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            999),
+                                                  ),
+                                                ),
+                                              ],
                                             ),
                                           ],
                                         ),
-                                        const SizedBox(width: 4),
-                                        Stack(
-                                          alignment: Alignment.bottomCenter,
+                                        const SizedBox(width: 5),
+                                        Column(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.end,
                                           children: [
-                                            Container(
-                                              width: 7,
-                                              height: 88,
-                                              decoration: BoxDecoration(
-                                                color: const Color(0xFFF3F4F6),
-                                                borderRadius:
-                                                    BorderRadius.circular(999),
+                                            Opacity(
+                                              opacity: labelOpacity,
+                                              child: Text(
+                                                '${p.outwardCount}',
+                                                style: AppTypography.badge
+                                                    .copyWith(
+                                                  fontSize: 9.5,
+                                                  fontWeight: FontWeight.w700,
+                                                  color:
+                                                      const Color(0xFF0284C7),
+                                                ),
                                               ),
                                             ),
-                                            Container(
-                                              width: 7,
-                                              height: outH,
-                                              decoration: BoxDecoration(
-                                                gradient: isSelected
-                                                    ? const LinearGradient(
-                                                        begin:
-                                                            Alignment.topCenter,
-                                                        end: Alignment
-                                                            .bottomCenter,
-                                                        colors: [
-                                                          Color(0xFF38BDF8),
-                                                          Color(0xFF0284C7),
-                                                        ],
-                                                      )
-                                                    : null,
-                                                color: isSelected
-                                                    ? null
-                                                    : const Color(0xFFBAE6FD),
-                                                borderRadius:
-                                                    BorderRadius.circular(999),
-                                              ),
+                                            const SizedBox(height: 3),
+                                            Stack(
+                                              alignment: Alignment.bottomCenter,
+                                              children: [
+                                                Container(
+                                                  width: 10,
+                                                  height: 88,
+                                                  decoration: BoxDecoration(
+                                                    color:
+                                                        const Color(0xFFF3F4F6),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            999),
+                                                  ),
+                                                ),
+                                                Container(
+                                                  width: 10,
+                                                  height: outH,
+                                                  decoration: BoxDecoration(
+                                                    gradient:
+                                                        const LinearGradient(
+                                                      begin:
+                                                          Alignment.topCenter,
+                                                      end: Alignment
+                                                          .bottomCenter,
+                                                      colors: [
+                                                        Color(0xFF38BDF8),
+                                                        Color(0xFF0284C7),
+                                                      ],
+                                                    ),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            999),
+                                                  ),
+                                                ),
+                                              ],
                                             ),
                                           ],
                                         ),
@@ -1528,16 +1601,14 @@ class _DailyActivityChartCardState extends State<_DailyActivityChartCard>
               );
             },
           ),
-          if (_canScroll) ...[
-            const SizedBox(height: 10),
-            Row(
-              children: const [
-                _LegendDot(color: Color(0xFFEA580C), label: 'Inward'),
-                SizedBox(width: 14),
-                _LegendDot(color: Color(0xFF0284C7), label: 'Outward'),
-              ],
-            ),
-          ],
+          const SizedBox(height: 10),
+          Row(
+            children: const [
+              _LegendDot(color: Color(0xFFEA580C), label: 'Inward'),
+              SizedBox(width: 14),
+              _LegendDot(color: Color(0xFF0284C7), label: 'Outward'),
+            ],
+          ),
           const SizedBox(height: 14),
           const Divider(height: 1, thickness: 1, color: Color(0xFFF1F3F6)),
           const SizedBox(height: 10),
@@ -1561,7 +1632,7 @@ class _DailyActivityChartCardState extends State<_DailyActivityChartCard>
           ),
           _ChartSummaryRow(
             label: 'Average',
-            value: '${avgTotal.toStringAsFixed(1)} / day',
+            value: '${avgTotal.toStringAsFixed(1)} / month',
           ),
         ],
       ),

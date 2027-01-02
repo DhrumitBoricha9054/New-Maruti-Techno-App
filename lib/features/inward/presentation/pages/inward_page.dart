@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_application_1/core/di/injection_container.dart';
 import 'package:flutter_application_1/core/theme/app_colors.dart';
 import 'package:flutter_application_1/core/theme/app_spacing.dart';
 import 'package:flutter_application_1/core/theme/app_typography.dart';
@@ -21,6 +22,7 @@ import 'package:flutter_application_1/features/catalog/domain/entities/catalog_i
 import 'package:flutter_application_1/features/customers/domain/entities/customer.dart';
 import 'package:flutter_application_1/features/customers/presentation/bloc/customer_bloc.dart';
 import 'package:flutter_application_1/features/inward/domain/entities/inward_receipt.dart';
+import 'package:flutter_application_1/features/inward/domain/repositories/inward_repository.dart';
 import 'package:flutter_application_1/features/inward/presentation/bloc/inward_bloc.dart';
 
 class InwardPage extends StatefulWidget {
@@ -376,7 +378,9 @@ class _InwardPageState extends State<InwardPage> {
                                         ),
                                         const SizedBox(height: 2),
                                         Text(
-                                          '${receipt.inwardNo} · ${formatDisplayDate(receipt.entryDate)}',
+                                          receipt.referenceNo.trim().isNotEmpty
+                                              ? 'Ref ${receipt.referenceNo} · ${receipt.inwardNo} · ${formatDisplayDate(receipt.entryDate)}'
+                                              : '${receipt.inwardNo} · ${formatDisplayDate(receipt.entryDate)}',
                                           style:
                                               AppTypography.recordId.copyWith(
                                             fontSize: 11.5,
@@ -484,9 +488,13 @@ Future<void> showReceiveReceiptSheet(
   final today =
       '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
 
-  final inwardNoCtrl = TextEditingController(text: existing?.inwardNo ?? '');
+  final refNoCtrl = TextEditingController(
+    text: existing != null ? existing.displayRefNo : '',
+  );
   final dateCtrl = TextEditingController(text: existing?.entryDate ?? today);
   final noteCtrl = TextEditingController(text: existing?.note ?? '');
+  String nextInwardPreview = existing?.inwardNo ?? 'Auto-generated';
+  var requestedNextNo = false;
 
   int? selectedCustomerId = existing?.customerId;
   String? validationError;
@@ -546,7 +554,7 @@ Future<void> showReceiveReceiptSheet(
   );
   const compactPadding = EdgeInsets.symmetric(horizontal: 12, vertical: 12);
 
-  final initialInwardNo = inwardNoCtrl.text;
+  final initialRefNo = refNoCtrl.text;
   final initialDate = dateCtrl.text;
   final initialNote = noteCtrl.text;
   final initialCustomerId = selectedCustomerId;
@@ -559,7 +567,7 @@ Future<void> showReceiveReceiptSheet(
       .toList();
 
   bool hasUnsavedInwardChanges() {
-    if (inwardNoCtrl.text != initialInwardNo ||
+    if (refNoCtrl.text != initialRefNo ||
         dateCtrl.text != initialDate ||
         noteCtrl.text != initialNote ||
         selectedCustomerId != initialCustomerId ||
@@ -604,22 +612,51 @@ Future<void> showReceiveReceiptSheet(
                       title: existing == null
                           ? 'Create Inward Entry'
                           : 'Edit ${existing.inwardNo}',
+                      subtitle: existing == null
+                          ? 'Auto Inward No: $nextInwardPreview'
+                          : 'Inward No: ${existing.inwardNo} (locked)',
                       onClose: () => Navigator.of(sheetContext).maybePop(),
                     ),
-                    const SizedBox(height: 12),
+                    Builder(
+                      builder: (_) {
+                        if (existing == null &&
+                            !requestedNextNo &&
+                            sl.isRegistered<InwardRepository>()) {
+                          requestedNextNo = true;
+                          try {
+                            sl<InwardRepository>().getNextNumber().then((res) {
+                              res.fold(
+                                onFailure: (_) {},
+                                onSuccess: (nextNo) {
+                                  if (nextNo.isNotEmpty &&
+                                      sheetContext.mounted) {
+                                    setModalState(
+                                      () => nextInwardPreview = nextNo,
+                                    );
+                                  }
+                                },
+                              );
+                            }, onError: (_) {});
+                          } catch (_) {}
+                        }
+                        return const SizedBox(height: 12);
+                      },
+                    ),
                           Row(
                             children: [
                               Expanded(
                                 flex: 4,
                                 child: TextField(
-                                  controller: inwardNoCtrl,
+                                  controller: refNoCtrl,
+                                  maxLength: 60,
                                   style: fieldStyle,
                                   decoration: const InputDecoration(
                                     filled: true,
                                     fillColor: AppColors.background,
                                     isDense: true,
+                                    counterText: '',
                                     contentPadding: compactPadding,
-                                    hintText: 'Inward No *',
+                                    hintText: 'Ref No *',
                                     hintStyle: TextStyle(
                                       fontSize: 12.5,
                                       color: AppColors.textTertiary,
@@ -923,11 +960,11 @@ Future<void> showReceiveReceiptSheet(
                                       ? 'Save Inward'
                                       : 'Update Inward',
                                   onPressed: () {
-                                    final inwardNo = inwardNoCtrl.text.trim();
-                                    if (inwardNo.isEmpty) {
+                                    final refNo = refNoCtrl.text.trim();
+                                    if (refNo.isEmpty) {
                                       setModalState(() {
                                         validationError =
-                                            'Inward No is required.';
+                                            'Ref No is required.';
                                       });
                                       return;
                                     }
@@ -1007,7 +1044,7 @@ Future<void> showReceiveReceiptSheet(
                                     if (existing == null) {
                                       inwardBloc.add(
                                         InwardReceiptCreated(
-                                          inwardNo: inwardNo,
+                                          referenceNo: refNo,
                                           entryDate: dateCtrl.text.trim(),
                                           customerId: selectedCustomerId!,
                                           note: noteCtrl.text.trim(),
@@ -1018,7 +1055,8 @@ Future<void> showReceiveReceiptSheet(
                                       inwardBloc.add(
                                         InwardReceiptUpdated(
                                           id: existing.id,
-                                          inwardNo: inwardNo,
+                                          inwardNo: existing.inwardNo,
+                                          referenceNo: refNo,
                                           entryDate: dateCtrl.text.trim(),
                                           customerId: selectedCustomerId!,
                                           note: noteCtrl.text.trim(),

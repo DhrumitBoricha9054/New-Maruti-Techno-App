@@ -32,8 +32,18 @@ class InwardRepositoryImpl implements InwardRepository {
   }
 
   @override
+  Future<Result<String>> getNextNumber() async {
+    try {
+      return Success(await _remoteDataSource.getNextNumber());
+    } catch (e) {
+      return FailureResult(mapExceptionToFailure(e));
+    }
+  }
+
+  @override
   Future<Result<InwardReceipt>> createReceipt({
     String? inwardNo,
+    String referenceNo = '',
     required String entryDate,
     required int customerId,
     String note = '',
@@ -42,6 +52,7 @@ class InwardRepositoryImpl implements InwardRepository {
     try {
       final model = await _remoteDataSource.createReceipt(
         inwardNo: inwardNo,
+        referenceNo: referenceNo,
         entryDate: entryDate,
         customerId: customerId,
         note: note,
@@ -57,6 +68,7 @@ class InwardRepositoryImpl implements InwardRepository {
   Future<Result<InwardReceipt>> updateReceipt({
     required int id,
     String? inwardNo,
+    String referenceNo = '',
     required String entryDate,
     required int customerId,
     String note = '',
@@ -66,6 +78,7 @@ class InwardRepositoryImpl implements InwardRepository {
       final model = await _remoteDataSource.updateReceipt(
         id: id,
         inwardNo: inwardNo,
+        referenceNo: referenceNo,
         entryDate: entryDate,
         customerId: customerId,
         note: note,

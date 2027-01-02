@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_application_1/core/utils/search_utils.dart';
 import 'package:flutter_application_1/core/theme/app_colors.dart';
 import 'package:flutter_application_1/core/theme/app_typography.dart';
 import 'package:flutter_application_1/core/utils/app_motion.dart';
@@ -212,14 +213,11 @@ class _SearchableDropdownModalState<T>
 
   @override
   Widget build(BuildContext context) {
-    final q = _query.trim().toLowerCase();
-    final filtered = q.isEmpty
+    final filtered = _query.trim().isEmpty
         ? widget.options
-        : widget.options.where((o) {
-            final hay =
-                '${o.label} ${o.subtitle ?? ''}'.toLowerCase();
-            return hay.contains(q);
-          }).toList();
+        : widget.options
+            .where((o) => matchesMultiPartSearch(_query, [o.label, o.subtitle]))
+            .toList();
 
     final mq = MediaQuery.of(context);
     final maxH = (mq.size.height - mq.viewInsets.bottom) * 0.72;

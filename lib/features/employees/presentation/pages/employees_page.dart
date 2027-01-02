@@ -322,10 +322,6 @@ class _EmployeesPageState extends State<EmployeesPage> {
     final presentCount = allRows.where((r) => _currentHoursFor(r) > 0).length;
     final totalHours =
         allRows.fold<double>(0.0, (sum, r) => sum + _currentHoursFor(r));
-    final totalDayPay = allRows.fold<double>(0.0, (sum, r) {
-      final rate = empById[r.employeeId]?.hourlyRate ?? 0.0;
-      return sum + (_currentHoursFor(r) * rate);
-    });
     final hasUnlocked = allRows.any((r) => !r.isSettled);
 
     return CustomScrollView(
@@ -450,18 +446,6 @@ class _EmployeesPageState extends State<EmployeesPage> {
                           color: AppColors.textPrimary,
                         ),
                       ),
-                      Container(
-                        width: 1,
-                        height: 28,
-                        color: const Color(0xFFECEEF2),
-                      ),
-                      Expanded(
-                        child: _HoursMetricTile(
-                          label: 'Day Pay',
-                          value: '₹${totalDayPay.toStringAsFixed(2)}',
-                          color: AppColors.accentOrange,
-                        ),
-                      ),
                     ],
                   ),
                 ],
@@ -507,9 +491,7 @@ class _EmployeesPageState extends State<EmployeesPage> {
               itemBuilder: (context, i) {
                 final row = rows[i];
                 final emp = empById[row.employeeId];
-                final rate = emp?.hourlyRate ?? 0.0;
                 final currentHours = _currentHoursFor(row);
-                final earnings = currentHours * rate;
                 final hourCtrl = _hourCtrlFor(row.employeeId, row.hoursWorked);
                 final noteCtrl = _noteCtrlFor(row.employeeId, row.notes);
                 final focusNode = _focusNodeFor(row.employeeId);
@@ -575,39 +557,13 @@ class _EmployeesPageState extends State<EmployeesPage> {
                                       ),
                                     ),
                                   ],
-                                  const SizedBox(height: 4),
-                                  Wrap(
-                                    spacing: 8,
-                                    runSpacing: 4,
-                                    crossAxisAlignment:
-                                        WrapCrossAlignment.center,
-                                    children: [
-                                      if (row.isSettled)
-                                        const StatusPill(
-                                          label: 'Locked',
-                                          tone: StatusTone.success,
-                                        ),
-                                      if (rate > 0)
-                                        Text(
-                                          '₹${rate.toStringAsFixed(2)}/hr',
-                                          style: AppTypography.meta.copyWith(
-                                            fontSize: 11.5,
-                                            color: AppColors.textSecondary,
-                                          ),
-                                        ),
-                                      if (rate > 0)
-                                        Text(
-                                          '₹${earnings.toStringAsFixed(2)}',
-                                          style: AppTypography.cardTitle.copyWith(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w700,
-                                            color: currentHours > 0
-                                                ? AppColors.accentOrange
-                                                : AppColors.textPrimary,
-                                          ),
-                                        ),
-                                    ],
-                                  ),
+                                  if (row.isSettled) ...[
+                                    const SizedBox(height: 4),
+                                    const StatusPill(
+                                      label: 'Locked',
+                                      tone: StatusTone.success,
+                                    ),
+                                  ],
                                 ],
                               ),
                             ),

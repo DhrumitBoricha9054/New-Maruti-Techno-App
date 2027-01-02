@@ -81,6 +81,7 @@ class InwardReceipt extends Equatable {
   const InwardReceipt({
     required this.id,
     required this.inwardNo,
+    this.referenceNo = '',
     required this.entryDate,
     required this.customerId,
     required this.customerName,
@@ -93,6 +94,7 @@ class InwardReceipt extends Equatable {
 
   final int id;
   final String inwardNo;
+  final String referenceNo;
   final String entryDate;
   final int customerId;
   final String customerName;
@@ -102,12 +104,16 @@ class InwardReceipt extends Equatable {
   final String createdAt;
   final String updatedAt;
 
+  String get displayRefNo =>
+      referenceNo.trim().isNotEmpty ? referenceNo.trim() : inwardNo;
+
   bool get hasDispatchedStock => items.any((item) => item.usedQty > 0);
 
   @override
   List<Object?> get props => [
         id,
         inwardNo,
+        referenceNo,
         entryDate,
         customerId,
         customerName,

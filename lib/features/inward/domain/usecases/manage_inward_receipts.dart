@@ -8,6 +8,7 @@ class InwardEntryParams extends Equatable {
   const InwardEntryParams({
     this.id,
     this.inwardNo,
+    this.referenceNo = '',
     required this.entryDate,
     required this.customerId,
     this.note = '',
@@ -16,18 +17,26 @@ class InwardEntryParams extends Equatable {
 
   final int? id;
   final String? inwardNo;
+  final String referenceNo;
   final String entryDate;
   final int customerId;
   final String note;
   final List<InwardLineInput> items;
 
   @override
-  List<Object?> get props => [id, inwardNo, entryDate, customerId, note, items];
+  List<Object?> get props =>
+      [id, inwardNo, referenceNo, entryDate, customerId, note, items];
 }
 
 ValidationFailure? _validateInwardParams(InwardEntryParams params) {
-  if ((params.inwardNo ?? '').trim().isEmpty) {
-    return const ValidationFailure('Inward No is required.');
+  final ref = params.referenceNo.trim().isNotEmpty
+      ? params.referenceNo.trim()
+      : (params.inwardNo ?? '').trim();
+  if (ref.isEmpty) {
+    return const ValidationFailure('Ref No is required.');
+  }
+  if (ref.length > 60) {
+    return const ValidationFailure('Ref No must be 60 characters or less.');
   }
   if (params.customerId <= 0) {
     return const ValidationFailure('Please select a customer party.');
@@ -66,8 +75,12 @@ class CreateInwardReceipt
     final err = _validateInwardParams(params);
     if (err != null) return Future.value(FailureResult(err));
 
+    final effectiveRef = params.referenceNo.trim().isNotEmpty
+        ? params.referenceNo.trim()
+        : (params.inwardNo ?? '').trim();
     return _repository.createReceipt(
-      inwardNo: params.inwardNo!.trim(),
+      inwardNo: params.inwardNo?.trim(),
+      referenceNo: effectiveRef,
       entryDate: params.entryDate.trim(),
       customerId: params.customerId,
       note: params.note.trim(),
@@ -92,9 +105,13 @@ class UpdateInwardReceipt
     final err = _validateInwardParams(params);
     if (err != null) return Future.value(FailureResult(err));
 
+    final effectiveRef = params.referenceNo.trim().isNotEmpty
+        ? params.referenceNo.trim()
+        : (params.inwardNo ?? '').trim();
     return _repository.updateReceipt(
       id: params.id!,
-      inwardNo: params.inwardNo!.trim(),
+      inwardNo: params.inwardNo?.trim(),
+      referenceNo: effectiveRef,
       entryDate: params.entryDate.trim(),
       customerId: params.customerId,
       note: params.note.trim(),

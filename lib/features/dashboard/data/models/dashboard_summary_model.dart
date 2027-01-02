@@ -102,6 +102,10 @@ class DashboardSummaryModel {
                   .map((e) => e.toString())
                   .where((e) => e.isNotEmpty)
                   .toList(),
+              referenceNos: ((row['referenceNos'] as List?) ?? const [])
+                  .map((e) => e.toString())
+                  .where((e) => e.isNotEmpty)
+                  .toList(),
               status: (row['status'] ?? 'pending').toString(),
             ),
           )

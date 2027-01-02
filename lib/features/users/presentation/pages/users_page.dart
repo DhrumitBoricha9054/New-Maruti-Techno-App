@@ -417,7 +417,6 @@ class _UsersPageState extends State<UsersPage> {
       PageAccessKey.customer,
       PageAccessKey.report,
       PageAccessKey.users,
-      PageAccessKey.history,
     ];
     final selectedPages = <String>{
       if (existing != null)
@@ -540,7 +539,6 @@ class _UsersPageState extends State<UsersPage> {
                                 selectedPages.addAll(allPages);
                               } else {
                                 selectedPages.remove(PageAccessKey.users);
-                                selectedPages.remove(PageAccessKey.history);
                               }
                             });
                           },
@@ -593,9 +591,7 @@ class _UsersPageState extends State<UsersPage> {
                                           ..clear()
                                           ..addAll(
                                             allPages.where(
-                                              (p) =>
-                                                  p != PageAccessKey.users &&
-                                                  p != PageAccessKey.history,
+                                              (p) => p != PageAccessKey.users,
                                             ),
                                           );
                                       }),
@@ -666,8 +662,7 @@ class _UsersPageState extends State<UsersPage> {
                                     .where(
                                       (p) =>
                                           role == 'admin' ||
-                                          (p != PageAccessKey.users &&
-                                              p != PageAccessKey.history),
+                                          p != PageAccessKey.users,
                                     )
                                     .map((p) {
                                   final selected = role == 'admin' ||
@@ -683,7 +678,6 @@ class _UsersPageState extends State<UsersPage> {
                                     PageAccessKey.customer => 'Parties',
                                     PageAccessKey.report => 'Reports',
                                     PageAccessKey.users => 'Users',
-                                    PageAccessKey.history => 'User History',
                                     _ => p,
                                   };
                                   return GestureDetector(
@@ -769,9 +763,7 @@ class _UsersPageState extends State<UsersPage> {
                                       ? allPages
                                       : selectedPages
                                           .where(
-                                            (p) =>
-                                                p != PageAccessKey.users &&
-                                                p != PageAccessKey.history,
+                                            (p) => p != PageAccessKey.users,
                                           )
                                           .toList();
                                   if (existing == null) {

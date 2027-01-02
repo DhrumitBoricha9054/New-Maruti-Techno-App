@@ -11,8 +11,11 @@ abstract interface class InwardRemoteDataSource {
     int? customerId,
   });
 
+  Future<String> getNextNumber();
+
   Future<InwardReceiptModel> createReceipt({
     String? inwardNo,
+    String referenceNo = '',
     required String entryDate,
     required int customerId,
     String note = '',
@@ -22,6 +25,7 @@ abstract interface class InwardRemoteDataSource {
   Future<InwardReceiptModel> updateReceipt({
     required int id,
     String? inwardNo,
+    String referenceNo = '',
     required String entryDate,
     required int customerId,
     String note = '',
@@ -71,16 +75,27 @@ class InwardRemoteDataSourceImpl implements InwardRemoteDataSource {
         .toList();
   }
 
+  @override
+  Future<String> getNextNumber() async {
+    final json = await _apiClient.get('/api/inward/next-number');
+    return (json['inwardNo'] ?? json['nextNumber'] ?? '').toString().trim();
+  }
+
   Map<String, dynamic> _buildPayload({
     String? inwardNo,
+    String referenceNo = '',
     required String entryDate,
     required int customerId,
     required String note,
     required List<InwardLineInput> items,
     required bool isUpdate,
   }) {
+    final effectiveRef = referenceNo.trim().isNotEmpty
+        ? referenceNo.trim()
+        : (inwardNo ?? '').trim();
     return {
-      if (inwardNo != null && inwardNo.trim().isNotEmpty)
+      if (effectiveRef.isNotEmpty) 'referenceNo': effectiveRef,
+      if (isUpdate && inwardNo != null && inwardNo.trim().isNotEmpty)
         'inwardNo': inwardNo.trim(),
       'entryDate': entryDate,
       'customerId': customerId,
@@ -110,6 +125,7 @@ class InwardRemoteDataSourceImpl implements InwardRemoteDataSource {
   @override
   Future<InwardReceiptModel> createReceipt({
     String? inwardNo,
+    String referenceNo = '',
     required String entryDate,
     required int customerId,
     String note = '',
@@ -119,6 +135,7 @@ class InwardRemoteDataSourceImpl implements InwardRemoteDataSource {
       '/api/inward',
       data: _buildPayload(
         inwardNo: inwardNo,
+        referenceNo: referenceNo,
         entryDate: entryDate,
         customerId: customerId,
         note: note,
@@ -135,6 +152,7 @@ class InwardRemoteDataSourceImpl implements InwardRemoteDataSource {
   Future<InwardReceiptModel> updateReceipt({
     required int id,
     String? inwardNo,
+    String referenceNo = '',
     required String entryDate,
     required int customerId,
     String note = '',
@@ -144,6 +162,7 @@ class InwardRemoteDataSourceImpl implements InwardRemoteDataSource {
       '/api/inward/$id',
       data: _buildPayload(
         inwardNo: inwardNo,
+        referenceNo: referenceNo,
         entryDate: entryDate,
         customerId: customerId,
         note: note,

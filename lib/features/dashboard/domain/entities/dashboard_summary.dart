@@ -198,6 +198,7 @@ class OpenInwardCustomerItem extends Equatable {
     this.remainingPcs = 0,
     this.remainingNetKg = 0.0,
     this.inwardNos = const [],
+    this.referenceNos = const [],
     this.status = 'pending',
   });
 
@@ -211,7 +212,11 @@ class OpenInwardCustomerItem extends Equatable {
   final int remainingPcs;
   final double remainingNetKg;
   final List<String> inwardNos;
+  final List<String> referenceNos;
   final String status;
+
+  List<String> get displayRefNos =>
+      referenceNos.isNotEmpty ? referenceNos : inwardNos;
 
   @override
   List<Object?> get props => [
@@ -225,6 +230,7 @@ class OpenInwardCustomerItem extends Equatable {
         remainingPcs,
         remainingNetKg,
         inwardNos,
+        referenceNos,
         status,
       ];
 }

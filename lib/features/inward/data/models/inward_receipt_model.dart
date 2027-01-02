@@ -106,6 +106,7 @@ class InwardReceiptModel {
   const InwardReceiptModel({
     required this.id,
     required this.inwardNo,
+    this.referenceNo = '',
     required this.entryDate,
     required this.customerId,
     required this.customerName,
@@ -118,6 +119,7 @@ class InwardReceiptModel {
 
   final int id;
   final String inwardNo;
+  final String referenceNo;
   final String entryDate;
   final int customerId;
   final String customerName;
@@ -139,6 +141,7 @@ class InwardReceiptModel {
     return InwardReceiptModel(
       id: InwardLineItemModel._asInt(json['id']),
       inwardNo: (json['inwardNo'] ?? '').toString(),
+      referenceNo: (json['referenceNo'] ?? '').toString(),
       entryDate: (json['entryDate'] ?? '').toString(),
       customerId: InwardLineItemModel._asInt(json['customerId']),
       customerName: (json['customerName'] ?? '').toString(),
@@ -157,6 +160,7 @@ class InwardReceiptModel {
     return InwardReceipt(
       id: id,
       inwardNo: inwardNo,
+      referenceNo: referenceNo,
       entryDate: entryDate,
       customerId: customerId,
       customerName: customerName,

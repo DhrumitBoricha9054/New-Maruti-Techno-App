@@ -32,8 +32,6 @@ import 'package:flutter_application_1/features/employees/data/datasources/employ
 import 'package:flutter_application_1/features/employees/data/repositories/employees_repository_impl.dart';
 import 'package:flutter_application_1/features/employees/domain/repositories/employees_repository.dart';
 import 'package:flutter_application_1/features/employees/presentation/bloc/employees_bloc.dart';
-import 'package:flutter_application_1/features/history/data/history_repository.dart';
-import 'package:flutter_application_1/features/history/presentation/bloc/history_bloc.dart';
 import 'package:flutter_application_1/features/inventory/data/datasources/inventory_remote_data_source.dart';
 import 'package:flutter_application_1/features/inventory/data/repositories/inventory_repository_impl.dart';
 import 'package:flutter_application_1/features/inventory/domain/repositories/inventory_repository.dart';
@@ -112,9 +110,6 @@ Future<void> initDependencies() async {
   sl.registerLazySingleton<ReportsRemoteDataSource>(
     () => ReportsRemoteDataSourceImpl(sl()),
   );
-  sl.registerLazySingleton<HistoryRemoteDataSource>(
-    () => HistoryRemoteDataSourceImpl(sl()),
-  );
 
   // Repositories
   sl.registerLazySingleton<AuthRepository>(() => AuthRepositoryImpl(sl()));
@@ -141,9 +136,6 @@ Future<void> initDependencies() async {
   );
   sl.registerLazySingleton<ReportsRepository>(
     () => ReportsRepositoryImpl(sl()),
-  );
-  sl.registerLazySingleton<HistoryRepository>(
-    () => HistoryRepositoryImpl(sl()),
   );
 
   // UseCases
@@ -282,5 +274,4 @@ Future<void> initDependencies() async {
     ),
   );
   sl.registerFactory(() => ReportsBloc(sl()));
-  sl.registerFactory(() => HistoryBloc(sl()));
 }

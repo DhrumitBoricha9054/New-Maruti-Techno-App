@@ -30,7 +30,6 @@ class ProfilePage extends StatefulWidget {
     this.onOpenInventory,
     this.onOpenEmployees,
     this.onOpenReports,
-    this.onOpenHistory,
   });
 
   final UserSession session;
@@ -42,7 +41,6 @@ class ProfilePage extends StatefulWidget {
   final VoidCallback? onOpenInventory;
   final VoidCallback? onOpenEmployees;
   final VoidCallback? onOpenReports;
-  final VoidCallback? onOpenHistory;
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
@@ -263,16 +261,6 @@ class _ProfilePageState extends State<ProfilePage>
           onTap: () {
             Navigator.of(context).pop();
             widget.onOpenCustomers();
-          },
-        ),
-      if (session.isAdmin && widget.onOpenHistory != null)
-        _ProfileMenuItemSpec(
-          icon: LucideGlyph.history,
-          title: 'User Activity History',
-          subtitle: 'Audit logs across modules',
-          onTap: () {
-            Navigator.of(context).pop();
-            widget.onOpenHistory!();
           },
         ),
       if (session.hasAccess(PageAccessKey.users))

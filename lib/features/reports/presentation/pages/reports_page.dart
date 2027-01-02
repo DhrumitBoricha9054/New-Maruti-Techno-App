@@ -302,7 +302,7 @@ class _ReportsPageState extends State<ReportsPage> {
             onSuccess: (v) => v,
           );
           headers = const [
-            'Inward No',
+            'Ref No',
             'Date',
             'Customer',
             'Status',
@@ -344,7 +344,7 @@ class _ReportsPageState extends State<ReportsPage> {
             'Mode',
             'Qty (PCS)',
             'Net Wt (kg)',
-            'Inward No (Linked)',
+            'Ref No (Linked)',
           ];
           rows = [
             for (final o in list)
@@ -1835,13 +1835,13 @@ class _CsvExportsSection extends StatelessWidget {
       (
         'inward',
         'Inward Report',
-        'Inward No, Date, Customer, Status, Item, Mode, Qty, Net/Gross Wt, CTN',
+        'Ref No, Date, Customer, Status, Item, Mode, Qty, Net/Gross Wt, CTN',
         LucideGlyph.arrowDownToLine,
       ),
       (
         'outward',
         'Outward Report',
-        'Outward No, Date, Customer, Item, Mode, Qty, Net Wt, Inward No (Linked)',
+        'Outward No, Date, Customer, Item, Mode, Qty, Net Wt, Ref No (Linked)',
         LucideGlyph.truck,
       ),
       (
@@ -2006,9 +2006,9 @@ class _StructuredReportRowCard extends StatelessWidget {
     final inwardNos = _strList(row['inwardNos']);
     final outwardNos = _strList(row['outwardNos']);
     final isMatrixBoth = type == ReportType.matrix && matrixMode == 'both';
-    // Strict 30 Dec rule: in `both` mode show ONLY Inward No (hide Outward No).
+    // Strict rule: in `both` mode show ONLY Ref No (hide Outward No).
     final voucherLabel = isMatrixBoth || matrixMode == 'inward'
-        ? (inwardNos.isNotEmpty ? 'IN: ${inwardNos.join(', ')}' : '')
+        ? (inwardNos.isNotEmpty ? 'Ref No: ${inwardNos.join(', ')}' : '')
         : (outwardNos.isNotEmpty ? 'OUT: ${outwardNos.join(', ')}' : '');
 
     final inPcs = _num(row['inwardPcs'] ?? row['totalInwardPcs'] ?? row['inPcs']);
